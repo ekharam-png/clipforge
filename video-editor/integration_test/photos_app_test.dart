@@ -199,8 +199,22 @@ void main() {
     PhotoMarks marks(String title) => s.marksOf(named(title));
     Finder tile(String title) => key('photo ${named(title).id}');
 
+    // A small window (the Mac build machine) shows fewer rows: scroll first.
+    Future<void> tapTile(WidgetTester t, String title) async {
+      final grid = find.descendant(
+          of: find.byType(PhotoGrid), matching: find.byType(Scrollable));
+      if (tile(title).evaluate().isEmpty) {
+        t.state<ScrollableState>(grid.first).position.jumpTo(0);
+        await wait(t, 100);
+        await t.scrollUntilVisible(tile(title), 100, scrollable: grid.first);
+      }
+      await t.ensureVisible(tile(title));
+      await wait(t, 200);
+      await tap(t, tile(title));
+    }
+
     // Marks with the keyboard, one and many at once.
-    await tap(t, tile('DSC_0001'));
+    await tapTile(t, 'DSC_0001');
     await press(t, LogicalKeyboardKey.digit5);
     expect(marks('DSC_0001').stars, 5);
     await press(t, LogicalKeyboardKey.arrowRight);
@@ -212,9 +226,9 @@ void main() {
     await press(t, LogicalKeyboardKey.keyU);
     expect(marks('DSC_0003').rejected, isFalse);
     await press(t, LogicalKeyboardKey.keyX);
-    await tap(t, tile('DSC_0001'));
+    await tapTile(t, 'DSC_0001');
     await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-    await tap(t, tile('DSC_0004'));
+    await tapTile(t, 'DSC_0004');
     await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
     expect(s.selected, hasLength(4));
     await tap(t, key('mark-color-green'));
@@ -254,7 +268,7 @@ void main() {
     await tap(t, key('filter-clear'));
 
     // One large picture, RAW and JPEG, the pick.
-    await tap(t, tile('DSC_0001'));
+    await tapTile(t, 'DSC_0001');
     await press(t, LogicalKeyboardKey.enter);
     await shot(t, '08 one photo');
     await press(t, LogicalKeyboardKey.arrowRight);
@@ -291,9 +305,9 @@ void main() {
 
     // Two photos side by side.
     await press(t, LogicalKeyboardKey.escape);
-    await tap(t, tile('DSC_0001'));
+    await tapTile(t, 'DSC_0001');
     await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tap(t, tile('DSC_0004'));
+    await tapTile(t, 'DSC_0004');
     await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await press(t, LogicalKeyboardKey.keyC);
     expect((s.left!.title, s.right!.title), ('DSC_0001', 'DSC_0004'));

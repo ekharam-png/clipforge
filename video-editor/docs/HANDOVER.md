@@ -2413,10 +2413,14 @@ small picture at a time while a large one is shown was tried in the Linux
 container: no gain, and preparing took 90 s instead of 37, so it was dropped.
 
 The real Recycle Bin on Windows works: exactly the listed files, restored
-byte for byte. NOT checked yet: the Mac (GitHub had no free Mac on
-24 Dec 2026, so no Mac job started), and nobody has looked at the screenshots
-made on Windows; those looked at came from Linux, also at the Windows window
-size (`PHOTOS_SIZE=1028x749`).
+byte for byte. So does the Trash on GitHub's Mac (3 processors, window
+1024 x 642). Times there: first screen 2.4 s; next photo 0.08 to 0.09 s in
+the middle, slowest 0.16 s; MISSED right after opening: 5 of 15 steps over
+0.25 s, slowest 0.38 s, over after 32 s. GitHub is often short of Macs: a job
+that ends as "cancelled" with "not acquired by Runner" never started; ask
+again. Nobody has looked at the screenshots made on Windows and the Mac;
+those looked at came from Linux, also at both window
+sizes (`PHOTOS_SIZE=1028x749`, `1024x642`).
 
 ## A real Mac test; the side panel; the project list (1.18.0, 21 Nov 2026)
 
