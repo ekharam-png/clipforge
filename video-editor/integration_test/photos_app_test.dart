@@ -128,6 +128,12 @@ void main() {
   MemoryAppPrefs prefs() => MemoryAppPrefs.settled(BuildInfo.current.version);
 
   Future<void> start(WidgetTester t, Widget app) async {
+    // PHOTOS_SIZE=1028x749: the window of the Windows build machine.
+    final size = env('PHOTOS_SIZE', '').split('x');
+    if (size.length == 2) {
+      await binding.setSurfaceSize(
+          Size(double.parse(size[0]), double.parse(size[1])));
+    }
     await t.pumpWidget(RepaintBoundary(key: shotKey, child: app));
     await wait(t, 900);
   }

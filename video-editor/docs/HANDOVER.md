@@ -2404,6 +2404,20 @@ second time), next photo 0.16 to 0.17 s in the middle, slowest 0.26 s (one of
 80, right after opening, while the small pictures were still made). The files
 had just been written, so the disk was warm.
 
+Measured on GitHub's Windows machine (4 processors, debug build, window
+1028 x 749), the same 400 photos: first screen 3.1 s (0.13 s the second time);
+next photo 0.05 to 0.06 s in the middle, slowest 0.16 s. MISSED: stepping on
+at once after opening, 3 of 15 steps took longer than 0.25 s (slowest
+0.39 s); it is over when the small pictures are made (15 s). Making only one
+small picture at a time while a large one is shown was tried in the Linux
+container: no gain, and preparing took 90 s instead of 37, so it was dropped.
+
+The real Recycle Bin on Windows works: exactly the listed files, restored
+byte for byte. NOT checked yet: the Mac (GitHub had no free Mac on
+24 Dec 2026, so no Mac job started), and nobody has looked at the screenshots
+made on Windows; those looked at came from Linux, also at the Windows window
+size (`PHOTOS_SIZE=1028x749`).
+
 ## A real Mac test; the side panel; the project list (1.18.0, 21 Nov 2026)
 
 1.17.0 (build 136) was tested on a real Mac (MacBook Air, Apple silicon,
