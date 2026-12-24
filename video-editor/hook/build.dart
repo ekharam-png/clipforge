@@ -39,7 +39,9 @@ void main(List<String> args) => build(args, (input, output) async {
       }
       final rustup = _tool('rustup');
       if (rustup != null) {
-        await _run(rustup, ['toolchain', 'install'], crate);
+        // Never rustup itself: while it is replaced, Windows does not start
+        // it, and it is not ours to update.
+        await _run(rustup, ['toolchain', 'install', '--no-self-update'], crate);
         await _run(rustup, ['target', 'add', target], crate);
       }
 
