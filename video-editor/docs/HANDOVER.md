@@ -2,8 +2,8 @@
 
 Read this first in a new session. It records what was built, why, how it fits
 together, how to build and test it, and what is still open. Last updated
-24 December 2026 (branch `photos-phase-1`, not released: the Photos page;
-see "Photos, phase 1"). Before that
+24 December 2026 (branch `photos-phase-2`, not released: the Photos page;
+see "Photos, phase 1" and "Photos, phase 2"). Before that
 21 November 2026 (1.18.0: fixes from a real test of 1.17.0 on a Mac - a
 probe that cannot wait for ever, the preview player asked from a helper
 isolate, the "if" filter refusal of "Only when speaking", the generic
@@ -135,7 +135,11 @@ what must not change.
   Recycle Bin / Trash), `lib/ui/photos/` (the page), `tool/photos/` (sample
   photos, stopping the real app by force), `test/photos/`,
   `integration_test/photos_app_test.dart`, `photos_kill_test.dart`.
-- `test/core`, `test/media`, `test/ui`, `test/mcp`, `test/photos` — 2154 tests (Photos, phase 1; 2097 at 1.18.0; 2048 at 1.17.0 with its second pass, 2001 before it; 1931 at 1.16.0, 1888 at 1.15.0, 1827 at 1.14.1, 1796 at 1.14.0, 1690 at 1.13.0, 1611 at 1.12.0, 1516 at 1.11.0).
+- Photos, phase 2: `native/photo_engine/` (Rust, on top of LightCraft),
+  `hook/build.dart` (builds it into the app), `photo_edit.dart` in
+  `lib/core/photos/`, `photo_engine.dart` and `photo_save.dart` in
+  `lib/media/photos/`, the edit view in `lib/ui/photos/`.
+- `test/core`, `test/media`, `test/ui`, `test/mcp`, `test/photos` — 2188 tests (Photos, phase 2; 2154 at phase 1; 2097 at 1.18.0; 2048 at 1.17.0 with its second pass, 2001 before it; 1931 at 1.16.0, 1888 at 1.15.0, 1827 at 1.14.1, 1796 at 1.14.0, 1690 at 1.13.0, 1611 at 1.12.0, 1516 at 1.11.0).
   `integration_test/real_app_test.dart` — drives the real app on Linux.
 
 ## What was built, and why
@@ -2421,6 +2425,62 @@ that ends as "cancelled" with "not acquired by Runner" never started; ask
 again. Nobody has looked at the screenshots made on Windows and the Mac;
 those looked at came from Linux, also at both window
 sizes (`PHOTOS_SIZE=1028x749`, `1024x642`).
+
+## Photos, phase 2 (branch `photos-phase-2`, 24 Dec 2026, not released)
+
+Editing the JPEGs: light, color, crop, the same edits on many photos, saving
+new JPEGs in two sizes. The owner rules of phase 1 hold. Not built, on
+purpose: RAW development, masks, spots, skin, faces.
+
+### The engine
+- LightCraft (MIT or Apache 2), approved by the owner, at ONE fixed commit:
+  `b0e804872fe66b504dd57876efa72abf9391d128`, written in
+  `native/photo_engine/Cargo.toml`; `Cargo.lock` fixes the rest. Our part is
+  a small C interface in `src/lib.rs` (`pe_open`, `pe_draw`, `pe_save`,
+  `pe_level`...). It runs on this computer only and opens no connection.
+- `hook/build.dart` builds it with every `flutter build`, `run` and `test`.
+  That needs Rust; `rust-toolchain.toml` names the version and rustup
+  fetches it. The first build takes some minutes, later ones a second. A
+  computer without Rust builds an app without photo editing, and the page
+  then says so. Phones never get it. `hooks` and `code_assets` (by the Dart
+  team, BSD) are now named in pubspec.yaml; path_provider brought them before.
+- Licences: `native/photo_engine/LICENSES.txt`, made by
+  `tool/photos/engine_licenses.py`; all fit GPL 3. Shown in the app's list.
+- To update LightCraft: change the commit, `cargo update -p` its crates, run
+  `engine_licenses.py`, then `flutter test test/photos`, and compare real
+  photos by eye. If the same numbers now look different, raise `pe_look`: an
+  edit remembers the look it was made with (`PhotoEdit.look`). Only one look
+  exists so far, so nothing reads it yet.
+
+### Data
+`kPhotoSchemaVersion` 2: `PhotoMarks.edit`. A file of version 1 is read as
+it is. The build of phase 1 refuses a file of version 2 and says so. An edit
+is stored per photo: only values that are not 0, the crop in parts of the
+photo (0..1), quarter turns, the angle. Values are tidied when set, so an
+edit read back is equal to the one saved.
+
+### Screen
+- `PhotoSession.draft` holds the edit while something is dragged; letting go
+  makes one undo step. `PhotoDrawing` draws one picture at a time and always
+  the latest wish; small while dragging, then sharp; zoomed in only the
+  piece on the screen.
+- Two engines: one for the edited photo, one for small pictures. Saving uses
+  a third, closed afterwards, because full size takes up to 3 GB for 45
+  megapixels.
+
+### Small choices taken (the owner can change them)
+Pasting gives light and color, not the crop (Ctrl+Shift+V gives both); the
+edit view always shows the JPEG of a pair, also when RAW was picked; social
+media is 2048 pixels, quality 88; full size is quality 95; new files get
+"-social" or "-edited" and a number when the name is taken; the folder is
+asked every time, with a question when it holds originals; the new files
+keep camera and date but no GPS place; the slider for the angle goes to 15
+degrees, 45 can be typed.
+
+### Tests and times
+`photo_edit_test.dart`, `photo_engine_test.dart`, the edit part of
+`photos_page_test.dart`, two ORIGINALS tests and the forced stop in
+`photo_safety_test.dart`, and "editing" in `photos_app_test.dart`.
 
 ## A real Mac test; the side panel; the project list (1.18.0, 21 Nov 2026)
 

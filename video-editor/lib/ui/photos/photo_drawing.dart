@@ -80,7 +80,7 @@ class PhotoDrawing extends ChangeNotifier {
   bool _running = false, _disposed = false;
 
   /// The long side of a picture while dragging: as large as this computer
-  /// draws about twenty times a second.
+  /// draws about twenty times a second. (Below 720 it gains nothing.)
   int _liveSide = 960;
 
   void want(DrawingWish wish) {
@@ -160,7 +160,7 @@ class PhotoDrawing extends ChangeNotifier {
       picture = now;
       if (w.live) {
         final ms = watch.elapsedMilliseconds;
-        if (ms > 90) _liveSide = math.max(480, _liveSide * 3 ~/ 4);
+        if (ms > 100) _liveSide = math.max(720, _liveSide * 3 ~/ 4);
         if (ms < 35) _liveSide = math.min(1600, _liveSide * 5 ~/ 4);
       }
     }

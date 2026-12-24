@@ -1608,7 +1608,7 @@ It needs the sound pictures; they are made in the background for these tracks ev
 title: Photos: choosing the best pictures
 section: Photos
 keywords: photo, photos, picture, pictures, foto, image, raw, nef, nikon, jpeg, jpg, lightroom, cull, culling, choose, select, pick, best, stars, rating, reject, color, label, album, keyword, tag, compare, side by side, shoot, recycle bin, trash
-related: photos-marks, photos-rejects, photos-folders
+related: photos-edit, photos-save, photos-marks, photos-rejects, photos-folders
 
 Photos helps you find the best pictures of a shoot. It is on Windows and Macs, and it is being tested: turn it on in **Settings** > **Photos page (being tested)**. **Photos** is then in the **Start** row.
 
@@ -1616,12 +1616,13 @@ Photos helps you find the best pictures of a shoot. It is on Windows and Macs, a
 2. Go through them with the arrow keys. **Enter** or a double-click shows one large, **Esc** goes back to all of them.
 3. Give stars with the keys 1 to 5, and press X for the ones you do not want.
 4. Use the line **Show** at the top to see only the best ones.
+5. Press E to edit one: light, color and crop.
 
-Your photos are only looked at. They stay in your folder and are never changed. Your stars and other marks are kept in ClipForge's own data.
+Your photos stay in your folder and are never changed. Your stars, other marks and edits are kept in ClipForge's own data.
 
 ## RAW and JPEG
 
-A Nikon RAW file (NEF) and a JPEG with the same name in the same folder are one photo with one set of marks. In the large view, **RAW and JPEG (R)** at the top shows both with the same zoom and position. **Edit this one later** remembers which of the two you want to edit.
+A Nikon RAW file (NEF) and a JPEG with the same name in the same folder are one photo with one set of marks. In the large view, **RAW and JPEG (R)** at the top shows both with the same zoom and position. **Edit this one later** remembers which of the two you want to edit. For now ClipForge edits only the JPEG; editing RAW comes later.
 
 For a RAW file you see the picture that the camera put inside it. When that picture is small or missing, a line on the photo says so.
 
@@ -1630,6 +1631,49 @@ For a RAW file you see the picture that the camera put inside it. When that pict
 - The mouse wheel, a double-click or Z zooms in. Drag to move.
 - **Compare (C)** shows two photos side by side: select two first (Ctrl+click on Windows, Cmd+click on a Mac), or it takes this one and the next. Click a side, or press Tab, to choose which one the arrow keys and marks go to.
 - **Zoom and move together** can be turned off when the two photos do not show the same thing in the same place.
+
+=== photos-edit
+title: Photos: light, color and crop
+section: Photos
+keywords: edit, editing, light, exposure, contrast, shadows, highlights, whites, blacks, clarity, saturation, vibrance, white balance, temperature, tint, color, colour, crop, straighten, level, rotate, turn, horizon, square, instagram, copy edits, paste edits, sync, preset, lightroom, develop, before, reset
+related: photos, photos-save, photos-marks
+
+Press E on a photo, or choose **Edits** > **Edit** at the bottom. The sliders are at the right, the three used most at the top. Your original file never changes, and Ctrl+Z undoes every step, also after ClipForge was closed. For now only JPEG photos can be edited.
+
+- Drag a slider to the right for more, to the left for less. **Clarity** to the left makes the photo softer, to the right crisper.
+- Click the number to type one.
+- Double-click the name of a slider to put it back to 0. **Reset** takes all edits of the photo away.
+- **Before (B)** at the top shows the photo without your edits.
+- **Temperature** makes the photo colder or warmer, **Tint** greener or pinker.
+
+The arrow keys, stars and other marks work as usual. Edited photos have a small sliders sign in the overview.
+
+## Crop and straighten
+
+Press R. Drag the corners or sides, or move the photo inside the frame. Choose a shape to keep it: 1:1 is a square, 4:5 suits Instagram. **Make it portrait** turns the frame upright. The slider **Angle** straightens the photo, and **Level automatically** looks for a horizon or walls. Press R again or **Done** to finish. What is cut off is not lost: open the crop again and pull it back.
+
+## The same edits on many photos
+
+1. Edit one photo and press Ctrl+C.
+2. Press Esc and select the others.
+3. Press Ctrl+V. This gives them the light and color. Each keeps its own crop.
+
+Ctrl+Shift+V also gives them the crop. It is one step for undo, however many photos there are.
+
+=== photos-save
+title: Photos: saving edited photos as new JPEGs
+section: Photos
+keywords: save, export, jpeg, jpg, facebook, instagram, social media, full size, print, share, send, resize, small, quality, folder, 2048
+related: photos, photos-edit
+
+Select the photos and press Ctrl+S, or use **Save as a new JPEG…** while editing.
+
+- **Social media**: at most 2048 pixels on the long side, quick to send. The names end in "-social".
+- **Full size**: every pixel, best quality. The names end in "-edited".
+
+Then choose a folder. ClipForge makes new files there and never writes over a file that exists. It asks first when the folder is the one with your originals.
+
+The new files keep the date and the camera, but not the place where the photo was taken. Photos with only a RAW file are left out.
 
 === photos-marks
 title: Photos: stars, colors, labels, albums and keywords

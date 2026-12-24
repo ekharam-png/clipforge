@@ -98,10 +98,12 @@ class PhotoEditPanel extends StatelessWidget {
         ),
       ),
       Expanded(
-        child: ListView(
+        // Not a lazy list: a number that is typed must stay when it scrolls.
+        child: SingleChildScrollView(
           key: const ValueKey('edit-sliders'),
           padding: const EdgeInsets.only(bottom: 8),
-          children: [
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             for (final (name, group) in _groups) ...[
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
@@ -133,7 +135,7 @@ class PhotoEditPanel extends StatelessWidget {
                       (e) => e.withValue(a, v)),
                 ),
             ],
-          ],
+          ]),
         ),
       ),
       const Divider(),
@@ -442,7 +444,8 @@ class _CropToolsState extends State<_CropTools> {
     return null;
   }
 
-  PhotoEdit _straightened(PhotoEdit from, double angle) {
+  PhotoEdit _straightened(PhotoEdit from, double to) {
+    final angle = PhotoEdit.tidyAngle(to);
     final f = _size!.turnedBy(from.turns);
     return from.withFrame(
         angle: angle,

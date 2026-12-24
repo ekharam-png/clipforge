@@ -3,6 +3,7 @@
 
 import 'dart:io';
 
+import 'package:clipforge/core/photos/photo_edit.dart';
 import 'package:clipforge/core/photos/photo_library.dart';
 import 'package:clipforge/ui/home/home_screen.dart';
 import 'package:clipforge/ui/photos/photo_pane.dart';
@@ -11,6 +12,7 @@ import 'package:clipforge/ui/photos/photo_session.dart';
 import 'package:clipforge/ui/photos/photos_screen.dart';
 import 'package:clipforge/ui/publish_service.dart';
 import 'package:clipforge/ui/theme.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -152,6 +154,205 @@ void main() {
     await press(t, LogicalKeyboardKey.keyY);
     expect(s.marksOf(s.photos[1]).rejected, isFalse);
     await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await close(t);
+  });
+
+  PhotoEdit editOf(PhotoSession s, int i) => s.marksOf(s.photos[i]).edit;
+
+  /// Draws a slider aside in several steps.
+  Future<void> pull(WidgetTester t, String of, double by) async {
+    final slider = find.descendant(of: key(of), matching: find.byType(Slider));
+    await t.ensureVisible(slider);
+    await t.pump();
+    final hand = await t.startGesture(t.getCenter(slider),
+        kind: PointerDeviceKind.mouse);
+    for (var i = 1; i <= 5; i++) {
+      await hand.moveBy(Offset(by / 5, 0));
+      await t.pump();
+    }
+    await hand.up();
+    await settle(t);
+  }
+
+  Future<void> ctrl(WidgetTester t, LogicalKeyboardKey k,
+      {bool shift = false}) async {
+    await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    if (shift) await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await press(t, k);
+    if (shift) await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await settle(t);
+  }
+
+  testWidgets('editing: a drag is one undo step, a double-click puts it '
+      'back, a number can be typed', (t) async {
+    putPairs(shoot, 2);
+    final s = await open(t);
+    await press(t, LogicalKeyboardKey.keyE);
+    expect(s.view, PhotoView.edit);
+    expect(s.marker.canUndo, isFalse);
+    await pull(t, 'adjust-shadows', 40);
+    final shadows = editOf(s, 0).value(PhotoAdjust.shadows);
+    expect(shadows, inInclusiveRange(20, 60));
+    expect(s.draft.value, isNull);
+    expect(s.marker.undoName, 'Shadows +${shadows.round()}');
+    await pull(t, 'adjust-clarity', -30);
+    expect(editOf(s, 0).value(PhotoAdjust.clarity), lessThan(-10));
+    await ctrl(t, LogicalKeyboardKey.keyZ);
+    expect(editOf(s, 0).value(PhotoAdjust.clarity), 0);
+    expect(editOf(s, 0).value(PhotoAdjust.shadows), shadows);
+
+    // Digits in a number are no stars, and letters no commands.
+    final number = find.descendant(
+        of: key('adjust-saturation'), matching: find.byType(TextField));
+    await t.ensureVisible(number);
+    await t.pump();
+    await t.tap(number);
+    await settle(t);
+    await t.enterText(number, '12');
+    await press(t, LogicalKeyboardKey.digit5);
+    await press(t, LogicalKeyboardKey.keyX);
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await settle(t);
+    expect(editOf(s, 0).value(PhotoAdjust.saturation), 12);
+    expect((s.marksOf(s.photos[0]).stars, s.marksOf(s.photos[0]).rejected),
+        (0, false));
+    await t.tap(number);
+    await settle(t);
+    await t.enterText(number, 'nonsense');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await settle(t);
+    expect(editOf(s, 0).value(PhotoAdjust.saturation), 12);
+    await t.tap(number);
+    await settle(t);
+    await t.enterText(number, '9999');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await settle(t);
+    expect(editOf(s, 0).value(PhotoAdjust.saturation), 100);
+
+    // The keys are back with the page afterwards.
+    await press(t, LogicalKeyboardKey.digit3);
+    expect(s.marksOf(s.photos[0]).stars, 3);
+
+    final name = find.descendant(
+        of: key('adjust-shadows'), matching: find.text('Shadows'));
+    await t.ensureVisible(name);
+    await t.tap(name);
+    await t.pump(const Duration(milliseconds: 80));
+    await t.tap(name);
+    await settle(t);
+    expect(editOf(s, 0).value(PhotoAdjust.shadows), 0);
+
+    await tap(t, 'edit-reset');
+    expect(editOf(s, 0).isNone, isTrue);
+    await ctrl(t, LogicalKeyboardKey.keyZ);
+    expect(editOf(s, 0).isNone, isFalse);
+    expect(editOf(s, 1).isNone, isTrue, reason: 'only this photo');
+    await close(t);
+  });
+
+  testWidgets('edits copied to many photos, with and without the crop; one '
+      'undo step', (t) async {
+    putPairs(shoot, 3);
+    put(shoot, 'only.NEF', nefPhoto('only raw'));
+    final s = await open(t);
+    await ctrl(t, LogicalKeyboardKey.keyV);
+    expect(s.marker.canUndo, isFalse, reason: 'nothing copied yet');
+    await press(t, LogicalKeyboardKey.keyE);
+    await pull(t, 'adjust-shadows', 40);
+    await press(t, LogicalKeyboardKey.keyR);
+    await until(t, () => key('shape-1:1').evaluate().isNotEmpty, 'the crop');
+    await tap(t, 'shape-1:1');
+    await press(t, LogicalKeyboardKey.escape);
+    expect(s.view, PhotoView.edit, reason: 'first only out of the crop');
+    await tap(t, 'edit-copy');
+    await press(t, LogicalKeyboardKey.escape);
+    expect(s.view, PhotoView.grid);
+    final from = editOf(s, 0);
+    expect((from.hasLight, from.hasFrame), (true, true));
+
+    await ctrl(t, LogicalKeyboardKey.keyA);
+    await ctrl(t, LogicalKeyboardKey.keyV);
+    await until(t, () => editOf(s, 2).hasLight, 'pasted');
+    expect(editOf(s, 1).withoutFrame, from.withoutFrame);
+    expect(editOf(s, 1).hasFrame, isFalse);
+    expect(editOf(s, 0), from);
+    expect(s.photos[3].title, 'only');
+    expect(editOf(s, 3).isNone, isTrue, reason: 'RAW alone');
+    await ctrl(t, LogicalKeyboardKey.keyV, shift: true);
+    await until(t, () => editOf(s, 2).hasFrame, 'pasted with the crop');
+    await ctrl(t, LogicalKeyboardKey.keyZ);
+    expect([for (var i = 0; i < 3; i++) editOf(s, i).hasFrame],
+        [true, false, false]);
+    await ctrl(t, LogicalKeyboardKey.keyZ);
+    expect(editOf(s, 2).isNone, isTrue);
+    await close(t);
+  });
+
+  testWidgets('crop: shapes, lock, portrait, turning, straightening, reset',
+      (t) async {
+    putPairs(shoot, 1);
+    final s = await open(t);
+    final size = await t.runAsync(() => s.frameOf(s.photos[0].jpeg!));
+    double shape() {
+      final (w, h) = editOf(s, 0).sizeOf(size!);
+      return w / h;
+    }
+
+    await press(t, LogicalKeyboardKey.keyE);
+    await press(t, LogicalKeyboardKey.keyR);
+    await until(t, () => key('photo-crop').evaluate().isNotEmpty &&
+        key('shape-1:1').evaluate().isNotEmpty, 'the crop');
+    await tap(t, 'shape-16:9');
+    expect(shape(), closeTo(16 / 9, .01));
+    await tap(t, 'crop-swap');
+    expect(shape(), closeTo(9 / 16, .01));
+    await tap(t, 'turn-right');
+    expect(editOf(s, 0).turns, 1);
+    expect(shape(), closeTo(16 / 9, .01));
+    await pull(t, 'crop-angle', 30);
+    expect(editOf(s, 0).angle, greaterThan(1));
+    expect(shape(), closeTo(16 / 9, .02));
+    expect(s.marker.undoName, 'Straighten');
+    final f = size!.turnedBy(1);
+    expect(f.fits(editOf(s, 0).crop!, editOf(s, 0).angle), isTrue,
+        reason: 'no empty corners');
+    await tap(t, 'crop-reset');
+    expect(editOf(s, 0).hasFrame, isFalse);
+    await tap(t, 'crop-done');
+    expect(key('photo-crop'), findsNothing);
+    await close(t);
+  });
+
+  testWidgets('saving: asks for the size and the folder, warns about the '
+      'originals, changes nothing there', (t) async {
+    putPairs(shoot, 2);
+    put(shoot, 'only.NEF', nefPhoto('only raw'));
+    final seal = sealOf(shoot);
+    final s = await open(t);
+    await ctrl(t, LogicalKeyboardKey.keyA);
+    folders.next = null;
+    await ctrl(t, LogicalKeyboardKey.keyS);
+    expect(find.textContaining('only a RAW file'), findsOneWidget);
+    await tap(t, 'save-choose');
+    expect(key('save-running'), findsNothing, reason: 'no folder, no saving');
+
+    folders.next = shoot;
+    await ctrl(t, LogicalKeyboardKey.keyS);
+    await tap(t, 'save-full');
+    await tap(t, 'save-choose');
+    expect(key('save-among'), findsOneWidget);
+    final to = p.join(tmp.path, 'new');
+    Directory(to).createSync();
+    folders.next = to;
+    await tap(t, 'save-among-no');
+    await until(t, () => key('save-result').evaluate().isNotEmpty, 'saved');
+    expect(find.text('2 photos saved'), findsOneWidget);
+    await tap(t, 'save-ok');
+    expect({for (final f in Directory(to).listSync()) p.basename(f.path)},
+        {'DSC_0001-edited.jpg', 'DSC_0002-edited.jpg'});
+    expect(sealOf(shoot), seal);
+    expect(s.marker.canUndo, isFalse);
     await close(t);
   });
 

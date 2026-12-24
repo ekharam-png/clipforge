@@ -63,7 +63,7 @@ void main() {
 
   group('help file', () {
     test('every article parses and has what it needs', () {
-      expect(library.articles.length, inInclusiveRange(25, 80));
+      expect(library.articles.length, inInclusiveRange(25, 90));
       for (final a in library.articles) {
         expect(a.title, isNotEmpty, reason: a.id);
         expect(a.keywords, isNotEmpty, reason: a.id);
@@ -102,6 +102,13 @@ void main() {
         if (f is File && f.path.endsWith('.dart')) {
           ui.write(f.readAsStringSync());
         }
+      }
+      // Labels that are kept next to the data they belong to.
+      for (final f in [
+        'lib/core/photos/photo_edit.dart',
+        'lib/media/photos/photo_save.dart',
+      ]) {
+        ui.write(File(f).readAsStringSync());
       }
       final code = ui.toString();
       final missing = <String>{};

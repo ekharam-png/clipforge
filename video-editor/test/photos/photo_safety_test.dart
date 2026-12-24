@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:clipforge/core/photos/photo_edit.dart';
 import 'package:clipforge/core/photos/photo_filter.dart';
 import 'package:clipforge/core/photos/photo_library.dart';
 import 'package:clipforge/core/photos/photo_marker.dart';
@@ -15,7 +16,9 @@ import 'package:clipforge/core/photos/photo_match.dart';
 import 'package:clipforge/core/photos/photo_rejects.dart';
 import 'package:clipforge/core/photos/photo_scan.dart';
 import 'package:clipforge/core/photos/photo_store.dart';
+import 'package:clipforge/media/photos/photo_engine.dart';
 import 'package:clipforge/media/photos/photo_reader.dart';
+import 'package:clipforge/media/photos/photo_save.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
@@ -42,6 +45,44 @@ void main() {
     put(p.join(shoot, 'second'), 'DSC_0001.JPG', jpegPhoto('second'));
     putSamples(p.join(shoot, 'samples'));
   }
+
+  test('ORIGINALS: edit, draw, undo and save as new JPEGs: every file stays '
+      'exactly as it was', () async {
+    fill();
+    final seal = sealOf(shoot);
+    final to = Directory(p.join(tmp.path, 'new'))..createSync();
+    final edit = PhotoEdit.none
+        .withValue(PhotoAdjust.shadows, 40)
+        .withValue(PhotoAdjust.saturation, 15)
+        .withFrame(angle: 2, crop: const CropBox(.2, .2, .7, .8));
+    final store = PhotoStore(data);
+    final marker = PhotoMarker((await store.load()).data);
+    final photos = scanAndRead(shoot, subfolders: true);
+    final ids = [for (final f in photos) marker.ensureRecord(f)];
+    marker.change(ids, 'edit', (m) => m.withEdit(edit));
+    marker.undo();
+    marker.redo();
+    await store.save(marker.data);
+    final engine = PhotoEngine();
+    final jpegs = [for (final f in photos) if (f.jpeg != null) f.jpeg!];
+    for (final f in jpegs) {
+      try {
+        await engine.draw(f, edit, side: 300, width: 300, height: 300);
+        await engine.level(f, edit);
+      } on PhotoEngineError {
+        // The broken ones.
+      }
+    }
+    final result = await savePhotos(engine,
+        [for (final f in jpegs) PhotoToSave(f, edit)], to.path, PhotoSize.social);
+    await engine.close();
+    expect(result.saved.length, greaterThanOrEqualTo(7));
+    expect(result.saved.length + result.failed.length, jpegs.length);
+    expect(to.listSync(), hasLength(result.saved.length));
+    expect(sealOf(shoot), seal);
+    final again = (await PhotoStore(data).load()).data;
+    expect(again.records.every((r) => r.marks.edit == edit), isTrue);
+  }, timeout: const Timeout(Duration(minutes: 5)));
 
   test('ORIGINALS: open, mark, filter, compare, restart, move the folder: '
       'every file stays exactly as it was', () async {
@@ -131,6 +172,7 @@ void main() {
       final n = int.parse(marks.single.keywords.single.substring(1));
       expect(n, inInclusiveRange(saved, saving));
       expect(marks.single.stars, n % 5 + 1);
+      expect(marks.single.edit.value(PhotoAdjust.shadows), n % 90 + 1);
       expect(loaded.data.undo, isNotEmpty);
       next = n + 1;
     }

@@ -156,9 +156,12 @@ class PhotoEdit {
   /// Marks a first edit with the engine's [now]; an older edit keeps its own.
   PhotoEdit withLook(int now) => isNone || look != 0 ? this : _made(look: now);
 
+  /// An angle as it is kept. A crop that has to fit is worked out for this.
+  static double tidyAngle(double angle) =>
+      double.parse(angle.clamp(-maxAngle, maxAngle).toStringAsFixed(2)) + 0.0;
+
   PhotoEdit withFrame({required double angle, CropBox? crop}) {
-    final a = double.parse(
-            angle.clamp(-maxAngle, maxAngle).toStringAsFixed(2)) + 0.0;
+    final a = tidyAngle(angle);
     final c = crop == null || (a == 0 && crop.isNear(CropBox.all, 1e-4))
         ? null
         : crop;

@@ -233,9 +233,9 @@ class _SettingsBodyState extends ConsumerState<SettingsBody> {
             toggle(
                 'settings-photos',
                 'Photos page (being tested)',
-                'Choose the best pictures of a shoot. Puts Photos in the '
-                    'Start row. Your photos are only looked at, never '
-                    'changed.',
+                'Choose the best pictures of a shoot and edit them. Puts '
+                    'Photos in the Start row. Your original photos are '
+                    'never changed.',
                 settings.photos,
                 settings.setPhotos,
                 articleId: 'photos'),
