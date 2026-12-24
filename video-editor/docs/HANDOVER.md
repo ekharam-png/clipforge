@@ -2,6 +2,8 @@
 
 Read this first in a new session. It records what was built, why, how it fits
 together, how to build and test it, and what is still open. Last updated
+24 December 2026 (branch `photos-phase-1`, not released: the Photos page;
+see "Photos, phase 1"). Before that
 21 November 2026 (1.18.0: fixes from a real test of 1.17.0 on a Mac - a
 probe that cannot wait for ever, the preview player asked from a helper
 isolate, the "if" filter refusal of "Only when speaking", the generic
@@ -127,7 +129,13 @@ what must not change.
   `lib/core/install_place.dart`, `lib/ui/playback/mpv_ask.dart` (asking
   libmpv from a helper isolate), `lib/ui/editor/panel_sections.dart`,
   `lib/ui/home/home_extras.dart`.
-- `test/core`, `test/media`, `test/ui`, `test/mcp` — 2097 tests (1.18.0; 2048 at 1.17.0 with its second pass, 2001 before it; 1931 at 1.16.0, 1888 at 1.15.0, 1827 at 1.14.1, 1796 at 1.14.0, 1690 at 1.13.0, 1611 at 1.12.0, 1516 at 1.11.0).
+- Photos, phase 1: `lib/core/photos/` (data, pairs, matching, filter, undo,
+  saving, what goes to the Recycle Bin), `lib/media/photos/` (what is inside
+  JPEG and NEF files, the reader's isolates, the cache of small pictures,
+  Recycle Bin / Trash), `lib/ui/photos/` (the page), `tool/photos/` (sample
+  photos, stopping the real app by force), `test/photos/`,
+  `integration_test/photos_app_test.dart`, `photos_kill_test.dart`.
+- `test/core`, `test/media`, `test/ui`, `test/mcp`, `test/photos` — 2154 tests (Photos, phase 1; 2097 at 1.18.0; 2048 at 1.17.0 with its second pass, 2001 before it; 1931 at 1.16.0, 1888 at 1.15.0, 1827 at 1.14.1, 1796 at 1.14.0, 1690 at 1.13.0, 1611 at 1.12.0, 1516 at 1.11.0).
   `integration_test/real_app_test.dart` — drives the real app on Linux.
 
 ## What was built, and why
@@ -2301,6 +2309,100 @@ so neither class could show.
   reaction to the unsigned installer; `chcp 65001` + `for /f` on a
   remove list with non-ASCII paths in the cmd script (CI uses ASCII
   there); the 15 s wait on a slow PC with a scanner.
+
+## Photos, phase 1 (branch `photos-phase-1`, 24 Dec 2026, not released)
+
+The owner photographs people, comes home with about 400 pictures (JPEG,
+sometimes NEF of the same picture) and wants to stop paying for Lightroom.
+Phase 1 is CHOOSING only. The November line "hold all building" is lifted
+for this page only.
+
+**Owner rules (they hold in every later phase too):** the original photos
+never change and nothing is written next to them; marks live in ClipForge's
+own data and every change of marks can be undone; photos stay in the owner's
+folder; nothing is deleted, rejects go to the Recycle Bin after a question,
+and a drive without one is refused; no upload, no login, no new network use;
+no photo of a real person and no personal path in the repository, logs or
+screenshots. Never merge, tag or release without the owner's yes.
+
+**Not built, on purpose:** editing, export, RAW development, spots, skin,
+faces and names, Claude tools for photos, PublishForge, phones, files for
+Lightroom. LightCraft gets a trial before phase 2. Cullimingo (AGPL 3) may
+give ideas, never code. No package was added.
+
+### How it is switched on
+Settings > Photos > "Photos page (being tested)" (flag `photosOn`, off).
+Then Photos is in the Start row. Windows and Macs only
+(`photosSupportedProvider`). When the owner accepts the phase: make it on by
+default, add it to CHANGELOG.md and raise the version. The version is still
+1.18.0 and CHANGELOG.md is untouched, because nothing is released.
+
+### Data (`<Documents>/ClipForge/photos/photos.json`, `kPhotoSchemaVersion` 1)
+- One record per PHOTO, not per file: its folder, its name without the
+  ending (lower case), its files (`FileMark`: name, size, changed time, a
+  fingerprint of the content, when it was taken) and `PhotoMarks` (stars,
+  color, rejected, labels, albums, keywords, `editPick`). Albums and labels
+  have ids, so renaming touches nothing else. Unknown fields of a newer
+  file are not kept; a file with a higher version number is refused, not
+  overwritten. Room for later phases: more fields in the record (edits) and
+  lists of their own (people), with version 2.
+- Undo: `PhotoMarker` stores what each step changed (100 steps, also after a
+  restart). Where a photo IS is not an undo step.
+- Saving: a new file, flushed, then renamed over the old one; the one before
+  stays as `photos-previous.json` and is used when the newest is damaged (a
+  line on the page says so). 0.4 s after the last change, at most about 2 s
+  while marking without a pause. A lock file keeps a second window out.
+- Matching (`photo_match.dart`): same folder and name with the same size or
+  content; else by content, or by the time the camera wrote. A new shoot
+  that reuses old names (DSC_0001) gets NO old marks. A folder that moved:
+  "Where is it now?", or the page notices when the new place is opened.
+
+### Pictures
+- RAW is shown through the camera's JPEG inside. Found on 14 CC0 samples
+  (checked with exiftool): every camera from the D70 (2004) to the Z5 II and
+  Z 8 has one of FULL size (3008 x 2000 up to 8256 x 5504), newer ones also
+  1620 x 1080 and 640 x 424. Only the D1X (570 x 375) and the Coolpix E5700
+  (640 x 480) have just a small one; the photo then says so (long side below
+  1600). The D1X keeps its list in a maker note without a header.
+- Reading: two isolates of `PhotoReader` with three queues (now, on the
+  screen, the rest). The small pictures always read ahead of the rest of the
+  folder: four of them waiting behind it held up the whole first screen.
+- Decoding and turning: Flutter's own decoder, on its own threads. The JPEG
+  inside a NEF has no camera data, so `withOrientation` puts the way up in.
+- Small pictures: app support folder `photo-cache`, 300 MB at most, named by
+  a hash, emptied in Settings > Photos.
+
+### Recycle Bin (`recycle_bin.dart`)
+Windows: `IFileOperation` through FFI with `FOFX_RECYCLEONDELETE`, and a
+progress sink that VETOES any file Windows would delete for good. Only fixed
+drives are accepted; USB sticks, cards and network drives are refused up
+front with the reason. Mac: `NSFileManager trashItemAtURL`. A file that
+changed since the page read it is not moved.
+
+### Small choices taken (the owner can change them)
+The album filter works inside the open folder; opening another folder clears
+the filter; X only rejects and U only clears; letters and digits go by the
+place of the key, so they work with a Russian or Hebrew layout; the large
+view shows the JPEG of a pair unless RAW was picked for editing; endings
+.nef, .jpg, .jpeg only; a cut-off JPEG is not shown in part.
+
+### Tests
+`flutter test test/photos` (the promises to the originals are in
+`photo_safety_test.dart`: run it in EVERY phase). `python3
+tool/photos/get_samples.py` first downloads the samples into
+`build/photo-samples` (CC0 checked, SHA-256 pinned, none shows a person);
+without them the sample test is skipped and drawn pictures stand in.
+`tool/photos/kill_app.sh` stops the real app by force while it saves. The CI
+job `photos` runs all of it on Windows and Mac, with the real Recycle Bin and
+Trash, and keeps screenshots and `times.txt` as `photos-page-<system>`.
+Do not run `flutter test --total-shards`: a few old integration tests depend
+on the ones before them in the same file.
+
+Measured in the Linux container (4 processors, software drawing, debug
+build), 400 photos, 200 of them pairs, 5.1 GB: first screen 3.7 s (0.7 s the
+second time), next photo 0.16 to 0.17 s in the middle, slowest 0.26 s (one of
+80, right after opening, while the small pictures were still made). The files
+had just been written, so the disk was warm.
 
 ## A real Mac test; the side panel; the project list (1.18.0, 21 Nov 2026)
 

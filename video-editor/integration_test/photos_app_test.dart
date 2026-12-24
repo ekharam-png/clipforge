@@ -297,6 +297,29 @@ void main() {
     await shot(t, '16 compare');
     await press(t, LogicalKeyboardKey.escape);
 
+    // The same with real photos, for people who look at the screenshots.
+    if (samples > 0) {
+      s.showOne(named('Z_f_6886'));
+      await shot(t, '21 a real photo');
+      s.togglePair();
+      await tap(t, key('photos-zoom'));
+      await shot(t, '22 real RAW and JPEG, zoomed in');
+      await tap(t, key('photos-zoom'));
+      s.togglePair();
+      s.showOne(named('E5700_4456'));
+      await press(t, LogicalKeyboardKey.keyR);
+      await shot(t, '23 an old camera, small picture inside');
+      await press(t, LogicalKeyboardKey.keyR);
+      s.showGrid();
+      s.click(named('D850_1841'));
+      s.click(named('D5600_1415'), toggle: true);
+      s.compare();
+      await shot(t, '24 two real photos');
+      s.showGrid();
+      s.click(named('DSC_0004'));
+      await wait(t, 200);
+    }
+
     // The Recycle Bin: No moves nothing, Yes exactly the listed files.
     expect(sealOf(shoot), seal);
     await tap(t, key('photos-move-rejects'));

@@ -33,6 +33,21 @@ Versions so far: 1.0.0, 1.1.0, 1.2.0, 1.3.0, 1.4.0, 1.5.0, 1.6.0, 1.7.0,
 | Clean-up never deletes what is in use | 1.8.0 | Files the open project or its undo history still needs are always kept. |
 | "Open in the app" mark | 1.9.0 | An open project is marked, so Claude does not change it at the same time; leftovers of a crash are ignored and cleaned up. |
 
+## Photos (being tested, not in a release yet; Windows and Mac)
+
+Turned on in Settings > Photos. Phase 1: choosing the best pictures.
+
+| Feature | Since | What it does |
+|---|---|---|
+| Photos page | in test | Open a folder: small pictures, then one large picture; arrow keys go on and back. The photos are only looked at, never changed or copied. |
+| RAW and JPEG as one photo | in test | Same name, same folder: one set of marks. Side by side with one zoom; pick which one to edit later. |
+| RAW without developing | in test | Shows the camera's own picture inside a Nikon NEF; says so when it is small or missing. |
+| Compare two photos | in test | Side by side, zoom and move together or apart. |
+| Marks | in test | 0 to 5 stars, five colors, reject, labels, albums, keywords; by key, on many photos at once, with undo and redo. |
+| Show only some | in test | By stars, color, label, album, keyword, rejected, RAW or JPEG. |
+| Rejects to the Recycle Bin | in test | After a question with the number of photos and files; both files, only RAW or only JPEG. Refused where there is no Recycle Bin. |
+| A folder that moved | in test | Show where it is now: the marks come back by the content of the photos. |
+
 ## Folding side panel, Start row, fixes from a Mac test (1.18.0)
 
 | Feature | Since | What it does |

@@ -1659,7 +1659,7 @@ related: photos, photos-marks, photos-folders
 
 Rejecting only marks a photo. Nothing moves until you say so.
 
-When you have rejected photos, a button at the bottom moves them to the Recycle Bin (the Trash on a Mac). It first asks, with the number of photos and files, and you can choose:
+When you have rejected photos, a button at the bottom left moves them to the Recycle Bin (the Trash on a Mac). It first asks, with the number of photos and files, and you can choose:
 
 - **Both the RAW and the JPEG files**
 - **Only the RAW files**

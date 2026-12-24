@@ -427,14 +427,16 @@ class _Tiff {
   }
 
   /// Nikon's maker note: "Nikon", a version, then a TIFF of its own whose
-  /// entry 0x11 leads to a preview picture.
+  /// entry 0x11 leads to a preview picture. The oldest cameras (D1X) have
+  /// just the list, counted like the rest of the file.
   void _makerNote(int entry, _Pictures pictures) {
     try {
       final at = base + b.u32(entry + 8, big);
-      if (b.u32(at, true) != 0x4E696B6F || b.u8(at + 6) != 2) return;
-      final own = _Tiff.at(b, at + 10);
+      final named = b.u32(at, true) == 0x4E696B6F;
+      if (named && b.u8(at + 6) != 2) return;
+      final own = named ? _Tiff.at(b, at + 10) : this;
       if (own == null) return;
-      final list = own.base + b.u32(own.base + 4, own.big);
+      final list = named ? own.base + b.u32(own.base + 4, own.big) : at;
       final count = b.u16(list, own.big);
       if (count > 1000) return;
       for (var i = 0; i < count; i++) {
