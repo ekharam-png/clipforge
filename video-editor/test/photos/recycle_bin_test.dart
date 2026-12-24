@@ -22,7 +22,11 @@ $bin = (New-Object -ComObject Shell.Application).Namespace(10)
 $n = 0
 foreach ($item in @($bin.Items())) {
   if ($item.ExtendedProperty("System.Recycle.DeletedFrom") -eq $from) {
-    Move-Item -LiteralPath $item.Path -Destination (Join-Path $from ([IO.Path]::GetFileName($item.ExtendedProperty("System.ItemNameDisplay"))))
+    # Windows leaves endings it knows (.JPG) out of the name it shows.
+    $name = $item.ExtendedProperty("System.ItemNameDisplay")
+    $ending = [IO.Path]::GetExtension($item.Path)
+    if (-not $name.EndsWith($ending, "OrdinalIgnoreCase")) { $name += $ending }
+    Move-Item -LiteralPath $item.Path -Destination (Join-Path $from $name)
     $n++
   }
 }
