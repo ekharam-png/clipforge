@@ -232,6 +232,7 @@ class _PhotoCropperState extends State<PhotoCropper> {
                   if (_grip != null) widget.onCommit();
                   _grip = null;
                 },
+                onPanCancel: () => _grip = null,
                 child: ClipRect(
                   child: Stack(fit: StackFit.expand, children: [
                     if (p != null)

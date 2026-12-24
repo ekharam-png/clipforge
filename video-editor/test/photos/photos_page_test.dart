@@ -230,7 +230,17 @@ void main() {
     await settle(t);
     expect(editOf(s, 0).value(PhotoAdjust.saturation), 100);
 
-    // The keys are back with the page afterwards.
+    await t.tap(number);
+    await settle(t);
+    await press(t, LogicalKeyboardKey.escape);
+    expect(s.view, PhotoView.edit, reason: 'Esc only leaves the number');
+
+    // The keys are back with the page afterwards, also after a slider.
+    await pull(t, 'adjust-shadows', 5);
+    await press(t, LogicalKeyboardKey.arrowRight);
+    expect(s.currentIndex, 1);
+    await press(t, LogicalKeyboardKey.arrowLeft);
+    expect(s.currentIndex, 0);
     await press(t, LogicalKeyboardKey.digit3);
     expect(s.marksOf(s.photos[0]).stars, 3);
 

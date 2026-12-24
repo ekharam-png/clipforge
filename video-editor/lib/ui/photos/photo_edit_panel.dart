@@ -255,13 +255,16 @@ class AdjustSlider extends StatelessWidget {
               child: MergeSemantics(
                 child: Semantics(
                   label: label,
-                  child: Slider(
-                    value: value.clamp(-max, max),
-                    min: -max,
-                    max: max,
-                    semanticFormatterCallback: show,
-                    onChanged: onDrag,
-                    onChangeEnd: (_) => onDone(),
+                  // The arrow keys stay with the photos.
+                  child: ExcludeFocus(
+                    child: Slider(
+                      value: value.clamp(-max, max),
+                      min: -max,
+                      max: max,
+                      semanticFormatterCallback: show,
+                      onChanged: onDrag,
+                      onChangeEnd: (_) => onDone(),
+                    ),
                   ),
                 ),
               ),

@@ -55,6 +55,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
   /// The edit view: the crop is open, or the photo is shown unedited.
   bool _cropping = false, _before = false;
   final CropTool _tool = CropTool();
+  String? _edited;
   Timer? _ahead;
   String? _aheadFor;
 
@@ -112,6 +113,10 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
     setState(() {
       if (session?.view != PhotoView.edit) _cropping = _before = false;
     });
+    // A drag that another photo came in between of is dropped.
+    final now = session?.view == PhotoView.edit ? session?.current?.id : null;
+    if (now != _edited) session?.draft.value = null;
+    _edited = now;
   }
 
   @override
@@ -222,7 +227,11 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
     if (FocusManager.instance.primaryFocus?.context
             ?.findAncestorWidgetOfExactType<EditableText>() !=
         null) {
-      return KeyEventResult.ignored;
+      if (e.logicalKey != LogicalKeyboardKey.escape) {
+        return KeyEventResult.ignored;
+      }
+      FocusManager.instance.primaryFocus?.unfocus();
+      return KeyEventResult.handled;
     }
     final editing = s.view == PhotoView.edit;
     // Not in the middle of a drag.
