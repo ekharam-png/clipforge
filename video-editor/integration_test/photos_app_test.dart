@@ -431,6 +431,7 @@ void main() {
       final e = find.byType(PhotoPane).evaluate();
       return s.draft.value == null &&
           e.isNotEmpty &&
+          !(e.first.widget as PhotoPane).live &&
           (e.first.widget as PhotoPane).edit == s.marksOf(photo).edit &&
           drawnIn(t, photo.jpeg!) == s.marksOf(photo).edit;
     }
