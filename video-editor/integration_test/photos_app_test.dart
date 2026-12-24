@@ -418,7 +418,7 @@ void main() {
         bin: FolderBin(p.join(tmp.path, 'bin')), folders: folders);
     await start(t, app('first'));
     await tap(t, key('start-photos'));
-    await until(t, () => screen(t).session != null, 'the Photos page');
+    await until(t, () => key('photos-open-folder').evaluate().isNotEmpty, 'the Photos page');
     await tap(t, key('photos-open-folder'));
     await until(t, () => gridFilled(t), 'the small pictures');
     var s = session(t);
@@ -689,7 +689,7 @@ void main() {
         root: tmp.path, prefs: settings, bin: FolderBin('none'),
         folders: folders));
     await tap(t, key('start-photos'));
-    await until(t, () => screen(t).session != null, 'the Photos page');
+    await until(t, () => key('photos-open-folder').evaluate().isNotEmpty, 'the Photos page');
     time('Computer: ${Platform.operatingSystem}, '
         '${Platform.numberOfProcessors} processors, window '
         '${t.view.physicalSize.width.round()} x '
