@@ -699,6 +699,18 @@ void main() {
         '${(bytes / 1e9).toStringAsFixed(1)} GB, from '
         '${samples.isEmpty ? 'drawn pictures' : '${samples.length} sample NEF files'}');
 
+    // The machine alone: opening and reading files that are not on the
+    // first screen, one after the other.
+    final plain = Stopwatch()..start();
+    var read = 0;
+    for (var i = many - 20; i < many; i++) {
+      read += File(p.join(shoot, 'DSC_${'${i + 1}'.padLeft(4, '0')}.JPG'))
+          .readAsBytesSync()
+          .length;
+    }
+    time('Only reading 20 files (${read ~/ 1000000} MB), without ClipForge: '
+        '${plain.elapsedMilliseconds} ms');
+
     final watch = Stopwatch()..start();
     await t.tap(key('photos-open-folder'));
     await until(t, () => gridFilled(t), 'the first screen');
