@@ -5,24 +5,30 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/photos/photo_edit.dart';
 import '../../core/photos/photo_filter.dart';
 import '../../core/photos/photo_library.dart';
 import '../../core/photos/photo_scan.dart';
+import '../../media/photos/photo_engine.dart';
 import '../help/help_screen.dart';
 import '../publish_service.dart';
 import '../theme.dart';
 import 'photo_bars.dart';
+import 'photo_cropper.dart';
+import 'photo_edit_panel.dart';
 import 'photo_grid.dart';
 import 'photo_pane.dart';
 import 'photo_pictures.dart';
 import 'photo_rejects_dialog.dart';
+import 'photo_save_dialog.dart';
 import 'photo_session.dart';
 
 /// Memory for decoded pictures while the Photos page is open (the app's
 /// usual 100 MB hold only one or two large photos).
 const int kPhotoMemoryBytes = 500 * 1024 * 1024;
 
-/// The Photos page (phase 1): choose the best pictures of a shoot.
+/// The Photos page: choose the best pictures of a shoot (phase 1) and edit
+/// the JPEGs (phase 2).
 class PhotosScreen extends ConsumerStatefulWidget {
   const PhotosScreen({super.key, this.onSharp});
 
@@ -45,6 +51,10 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
   /// One for both panes while they move together.
   final PhotoZoom _zoom = PhotoZoom(), _zoomRight = PhotoZoom();
   bool _together = true;
+
+  /// The edit view: the crop is open, or the photo is shown unedited.
+  bool _cropping = false, _before = false;
+  final CropTool _tool = CropTool();
   Timer? _ahead;
   String? _aheadFor;
 
@@ -56,7 +66,17 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
     final memory = PaintingBinding.instance.imageCache;
     _memoryBefore = memory.maximumSizeBytes;
     memory.maximumSizeBytes = kPhotoMemoryBytes;
+    FocusManager.instance.addListener(_keepKeys);
     _open();
+  }
+
+  /// The keys go to nobody (a typed number was finished): the page takes
+  /// them back.
+  void _keepKeys() {
+    final now = FocusManager.instance.primaryFocus;
+    if (now is FocusScopeNode && now == _focus.enclosingScope) {
+      _focus.requestFocus();
+    }
   }
 
   Future<void> _open() async {
@@ -88,11 +108,15 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
   }
 
   void _changed() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {
+      if (session?.view != PhotoView.edit) _cropping = _before = false;
+    });
   }
 
   @override
   void dispose() {
+    FocusManager.instance.removeListener(_keepKeys);
     _exit.dispose();
     _ahead?.cancel();
     session?.removeListener(_changed);
@@ -100,6 +124,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
     _focus.dispose();
     _zoom.dispose();
     _zoomRight.dispose();
+    _tool.dispose();
     PaintingBinding.instance.imageCache
       ..maximumSizeBytes = _memoryBefore
       ..clear();
@@ -193,6 +218,15 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
   KeyEventResult _key(FocusNode node, KeyEvent e) {
     final s = session;
     if (s == null || e is KeyUpEvent) return KeyEventResult.ignored;
+    // A number is typed.
+    if (FocusManager.instance.primaryFocus?.context
+            ?.findAncestorWidgetOfExactType<EditableText>() !=
+        null) {
+      return KeyEventResult.ignored;
+    }
+    final editing = s.view == PhotoView.edit;
+    // Not in the middle of a drag.
+    if (editing && s.draft.value != null) return KeyEventResult.handled;
     final keys = HardwareKeyboard.instance;
     final ctrl = keys.isControlPressed || keys.isMetaPressed;
     final shift = keys.isShiftPressed;
@@ -226,6 +260,12 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
         s.redo();
       } else if (physical == PhysicalKeyboardKey.keyA && grid) {
         s.selectAll();
+      } else if (physical == PhysicalKeyboardKey.keyC) {
+        unawaited(copyEdits(s, _say));
+      } else if (physical == PhysicalKeyboardKey.keyV) {
+        unawaited(pasteEdits(s, _say, crop: shift));
+      } else if (physical == PhysicalKeyboardKey.keyS) {
+        unawaited(_save());
       } else {
         return KeyEventResult.ignored;
       }
@@ -240,18 +280,32 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
       unawaited(setRejected(s, false));
     } else if (physical == PhysicalKeyboardKey.keyC) {
       s.compare();
+    } else if (physical == PhysicalKeyboardKey.keyE) {
+      editing ? s.showOne() : s.showEdit();
+    } else if (physical == PhysicalKeyboardKey.keyR && editing) {
+      _crop(!_cropping);
+    } else if (physical == PhysicalKeyboardKey.keyB && editing) {
+      if (!_cropping) setState(() => _before = !_before);
     } else if (physical == PhysicalKeyboardKey.keyR && !grid) {
       s.togglePair();
     } else if (physical == PhysicalKeyboardKey.keyZ && !grid) {
       _toggleZoom();
     } else if (logical == LogicalKeyboardKey.enter ||
         logical == LogicalKeyboardKey.numpadEnter) {
-      grid ? s.showOne() : s.showGrid();
+      _cropping && editing
+          ? _crop(false)
+          : grid
+              ? s.showOne()
+              : s.showGrid();
     } else if (logical == LogicalKeyboardKey.tab &&
         s.view == PhotoView.compare) {
       s.activate(right: !s.rightActive);
     } else if (logical == LogicalKeyboardKey.escape) {
-      grid ? unawaited(_leave()) : s.showGrid();
+      _cropping && editing
+          ? _crop(false)
+          : grid
+              ? unawaited(_leave())
+              : s.showGrid();
     } else if (logical == LogicalKeyboardKey.f5) {
       unawaited(s.reload());
     } else {
@@ -260,7 +314,26 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
     return KeyEventResult.handled;
   }
 
+  void _crop(bool on) {
+    if (on && (session?.current?.jpeg == null || !PhotoEngine.available)) return;
+    setState(() {
+      _cropping = on;
+      _before = false;
+      _tool.lock = null;
+    });
+    _zoom.fit();
+    _focus.requestFocus();
+  }
+
+  Future<void> _save() async {
+    final s = session;
+    if (s == null) return;
+    await saveAsJpeg(context, s, ref.read(publishServiceProvider));
+    _focus.requestFocus();
+  }
+
   void _toggleZoom() {
+    if (_cropping && session?.view == PhotoView.edit) return;
     final z = _together || !(session?.rightActive ?? false) ? _zoom : _zoomRight;
     z.scale > 1 ? z.fit() : z.set(3, z.center);
   }
@@ -285,6 +358,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
         if (i < 0 || i >= s.visible.length) continue;
         final photo = s.visible[i];
         for (final f in pair ? photo.files : [_shown(photo)]) {
+          if (!s.editOf(photo, f).isNone) continue;
           precacheImage(PhotoImage(s.reader, f, side: side), context,
               onError: (_, _) {});
         }
@@ -297,7 +371,9 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
 
   /// The file the large view shows: the one picked for editing, else the
   /// JPEG.
-  PhotoFile _shown(Photo photo) => switch (session!.marksOf(photo).editPick) {
+  PhotoFile _shown(Photo photo) => session!.view == PhotoView.edit
+      ? photo.jpeg ?? photo.main
+      : switch (session!.marksOf(photo).editPick) {
         PhotoKind.raw => photo.raw ?? photo.main,
         _ => photo.main,
       };
@@ -338,11 +414,15 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
                         PhotoView.grid => _grid(s),
                         PhotoView.one => _one(s),
                         PhotoView.compare => _compare(s),
+                        PhotoView.edit => _edit(s),
                       },
               ),
               if (s != null && s.photos.isNotEmpty)
                 PhotoMarkBar(
                     session: s,
+                    onEdit: s.showEdit,
+                    onSave: _save,
+                    onSay: _say,
                     // Over a large picture they are at the top: a second row
                     // here for some photos would make the picture jump.
                     trailing: s.view == PhotoView.grid ? _trailing(s) : const []),
@@ -392,7 +472,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
             key: const ValueKey('photos-count'),
             s!.scanning
                 ? 'Reading…'
-                : s.view == PhotoView.one
+                : s.view == PhotoView.one || s.view == PhotoView.edit
                     ? '${s.currentIndex + 1} of $shown'
                     : s.view == PhotoView.compare
                         ? ''
@@ -569,30 +649,108 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
     ]);
   }
 
-  Widget _pane(PhotoSession s, PhotoFile file, PhotoZoom zoom) =>
+  Widget _pane(PhotoSession s, Photo photo, PhotoFile file, PhotoZoom zoom) =>
       LayoutBuilder(builder: (context, box) {
         _room = box.biggest;
+        final edit = s.editOf(photo, file);
         return PhotoPane(
           file: file,
           reader: s.reader,
           thumbs: s.thumbs,
           zoom: zoom,
           onSharp: _sharp,
+          engine: edit.isNone ? null : s.engine,
+          edit: edit,
         );
       });
+
+  /// The photo with its sliders at the right.
+  Widget _edit(PhotoSession s) {
+    final photo = s.current;
+    if (photo == null) return const SizedBox.shrink();
+    final file = _shown(photo);
+    final can = PhotoEngine.available && file.kind == PhotoKind.jpeg;
+    return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Expanded(
+        child: !can
+            ? _pane(s, photo, file, _zoom)
+            : ValueListenableBuilder(
+                valueListenable: s.draft,
+                builder: (context, draft, _) {
+                  final edit = draft ?? s.marksOf(photo).edit;
+                  if (_cropping) {
+                    return FutureBuilder(
+                      key: ValueKey('crop ${file.stamp}'),
+                      future: _frames[file.stamp] ??= s.frameOf(file),
+                      builder: (context, size) => size.data == null
+                          ? const ColoredBox(color: Colors.black)
+                          : PhotoCropper(
+                              file: file,
+                              size: size.data!,
+                              edit: edit,
+                              engine: s.engine,
+                              tool: _tool,
+                              onChanged: (c) => s.draft.value = edit
+                                  .withFrame(angle: edit.angle, crop: c)
+                                  .withLook(PhotoEngine.look),
+                              onCommit: () => s.commitDraft(photo, 'Crop'),
+                              onClose: () => _crop(false),
+                              onSharp: _sharp,
+                            ),
+                    );
+                  }
+                  return Stack(fit: StackFit.expand, children: [
+                    PhotoPane(
+                      file: file,
+                      reader: s.reader,
+                      thumbs: s.thumbs,
+                      zoom: _zoom,
+                      onSharp: _sharp,
+                      engine: s.engine,
+                      edit: _before ? PhotoEdit.none : edit,
+                      live: draft != null,
+                    ),
+                    if (_before)
+                      const Align(
+                        alignment: Alignment(0, -.95),
+                        child: Chip(
+                            key: ValueKey('edit-is-before'),
+                            label: Text('Before: without your edits')),
+                      ),
+                  ]);
+                },
+              ),
+      ),
+      SizedBox(
+        width: 272,
+        child: PhotoEditPanel(
+          key: ValueKey('edit-panel ${photo.id}'),
+          session: s,
+          photo: photo,
+          cropping: _cropping && can,
+          tool: _tool,
+          onCropping: _crop,
+          onSave: _save,
+          onSay: _say,
+        ),
+      ),
+    ]);
+  }
+
+  final Map<String, Future<PhotoFrame?>> _frames = {};
 
   Widget _one(PhotoSession s) {
     final photo = s.current;
     if (photo == null) return const SizedBox.shrink();
     if (!s.showPair || !photo.isPair) {
-      return _pane(s, _shown(photo), _zoom);
+      return _pane(s, photo, _shown(photo), _zoom);
     }
     return Row(children: [
       for (final f in [photo.raw!, photo.jpeg!]) ...[
         if (f.kind == PhotoKind.jpeg) const SizedBox(width: 4),
         Expanded(
           child: Column(children: [
-            Expanded(child: _pane(s, f, _zoom)),
+            Expanded(child: _pane(s, photo, f, _zoom)),
             _pick(s, photo, f.kind),
           ]),
         ),
@@ -640,7 +798,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
                   final m = s.marksOf(photo);
                   return Column(children: [
                     Expanded(
-                        child: _pane(s, _shown(photo),
+                        child: _pane(s, photo, _shown(photo),
                             right && !_together ? _zoomRight : _zoom)),
                     SizedBox(
                       height: 32,
@@ -670,7 +828,9 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
   List<Widget> _trailing(PhotoSession s) {
     final zoom = _together || !s.rightActive ? _zoom : _zoomRight;
     return [
-      if (s.view != PhotoView.compare && s.visible.length > 1)
+      if (s.view != PhotoView.compare &&
+          s.view != PhotoView.edit &&
+          s.visible.length > 1)
         TextButton.icon(
           key: const ValueKey('photos-compare'),
           onPressed: s.current == null ? null : s.compare,
@@ -678,6 +838,27 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
           label: Text(s.view == PhotoView.grid && s.selected.length == 2
               ? 'Compare these two (C)'
               : 'Compare (C)'),
+        ),
+      if (s.view == PhotoView.edit) ...[
+        FilterChip(
+          key: const ValueKey('photos-before'),
+          selected: _before,
+          label: const Text('Before (B)'),
+          onSelected:
+              _cropping ? null : (v) => setState(() => _before = v),
+        ),
+        TextButton(
+          key: const ValueKey('photos-edit-done'),
+          onPressed: s.showOne,
+          child: const Text('Close editing (E)'),
+        ),
+      // In the grid it is in the menu of edits.
+      ] else if (s.view != PhotoView.grid)
+        TextButton.icon(
+          key: const ValueKey('photos-edit'),
+          onPressed: s.current == null ? null : s.showEdit,
+          icon: const Icon(Icons.tune, size: 18),
+          label: const Text('Edit (E)'),
         ),
       if (s.view == PhotoView.one && (s.current?.isPair ?? false))
         FilterChip(
@@ -696,7 +877,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
             _together = v;
           }),
         ),
-      if (s.view != PhotoView.grid)
+      if (s.view != PhotoView.grid && !_cropping)
         ListenableBuilder(
           listenable: zoom,
           builder: (_, _) => TextButton.icon(

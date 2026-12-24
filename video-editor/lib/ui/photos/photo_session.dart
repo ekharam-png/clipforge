@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../core/background_work.dart';
 import '../../core/perf_log.dart';
+import '../../core/photos/photo_edit.dart';
 import '../../core/photos/photo_filter.dart';
 import '../../core/photos/photo_library.dart';
 import '../../core/photos/photo_marker.dart';
@@ -17,6 +18,8 @@ import '../../core/photos/photo_scan.dart';
 import '../../core/photos/photo_store.dart';
 import '../../core/storage/project_lock.dart';
 import '../../media/photos/photo_cache.dart';
+import '../../media/photos/photo_engine.dart';
+import '../../media/photos/photo_info.dart';
 import '../../media/photos/photo_reader.dart';
 import '../../media/photos/recycle_bin.dart';
 import 'photo_pictures.dart';
@@ -37,7 +40,7 @@ final photoCacheDirProvider = Provider<Future<String> Function()>((ref) =>
 
 final recycleBinProvider = Provider<RecycleBin>((ref) => systemRecycleBin());
 
-enum PhotoView { grid, one, compare }
+enum PhotoView { grid, one, compare, edit }
 
 /// Everything the open Photos page knows and does.
 class PhotoSession extends ChangeNotifier {
@@ -86,7 +89,13 @@ class PhotoSession extends ChangeNotifier {
   final AppProjectLock _lock;
   late final PhotoSaver saver;
   final PhotoReader reader = PhotoReader();
-  late final PhotoThumbs thumbs = PhotoThumbs(reader, cache);
+
+  /// Draws the photo on the screen; the small pictures have one of their
+  /// own, so that a slider never waits for them.
+  final PhotoEngine engine = PhotoEngine();
+  final PhotoEngine _smallEngine = PhotoEngine();
+  late final PhotoThumbs thumbs =
+      PhotoThumbs(reader, cache, engine: _smallEngine);
 
   late final BackgroundTask _background = BackgroundTask(
     'small pictures of photos',
@@ -223,7 +232,8 @@ class PhotoSession extends ChangeNotifier {
   Future<void> _readAll(int round) async {
     final all = photos;
     _reading = true;
-    final small = thumbs.makeAll([for (final f in all) f.main]);
+    final small =
+        thumbs.makeAll([for (final f in all) (f.main, editOf(f, f.main))]);
     try {
       await Future.wait([
         for (final photo in all)
@@ -305,13 +315,18 @@ class PhotoSession extends ChangeNotifier {
   /// Changes the marks of [on] as one undo step. [what] is its name; the
   /// number of photos is added.
   Future<void> mark(
-      List<Photo> on, String what, PhotoMarks Function(PhotoMarks) change) {
+          List<Photo> on, String what, PhotoMarks Function(PhotoMarks) change) =>
+      markEach(on, what, (_, m) => change(m));
+
+  /// The same with a change of its own for every photo.
+  Future<void> markEach(List<Photo> on, String what,
+      PhotoMarks Function(Photo, PhotoMarks) change) {
     if (on.isEmpty) return Future.value();
     return _marking = _marking.then((_) => _mark(on, what, change));
   }
 
   Future<void> _mark(List<Photo> on, String what,
-      PhotoMarks Function(PhotoMarks) change) async {
+      PhotoMarks Function(Photo, PhotoMarks) change) async {
     // Are there marks for them from before? Then those are changed.
     final unsure = [for (final f in on) if (_unsure.contains(f.id)) f];
     if (unsure.isNotEmpty) {
@@ -320,14 +335,14 @@ class PhotoSession extends ChangeNotifier {
       _match();
     }
     // The folder may have been read again meanwhile.
-    final ids = <String>[];
+    final changes = <String, PhotoMarks Function(PhotoMarks)>{};
     for (final photo in on) {
       final id = marker.ensureRecord(photo, known: _of[photo.id]);
       _of[photo.id] = id;
-      ids.add(id);
+      changes[id] = (m) => change(photo, m);
     }
-    marker.change(ids,
-        on.length == 1 ? what : '$what (${on.length} photos)', change);
+    marker.changeEach(
+        changes, on.length == 1 ? what : '$what (${on.length} photos)');
     unawaited(_read(on).then((_) {
       if (!_disposed) _place(on);
     }));
@@ -340,6 +355,105 @@ class PhotoSession extends ChangeNotifier {
           for (final f in photo.files) reader.info(f, when: ReadWhen.soon),
       ]);
     } catch (_) {}
+  }
+
+  // Edits ---------------------------------------------------------------------
+
+  /// How [file] of [photo] is shown. Only JPEGs are edited for now.
+  PhotoEdit editOf(Photo photo, PhotoFile file) =>
+      file.kind == PhotoKind.jpeg && PhotoEngine.available
+          ? marksOf(photo).edit
+          : PhotoEdit.none;
+
+  /// While a slider or the crop is dragged: how the photo on the screen
+  /// looks now. It becomes an undo step when the mouse button is let go.
+  final ValueNotifier<PhotoEdit?> draft = ValueNotifier(null);
+
+  /// Changes the edits of [on] (those with a JPEG) as one undo step.
+  Future<void> edit(
+          List<Photo> on, String what, PhotoEdit Function(PhotoEdit) change) =>
+      mark(_editable(on), what,
+          (m) => m.withEdit(change(m.edit).withLook(PhotoEngine.look)));
+
+  static List<Photo> _editable(List<Photo> on) =>
+      [for (final f in on) if (f.jpeg != null) f];
+
+  /// Finishes a drag on [photo].
+  Future<void> commitDraft(Photo photo, String what) async {
+    final d = draft.value;
+    if (d == null) return;
+    await edit([photo], what, (_) => d);
+    if (identical(draft.value, d)) draft.value = null;
+  }
+
+  /// The edits that were copied last, and the size of their photo.
+  PhotoEdit? copied;
+  PhotoFrame? _copiedFrom;
+
+  /// Copies the edits of the current photo; false when it has none.
+  Future<bool> copyEdits() async {
+    final photo = current;
+    final jpeg = photo?.jpeg;
+    if (photo == null || jpeg == null || marksOf(photo).edit.isNone) {
+      return false;
+    }
+    copied = marksOf(photo).edit;
+    _copiedFrom = null;
+    notifyListeners();
+    _copiedFrom = await frameOf(jpeg);
+    return true;
+  }
+
+  /// Gives the copied light and color to the photos of [targets]; with
+  /// [crop] also the crop. Returns how many photos could take them.
+  Future<int> pasteEdits({bool crop = false}) async {
+    final from = copied;
+    final on = _editable(targets);
+    if (from == null || on.isEmpty) return 0;
+    final was = _copiedFrom;
+    final sizes = <String, PhotoFrame>{};
+    if (crop && from.hasFrame) {
+      for (final f in on) {
+        if (await frameOf(f.jpeg!) case final size?) sizes[f.id] = size;
+      }
+    }
+    await markEach(on, 'Paste edits', (photo, m) {
+      var e = m.edit.withLightOf(from);
+      final to = sizes[photo.id];
+      if (crop && !from.hasFrame) e = e.withoutFrame;
+      if (to != null && was != null) e = e.withFrameOf(from, was: was, to: to);
+      return m.withEdit(e.withLook(PhotoEngine.look));
+    });
+    return on.length;
+  }
+
+  Future<void> removeEdits() =>
+      edit(targets, 'Remove the edits', (_) => PhotoEdit.none);
+
+  /// The size of [file] the right way up; null when it cannot be read.
+  Future<PhotoFrame?> frameOf(PhotoFile file) async {
+    try {
+      return frameOfInfo(await reader.info(file));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static PhotoFrame? frameOfInfo(PhotoInfo i) {
+    final w = (i.best?.width ?? i.width).toDouble();
+    final h = (i.best?.height ?? i.height).toDouble();
+    if (w == 0 || h == 0) return null;
+    return i.orientation >= 5 ? PhotoFrame(h, w) : PhotoFrame(w, h);
+  }
+
+  /// The large view with the sliders.
+  void showEdit([Photo? photo]) {
+    if (photo != null) _select(photo);
+    if (view == PhotoView.compare && active != null) _select(active);
+    if (current == null) return;
+    selected = {_current!};
+    view = PhotoView.edit;
+    notifyListeners();
   }
 
   void undo() => marker.undo();
@@ -530,7 +644,7 @@ class PhotoSession extends ChangeNotifier {
   /// on the screen in the large view, the active side when comparing.
   List<Photo> get targets => switch (view) {
         PhotoView.grid => selectedPhotos,
-        PhotoView.one => [?current],
+        PhotoView.one || PhotoView.edit => [?current],
         PhotoView.compare => [?active],
       };
 
@@ -566,6 +680,9 @@ class PhotoSession extends ChangeNotifier {
     saver.dispose();
     thumbs.clear();
     reader.close();
+    unawaited(engine.close());
+    unawaited(_smallEngine.close());
+    draft.dispose();
     _lock.release();
     super.dispose();
   }

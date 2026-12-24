@@ -4,12 +4,16 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/photos/photo_edit.dart';
 import '../../core/photos/photo_library.dart';
 import '../../core/photos/photo_scan.dart';
+import '../../media/photos/photo_engine.dart';
 import '../../media/photos/photo_info.dart';
 import '../../media/photos/photo_reader.dart';
 import '../theme.dart';
+import 'photo_drawing.dart';
 import 'photo_pictures.dart';
+import 'photo_session.dart' show PhotoSession;
 
 /// How far a picture is zoomed in and which point is in the middle. Two
 /// panes that share one move together, also when their pictures have
@@ -50,12 +54,22 @@ class PhotoPane extends StatefulWidget {
     required this.thumbs,
     required this.zoom,
     this.onSharp,
+    this.engine,
+    this.edit = PhotoEdit.none,
+    this.live = false,
   });
 
   final PhotoFile file;
   final PhotoReader reader;
   final PhotoThumbs thumbs;
   final PhotoZoom zoom;
+
+  /// Set: the photo is drawn with [edit]; null: as it is in the file.
+  final PhotoEngine? engine;
+  final PhotoEdit edit;
+
+  /// [edit] changes all the time (a slider is dragged).
+  final bool live;
 
   /// The picture (not only its small stand-in) is on the screen.
   final void Function(PhotoFile file)? onSharp;
@@ -67,24 +81,62 @@ class PhotoPane extends StatefulWidget {
           .clamp(256, 4096);
 
   @override
-  State<PhotoPane> createState() => _PhotoPaneState();
+  State<PhotoPane> createState() => PhotoPaneState();
 }
 
-class _PhotoPaneState extends State<PhotoPane> {
+class PhotoPaneState extends State<PhotoPane> {
   PhotoInfo? _info;
   bool _failed = false;
   String? _told;
+  PhotoDrawing? _drawing;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _setUp();
+  }
+
+  void _setUp() {
+    _drawing?.dispose();
+    final engine = widget.engine;
+    _drawing = engine == null
+        ? null
+        : (PhotoDrawing(engine)..addListener(_drawn));
+  }
+
+  /// Tests: what the picture of [file] on the screen was drawn with; null
+  /// while there is none. When nothing is dragged: once it is sharp.
+  @visibleForTesting
+  PhotoEdit? drawnEdit(PhotoFile file) {
+    final p = _drawing?.picture;
+    if (p == null || p.wish.file.stamp != file.stamp) return null;
+    return widget.live || p.side >= p.wish.side ? p.wish.edit : null;
+  }
+
+  void _drawn() {
+    if (!mounted) return;
+    final d = _drawing!;
+    final p = d.picture;
+    _failed = d.problem != null;
+    if (p != null && !p.wish.live && p.side >= p.wish.side &&
+        p.wish.file.stamp == widget.file.stamp) {
+      _sharp();
+    }
+    setState(() {});
   }
 
   @override
-  void didUpdateWidget(PhotoPane old) {
-    super.didUpdateWidget(old);
-    if (old.file.stamp != widget.file.stamp) _load();
+  void dispose() {
+    _drawing?.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(PhotoPane oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.engine != widget.engine) _setUp();
+    if (oldWidget.file.stamp != widget.file.stamp) _load();
   }
 
   Future<void> _load() async {
@@ -112,12 +164,20 @@ class _PhotoPaneState extends State<PhotoPane> {
   /// Width and height the right way up, null while unknown.
   Size? get _size {
     final i = _info;
-    if (i == null) return null;
-    final w = i.best?.width ?? i.width, h = i.best?.height ?? i.height;
-    if (w == 0 || h == 0) return null;
-    return i.orientation >= 5
-        ? Size(h.toDouble(), w.toDouble())
-        : Size(w.toDouble(), h.toDouble());
+    final f = i == null ? null : PhotoSession.frameOfInfo(i);
+    if (f == null) return null;
+    final (w, h) = _shownEdit.sizeOf(f);
+    return Size(w, h);
+  }
+
+  /// What the picture on the screen was drawn with: the room it gets
+  /// changes together with it, not before.
+  PhotoEdit get _shownEdit {
+    if (widget.engine == null) return PhotoEdit.none;
+    final p = _drawing?.picture;
+    return p != null && p.wish.file.stamp == widget.file.stamp
+        ? p.wish.edit
+        : widget.edit;
   }
 
   @override
@@ -229,7 +289,9 @@ class _PhotoPaneState extends State<PhotoPane> {
                 final z = widget.zoom;
                 final shown = base * z.scale;
                 final origin = _origin(room, shown, z.center);
-                final small = widget.thumbs.now(widget.file);
+                final small = widget.engine != null
+                    ? null
+                    : widget.thumbs.now(widget.file);
                 // More pixels than the fitted picture has are needed.
                 final more = math.max(shown.width, shown.height) * ratio >
                         side * 1.05 &&
@@ -239,14 +301,19 @@ class _PhotoPaneState extends State<PhotoPane> {
                     Positioned.fromRect(
                       rect: origin & shown,
                       child: Stack(fit: StackFit.expand, children: [
+                        if (widget.engine != null)
+                          ..._drawnLayers(origin & shown, size, side, ratio,
+                              more, room),
                         if (small != null)
                           Image.file(File(small),
                               key: ValueKey('small ${widget.file.stamp}'),
                               fit: BoxFit.fill,
                               errorBuilder: (_, _, _) =>
                                   const SizedBox.shrink()),
-                        _image(side, FilterQuality.medium),
-                        if (more) _image(0, FilterQuality.medium),
+                        if (widget.engine == null) ...[
+                          _image(side, FilterQuality.medium),
+                          if (more) _image(0, FilterQuality.medium),
+                        ],
                       ]),
                     ),
                   ]),
@@ -259,6 +326,65 @@ class _PhotoPaneState extends State<PhotoPane> {
 
   double _scaleFrom = 1;
 
+  /// The edited photo in [at] (its place in the pane, [size] in pixels of
+  /// its own), and zoomed in the part that is seen.
+  List<Widget> _drawnLayers(
+      Rect at, Size size, int side, double ratio, bool more, Size room) {
+    final d = _drawing!;
+    PictureArea? area;
+    if (more) {
+      // Not more pixels than the photo has.
+      final k = math.min(1.0, at.width * ratio / size.width);
+      final w = (size.width * k).round(), h = (size.height * k).round();
+      final seen = (Offset.zero & room).inflate(40).intersect(at);
+      // In steps, so that a small move needs no new picture.
+      const step = 128;
+      final x = ((seen.left - at.left) / at.width * w) ~/ step * step;
+      final y = ((seen.top - at.top) / at.height * h) ~/ step * step;
+      int size1(double end, int from, int all) => math.max(
+          1, math.min(((end * all - from) / step).ceil() * step, all - from));
+      area = (
+        width: w,
+        height: h,
+        window: (
+          x: x,
+          y: y,
+          width: size1((seen.right - at.left) / at.width, x, w),
+          height: size1((seen.bottom - at.top) / at.height, y, h),
+        ),
+      );
+    }
+    final long = math.max(size.width, size.height).ceil();
+    d.want(DrawingWish(widget.file, widget.edit, math.min(side, long),
+        live: widget.live, area: area));
+    final p = d.picture;
+    if (p == null || p.wish.file.stamp != widget.file.stamp) {
+      if (widget.edit.isNone) return [_image(side, FilterQuality.medium)];
+      final small = widget.thumbs.now(widget.file, widget.edit) ??
+          (widget.edit.hasFrame ? null : widget.thumbs.now(widget.file));
+      return [if (small != null) Image.file(File(small), fit: BoxFit.fill)];
+    }
+    final piece = more ? d.piece : null;
+    return [
+      RawImage(
+          key: const ValueKey('photo-edited'),
+          image: p.image,
+          fit: BoxFit.fill,
+          filterQuality: FilterQuality.medium),
+      if (piece?.area case final a?)
+        Positioned(
+          left: a.window.x / a.width * at.width,
+          top: a.window.y / a.height * at.height,
+          width: a.window.width / a.width * at.width,
+          height: a.window.height / a.height * at.height,
+          child: RawImage(
+              image: piece!.image,
+              fit: BoxFit.fill,
+              filterQuality: FilterQuality.medium),
+        ),
+    ];
+  }
+
   Widget _image(int side, FilterQuality quality) => Image(
         key: ValueKey('$side ${widget.file.stamp}'),
         image: PhotoImage(widget.reader, widget.file, side: side),
@@ -266,7 +392,7 @@ class _PhotoPaneState extends State<PhotoPane> {
         filterQuality: quality,
         excludeFromSemantics: true,
         frameBuilder: (_, child, frame, _) {
-          if (frame != null && side != 0) _sharp();
+          if (frame != null && side != 0 && widget.engine == null) _sharp();
           return child;
         },
         errorBuilder: (_, _, _) {

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/photos/photo_edit.dart';
 import '../../core/photos/photo_library.dart';
 import '../../core/photos/photo_scan.dart';
 import '../theme.dart';
@@ -99,6 +100,7 @@ class _PhotoGridState extends State<PhotoGrid> {
               key: ValueKey('photo ${photo.id}'),
               photo: photo,
               marks: s.marksOf(photo),
+              edit: s.editOf(photo, photo.main),
               thumbs: s.thumbs,
               labels: s.marker.labels,
               selected: s.selected.contains(photo.id),
@@ -123,6 +125,7 @@ class PhotoTile extends StatefulWidget {
     super.key,
     required this.photo,
     required this.marks,
+    required this.edit,
     required this.thumbs,
     required this.labels,
     required this.selected,
@@ -132,6 +135,9 @@ class PhotoTile extends StatefulWidget {
   });
   final Photo photo;
   final PhotoMarks marks;
+
+  /// How the small picture looks.
+  final PhotoEdit edit;
   final PhotoThumbs thumbs;
   final List<PhotoTag> labels;
   final bool selected, current;
@@ -170,7 +176,8 @@ class _PhotoTileState extends State<PhotoTile> {
     ];
     return Semantics(
       label: '${photo.title}, ${photo.isPair ? 'RAW and JPEG' : photo.raw != null ? 'RAW' : 'JPEG'}, '
-          '${m.stars} stars${m.rejected ? ', rejected' : ''}',
+          '${m.stars} stars${m.rejected ? ', rejected' : ''}'
+          '${widget.edit.isNone ? '' : ', edited'}',
       selected: widget.selected,
       button: true,
       child: GestureDetector(
@@ -194,7 +201,10 @@ class _PhotoTileState extends State<PhotoTile> {
               child: Stack(fit: StackFit.expand, children: [
                 Opacity(
                   opacity: m.rejected ? .35 : 1,
-                  child: PhotoThumb(file: photo.main, thumbs: widget.thumbs),
+                  child: PhotoThumb(
+                      file: photo.main,
+                      edit: widget.edit,
+                      thumbs: widget.thumbs),
                 ),
                 if (m.rejected)
                   const Center(
@@ -247,6 +257,12 @@ class _PhotoTileState extends State<PhotoTile> {
                             style: const TextStyle(
                                 fontSize: 11, color: AppColors.textDim)),
                       ),
+                      if (!widget.edit.isNone)
+                        Icon(
+                            key: ValueKey('edited ${photo.id}'),
+                            Icons.tune,
+                            size: 13,
+                            color: AppColors.accent),
                       if (m.albums.isNotEmpty)
                         const Icon(Icons.photo_album_outlined,
                             size: 13, color: AppColors.textDim),
@@ -281,22 +297,31 @@ class _Badge extends StatelessWidget {
 /// The small picture of a file: a quiet square until it is there, a broken
 /// picture when the file has nothing to show.
 class PhotoThumb extends StatelessWidget {
-  const PhotoThumb({super.key, required this.file, required this.thumbs});
+  const PhotoThumb(
+      {super.key,
+      required this.file,
+      required this.thumbs,
+      this.edit = PhotoEdit.none});
   final PhotoFile file;
+  final PhotoEdit edit;
   final PhotoThumbs thumbs;
 
   @override
   Widget build(BuildContext context) {
-    final now = thumbs.now(file);
+    final now = thumbs.now(file, edit);
     if (now != null) return _image(now);
     return FutureBuilder<String?>(
-      key: ValueKey(file.stamp),
-      future: thumbs.get(file),
+      key: ValueKey('${file.stamp}${edit.key}'),
+      future: thumbs.get(file, edit),
       builder: (context, snapshot) => snapshot.data != null
           ? _image(snapshot.data!)
           : snapshot.connectionState == ConnectionState.done
               ? _broken
-              : const SizedBox.expand(),
+              // Just edited: as it was, until the new one is there.
+              : switch (edit.isNone ? null : thumbs.now(file)) {
+                  null => const SizedBox.expand(),
+                  final before => _image(before),
+                },
     );
   }
 

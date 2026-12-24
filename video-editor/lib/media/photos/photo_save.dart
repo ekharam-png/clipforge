@@ -95,31 +95,34 @@ Future<SavedPhotos> savePhotos(
 /// Writes [bytes] as [name].jpg, or "[name] (2).jpg" when that exists.
 /// Whole or not at all: it gets its name once everything is written.
 Future<String> writeNewFile(String dir, String name, Uint8List bytes) async {
-  for (var n = 1;; n++) {
-    final path = p.join(dir, n == 1 ? '$name.jpg' : '$name ($n).jpg');
-    final file = File(path);
-    try {
-      // Takes the name; fails when anything has it already.
-      await file.create(exclusive: true);
-    } on FileSystemException {
-      if (n < 10000 &&
-          await FileSystemEntity.type(path) != FileSystemEntityType.notFound) {
-        continue;
+  /// Makes the first of the names that is free; nothing that is there
+  /// already is ever opened.
+  Future<File> make(String Function(int n) nameOf) async {
+    for (var n = 1;; n++) {
+      final file = File(p.join(dir, nameOf(n)));
+      try {
+        return await file.create(exclusive: true);
+      } on FileSystemException {
+        final taken = await FileSystemEntity.type(file.path) !=
+            FileSystemEntityType.notFound;
+        if (!taken || n > 10000) rethrow;
       }
-      rethrow;
     }
-    final part = File('$path.part');
-    try {
-      await part.writeAsBytes(bytes, flush: true);
-      await part.rename(path);
-      return path;
-    } catch (_) {
-      for (final f in [part, file]) {
-        try {
-          if (await f.exists()) await f.delete();
-        } catch (_) {}
-      }
-      rethrow;
+  }
+
+  final part = await make((n) => '$name.$n.part');
+  File? file;
+  try {
+    await part.writeAsBytes(bytes, flush: true);
+    file = await make((n) => n == 1 ? '$name.jpg' : '$name ($n).jpg');
+    await part.rename(file.path);
+    return file.path;
+  } catch (_) {
+    for (final f in [part, ?file]) {
+      try {
+        if (await f.exists()) await f.delete();
+      } catch (_) {}
     }
+    rethrow;
   }
 }

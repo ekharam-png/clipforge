@@ -1,13 +1,16 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
+import '../../core/photos/photo_edit.dart';
 import '../../core/photos/photo_library.dart';
 import '../../core/photos/photo_scan.dart';
 import '../../media/photos/photo_cache.dart';
+import '../../media/photos/photo_engine.dart';
 import '../../media/photos/photo_info.dart';
 import '../../media/photos/photo_reader.dart';
 
@@ -83,12 +86,35 @@ Future<ui.Image> decodePhoto(Uint8List bytes, int side,
   }
 }
 
+/// [drawn] as a picture for the screen.
+Future<ui.Image> toImage(DrawnPhoto drawn) async {
+  final buffer = await ui.ImmutableBuffer.fromUint8List(drawn.pixels);
+  final what = ui.ImageDescriptor.raw(buffer,
+      width: drawn.width,
+      height: drawn.height,
+      pixelFormat: ui.PixelFormat.rgba8888);
+  try {
+    final codec = await what.instantiateCodec();
+    try {
+      return (await codec.getNextFrame()).image;
+    } finally {
+      codec.dispose();
+    }
+  } finally {
+    what.dispose();
+    buffer.dispose();
+  }
+}
+
 /// Makes the small pictures and keeps them in [cache]. What is on the
 /// screen comes first (the newest request first), then the rest.
 class PhotoThumbs {
-  PhotoThumbs(this.reader, this.cache, {this.parallel = 4});
+  PhotoThumbs(this.reader, this.cache, {this.engine, this.parallel = 4});
   final PhotoReader reader;
   final PhotoCache cache;
+
+  /// For edited photos; null: they look unedited.
+  final PhotoEngine? engine;
   final int parallel;
 
   final Map<String, Future<String?>> _made = {};
@@ -107,42 +133,49 @@ class PhotoThumbs {
   }
 
   /// The small picture of [file] when it is there already.
-  String? now(PhotoFile file) => _done[file.stamp];
+  String? now(PhotoFile file, [PhotoEdit edit = PhotoEdit.none]) =>
+      _done[_key(file, edit)];
+
+  static String _key(PhotoFile file, PhotoEdit edit) =>
+      '${file.stamp}${edit.key}';
 
   /// Makes the small picture of [file] (once) and tells where it is; null
   /// when the file has nothing to show.
-  Future<String?> get(PhotoFile file) {
-    final waiting = _made[file.stamp];
+  Future<String?> get(PhotoFile file, [PhotoEdit edit = PhotoEdit.none]) {
+    final key = _key(file, edit);
+    final waiting = _made[key];
     if (waiting != null) return waiting;
-    return _made[file.stamp] = _make(file, _soon);
+    return _made[key] = _make(file, edit, _soon);
   }
 
   /// Makes the small pictures of all [files] while nothing else is needed.
   /// Completes when they are all there.
-  Future<void> makeAll(List<PhotoFile> files) => Future.wait([
-        for (final f in files)
-          if (!_made.containsKey(f.stamp)) _ahead(f),
+  Future<void> makeAll(List<(PhotoFile, PhotoEdit)> files) => Future.wait([
+        for (final (f, e) in files)
+          if (!_made.containsKey(_key(f, e))) _ahead(f, e),
       ]);
 
-  Future<void> _ahead(PhotoFile file) async {
+  Future<void> _ahead(PhotoFile file, PhotoEdit edit) async {
     final round = _round;
     await _turn(_later);
-    final asked = _made.containsKey(file.stamp);
+    final key = _key(file, edit);
+    final asked = _made.containsKey(key);
     if (round != _round || asked) {
       _finished();
       return;
     }
-    await (_made[file.stamp] = _work(file));
+    await (_made[key] = _work(file, edit));
   }
 
-  Future<String?> _make(PhotoFile file, List<Completer<void>> queue) async {
+  Future<String?> _make(
+      PhotoFile file, PhotoEdit edit, List<Completer<void>> queue) async {
     final round = _round;
     await _turn(queue);
     if (round != _round) {
       _finished();
       return null;
     }
-    return _work(file);
+    return _work(file, edit);
   }
 
   Future<void> _turn(List<Completer<void>> queue) async {
@@ -178,13 +211,23 @@ class PhotoThumbs {
 
   /// Only [parallel] at a time come this far, so none may wait behind the
   /// reading of the whole folder: the screen would wait with it.
-  Future<String?> _work(PhotoFile file) async {
+  Future<String?> _work(PhotoFile file, PhotoEdit edit) async {
     const when = ReadWhen.soon;
     final round = _round;
-    final path = cache.pathFor(file, kThumbSide);
+    final path = cache.pathFor(file, kThumbSide, edit: edit.key);
     String? result;
     try {
       if (await cache.has(path)) {
+        result = path;
+      } else if (engine != null && !edit.isNone) {
+        final c = edit.crop ?? CropBox.all;
+        final drawn = await engine!.draw(file, edit,
+            // Enough of the file for a small part of it.
+            side: (kThumbSide * 1.5 / math.max(math.min(c.width, c.height), .1))
+                .ceil(),
+            width: kThumbSide,
+            height: kThumbSide);
+        await _putPicture(path, await toImage(drawn));
         result = path;
       } else {
         final info = await reader.info(file, when: when);
@@ -194,13 +237,7 @@ class PhotoThumbs {
           if (inner != null && inner.longSide <= _keepAsIs) {
             await cache.put(path, bytes);
           } else {
-            final image = await decodePhoto(bytes, kThumbSide);
-            try {
-              final png = await image.toByteData(format: ui.ImageByteFormat.png);
-              await cache.put(path, png!.buffer.asUint8List());
-            } finally {
-              image.dispose();
-            }
+            await _putPicture(path, await decodePhoto(bytes, kThumbSide));
           }
           result = path;
         }
@@ -214,7 +251,16 @@ class PhotoThumbs {
       _finished();
     }
     if (round != _round) return null;
-    return _done[file.stamp] = result;
+    return _done[_key(file, edit)] = result;
+  }
+
+  Future<void> _putPicture(String path, ui.Image image) async {
+    try {
+      final png = await image.toByteData(format: ui.ImageByteFormat.png);
+      await cache.put(path, png!.buffer.asUint8List());
+    } finally {
+      image.dispose();
+    }
   }
 
   /// Another folder: forgets everything and what still waits.

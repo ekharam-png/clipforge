@@ -143,9 +143,14 @@ class PhotoMarker {
   /// Changes the marks of the records [ids] as one undo step called [name].
   /// Returns how many changed (none: no step).
   int change(
-      Iterable<String> ids, String name, PhotoMarks Function(PhotoMarks) f) {
+          Iterable<String> ids, String name, PhotoMarks Function(PhotoMarks) f) =>
+      changeEach({for (final id in ids) id: f}, name);
+
+  /// The same with a change of its own for every record.
+  int changeEach(
+      Map<String, PhotoMarks Function(PhotoMarks)> changes, String name) {
     final before = <String, PhotoMarks>{}, after = <String, PhotoMarks>{};
-    for (final id in ids) {
+    for (final MapEntry(key: id, value: f) in changes.entries) {
       final now = _records[id]?.marks;
       if (now == null) continue;
       final next = f(now);

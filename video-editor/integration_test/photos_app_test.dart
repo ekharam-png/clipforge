@@ -13,8 +13,10 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:clipforge/core/photos/photo_edit.dart';
 import 'package:clipforge/core/photos/photo_library.dart';
 import 'package:clipforge/core/photos/photo_scan.dart';
+import 'package:clipforge/media/photos/photo_info.dart';
 import 'package:clipforge/ui/app_prefs.dart';
 import 'package:clipforge/core/build_info.dart';
 import 'package:clipforge/ui/photos/photo_grid.dart';
@@ -89,6 +91,13 @@ void main() {
     File(p.join(out.path, '$name.png'))
         .writeAsBytesSync(png!.buffer.asUint8List());
     image.dispose();
+  }
+
+  /// What the edited picture on the screen was drawn with.
+  PhotoEdit? drawnIn(WidgetTester t, PhotoFile file) {
+    final pane = find.byType(PhotoPane);
+    if (pane.evaluate().isEmpty) return null;
+    return t.state<PhotoPaneState>(pane.first).drawnEdit(file);
   }
 
   Finder key(String k) => find.byKey(ValueKey(k));
@@ -393,6 +402,257 @@ void main() {
         'the start page', seconds: 5);
     await start(t, const SizedBox());
   }, timeout: const Timeout(Duration(minutes: 6)));
+
+  testWidgets('editing', (t) async {
+    final shoot = p.join(tmp.path, 'Garden');
+    putPairs(shoot, 4);
+    put(shoot, 'P_01 turned.JPG', jpegPhoto('turned', orientation: 6));
+    put(shoot, 'P_02 only RAW.NEF', nefPhoto('raw'));
+    final samples = putSamples(shoot);
+    final seal = sealOf(shoot);
+    final settings = prefs();
+    await settings.setFlag('photosOn');
+    final folders = NextFolder()..next = shoot;
+    Widget app(String run) => photosApp(
+        key: ValueKey(run), root: tmp.path, prefs: settings,
+        bin: FolderBin(p.join(tmp.path, 'bin')), folders: folders);
+    await start(t, app('first'));
+    await tap(t, key('start-photos'));
+    await until(t, () => screen(t).session != null, 'the Photos page');
+    await tap(t, key('photos-open-folder'));
+    await until(t, () => gridFilled(t), 'the small pictures');
+    var s = session(t);
+    Photo named(String title) => s.photos.singleWhere((f) => f.title == title);
+    PhotoEdit edit(String title) => s.marksOf(named(title)).edit;
+
+    /// The edit view shows its photo as it is edited now.
+    bool sharp() {
+      final photo = s.current!;
+      final e = find.byType(PhotoPane).evaluate();
+      return s.draft.value == null &&
+          e.isNotEmpty &&
+          (e.first.widget as PhotoPane).edit == s.marksOf(photo).edit &&
+          drawnIn(t, photo.jpeg!) == s.marksOf(photo).edit;
+    }
+
+    Future<void> pull(PhotoAdjust a, double part) async {
+      final slider = find.descendant(
+          of: key('adjust-${a.name}'), matching: find.byType(Slider));
+      await t.ensureVisible(slider);
+      await wait(t, 100);
+      final box = t.getRect(slider);
+      final hand = await t.startGesture(box.center, kind: PointerDeviceKind.mouse);
+      for (var i = 1; i <= 8; i++) {
+        await hand.moveTo(box.center + Offset(box.width / 2 * part * i / 8, 0));
+        await wait(t, 30);
+      }
+      await hand.up();
+      await until(t, sharp, '${a.name} on the screen');
+    }
+
+    // The owner's usual three, on a real photo when there is one.
+    final first = samples > 0 ? 'Z_f_6886' : 'DSC_0001';
+    s.click(named(first));
+    await wait(t, 200);
+    await press(t, LogicalKeyboardKey.keyE);
+    expect(s.view, PhotoView.edit);
+    await until(t, sharp, 'the photo to edit');
+    await shot(t, '31 the edit view');
+    final undoBefore = s.marker.undoName;
+    await pull(PhotoAdjust.shadows, .45);
+    await pull(PhotoAdjust.saturation, .15);
+    await pull(PhotoAdjust.clarity, .35);
+    final e = edit(first);
+    expect(e.value(PhotoAdjust.shadows), inInclusiveRange(30, 60));
+    expect(e.value(PhotoAdjust.saturation), inInclusiveRange(5, 25));
+    expect(e.value(PhotoAdjust.clarity), inInclusiveRange(20, 50));
+    expect(s.marker.undoName, startsWith('Clarity +'));
+    await shot(t, '32 shadows, saturation and clarity');
+    await press(t, LogicalKeyboardKey.keyB);
+    await shot(t, '33 before');
+    await press(t, LogicalKeyboardKey.keyB);
+
+    // One drag is one undo step.
+    for (var i = 0; i < 3; i++) {
+      await tap(t, key('photos-undo'));
+    }
+    expect(edit(first), PhotoEdit.none);
+    expect(s.marker.undoName, undoBefore);
+    for (var i = 0; i < 3; i++) {
+      await tap(t, key('photos-redo'));
+    }
+    expect(edit(first), e);
+
+    // Typing a number: the digits are no stars.
+    final number = find.descendant(
+        of: key('adjust-highlights'), matching: find.byType(TextField));
+    await tap(t, number);
+    await t.enterText(number, '-19');
+    await t.sendKeyEvent(LogicalKeyboardKey.digit5);
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await wait(t, 300);
+    expect(edit(first).value(PhotoAdjust.highlights), -19);
+    expect(s.marksOf(named(first)).stars, 0);
+
+    // Zoomed in: the piece on the screen is drawn from every pixel.
+    await until(t, sharp, 'the photo again');
+    await tap(t, key('photos-zoom'));
+    await wait(t, 2500);
+    await shot(t, '34 zoomed in');
+    await tap(t, key('photos-zoom'));
+
+    // Crop and straighten.
+    await press(t, LogicalKeyboardKey.keyR);
+    await until(t, () => key('photo-crop').evaluate().isNotEmpty &&
+        key('crop-size').evaluate().isNotEmpty, 'the crop tool');
+    await wait(t, 700);
+    await shot(t, '35 crop');
+    await tap(t, key('shape-1:1'));
+    var c = edit(first);
+    final (w, h) = c.sizeOf((await s.frameOf(named(first).jpeg!))!);
+    expect(w / h, closeTo(1, .002));
+    await t.dragFrom(t.getCenter(key('photo-crop')), const Offset(-60, 0),
+        kind: PointerDeviceKind.mouse);
+    await wait(t, 300);
+    expect(edit(first).crop!.centerX, lessThan(c.crop!.centerX));
+    final angle = find.descendant(
+        of: key('crop-angle'), matching: find.byType(Slider));
+    final at = t.getRect(angle);
+    final hand = await t.startGesture(at.center, kind: PointerDeviceKind.mouse);
+    await hand.moveBy(Offset(at.width * .1, 0));
+    await wait(t, 200);
+    await hand.moveBy(Offset(at.width * .05, 0));
+    await shot(t, '36 straighten');
+    await hand.up();
+    await wait(t, 300);
+    c = edit(first);
+    expect(c.angle, greaterThan(1));
+    expect(s.marker.undoName, 'Straighten');
+    await press(t, LogicalKeyboardKey.keyR);
+    await until(t, sharp, 'the cropped photo');
+    await shot(t, '37 cropped');
+
+    // The same edits on many, without and with the crop.
+    Future<void> ctrl(LogicalKeyboardKey k) async {
+      await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await press(t, k);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await wait(t, 300);
+    }
+
+    await ctrl(LogicalKeyboardKey.keyC);
+    expect(s.copied, c);
+    await press(t, LogicalKeyboardKey.escape);
+    expect(s.view, PhotoView.grid);
+    await ctrl(LogicalKeyboardKey.keyA);
+    final own = s.selected.length;
+    await ctrl(LogicalKeyboardKey.keyV);
+    await until(t, () => edit('DSC_0002').hasLight, 'the pasted edits');
+    expect(edit('DSC_0002').hasFrame, isFalse);
+    expect(edit(first).crop, c.crop, reason: 'keeps its own crop');
+    expect(edit('P_02 only RAW').isNone, isTrue);
+    expect(own, s.photos.length);
+    await until(t, () => gridFilled(t), 'the small pictures as edited');
+    await wait(t, 1500);
+    await shot(t, '38 pasted on all');
+    await tap(t, key('photos-undo'));
+    expect(edit('DSC_0002').isNone, isTrue);
+    await tap(t, key('photos-redo'));
+
+    // A photo taken upright, and one that is only RAW.
+    s.showEdit(named('P_01 turned'));
+    await until(t, sharp, 'the upright photo');
+    await shot(t, '39 an upright photo');
+    s.showEdit(named('P_02 only RAW'));
+    await wait(t, 400);
+    expect(key('edit-not-possible'), findsOneWidget);
+    await shot(t, '40 only RAW');
+
+    // New JPEGs in both sizes.
+    final to = p.join(tmp.path, 'for Facebook');
+    Directory(to).createSync();
+    s.showGrid();
+    await ctrl(LogicalKeyboardKey.keyA);
+    folders.next = shoot;
+    await tap(t, key('mark-edits'));
+    await shot(t, '41 the menu of edits');
+    await tap(t, key('edits-save'));
+    await shot(t, '42 save');
+    await tap(t, key('save-social'));
+    await tap(t, key('save-choose'));
+    expect(key('save-among'), findsOneWidget);
+    await shot(t, '43 among the originals');
+    folders.next = to;
+    await tap(t, key('save-among-no'));
+    await until(t, () => key('save-result').evaluate().isNotEmpty,
+        'all photos saved', seconds: 120);
+    await shot(t, '44 saved');
+    await tap(t, key('save-ok'));
+    final files = [
+      for (final f in Directory(to).listSync()) p.basename(f.path),
+    ];
+    expect(files, hasLength(s.photos.where((f) => f.jpeg != null).length));
+    expect(files, contains('$first-social.jpg'));
+    s.showEdit(named(first));
+    await until(t, sharp, 'the first again');
+    final watch = Stopwatch()..start();
+    await tap(t, key('edit-save'));
+    await tap(t, key('save-full'));
+    await tap(t, key('save-choose'));
+    await until(t, () => key('save-result').evaluate().isNotEmpty,
+        'one in full size', seconds: 120);
+    time('save one photo in full size: ${watch.elapsedMilliseconds} ms '
+        '(with the clicks)');
+    await tap(t, key('save-ok'));
+    final full = readPhotoInfo(p.join(to, '$first-edited.jpg'), PhotoKind.jpeg);
+    expect(full.width, full.height);
+    if (samples > 0) expect(full.width, greaterThan(1500));
+
+    // Closed and opened again: the edits are back. The originals are as
+    // they were, and nothing is next to them.
+    expect(sealOf(shoot), seal, reason: 'the originals');
+    await press(t, LogicalKeyboardKey.escape);
+    await tap(t, key('photos-back'));
+    await start(t, const SizedBox());
+    await start(t, app('second'));
+    await tap(t, key('start-photos'));
+    await until(t, () => find.byType(PhotosScreen).evaluate().isNotEmpty &&
+        screen(t).session != null && gridFilled(t), 'the folder of last time');
+    s = session(t);
+    expect(edit(first), c);
+    expect(edit('DSC_0002').hasLight, isTrue);
+    expect(s.marker.canUndo, isTrue);
+
+    // How fast a slider follows, on the largest photo there is.
+    s.showEdit(named(samples > 0 ? 'D850_1841' : first));
+    final opening = Stopwatch()..start();
+    await until(t, sharp, 'the largest photo');
+    time('open the largest photo for editing: ${opening.elapsedMilliseconds} ms');
+    final slider = find.descendant(
+        of: key('adjust-shadows'), matching: find.byType(Slider));
+    await t.ensureVisible(slider);
+    await wait(t, 200);
+    final box = t.getRect(slider);
+    final drag = await t.startGesture(box.center, kind: PointerDeviceKind.mouse);
+    final steps = <int>[];
+    for (var i = 1; i <= 25; i++) {
+      await drag.moveTo(box.center + Offset(i * 3.0, 0));
+      final step = Stopwatch()..start();
+      await t.pump();
+      await until(
+          t, () => drawnIn(t, s.current!.jpeg!) == s.draft.value, 'step $i');
+      steps.add(step.elapsedMilliseconds);
+    }
+    final let = Stopwatch()..start();
+    await drag.up();
+    await until(t, sharp, 'the sharp photo');
+    steps.sort();
+    time('a slider step: ${steps[12]} ms, slowest ${steps.last} ms; sharp '
+        '${let.elapsedMilliseconds} ms after letting go');
+    await press(t, LogicalKeyboardKey.escape);
+    await tap(t, key('photos-back'));
+    await start(t, const SizedBox());
+  }, timeout: const Timeout(Duration(minutes: 8)));
 
   testWidgets('speed with many photos', (t) async {
     final many = int.parse(env('PHOTOS_MANY', '400'));

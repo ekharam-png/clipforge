@@ -6,6 +6,7 @@ import '../../core/photos/photo_scan.dart';
 import '../app_menu.dart' show shortcutText;
 import '../theme.dart';
 import '../widgets.dart';
+import 'photo_edit_panel.dart' show copyEdits, pasteEdits;
 import 'photo_grid.dart';
 import 'photo_session.dart';
 
@@ -15,8 +16,16 @@ String fileCount(int n) => n == 1 ? '1 file' : '$n files';
 
 /// The marks of the photos in [on], in one row of buttons.
 class PhotoMarkBar extends StatelessWidget {
-  const PhotoMarkBar({super.key, required this.session, this.trailing = const []});
+  const PhotoMarkBar(
+      {super.key,
+      required this.session,
+      required this.onEdit,
+      required this.onSave,
+      required this.onSay,
+      this.trailing = const []});
   final PhotoSession session;
+  final VoidCallback onEdit, onSave;
+  final ValueChanged<String> onSay;
   final List<Widget> trailing;
 
   @override
@@ -95,9 +104,77 @@ class PhotoMarkBar extends StatelessWidget {
               icon: const Icon(Icons.sell_outlined, size: 18),
               label: const Text('Keywords…'),
             ),
+            _EditsMenu(
+                session: s, onEdit: onEdit, onSave: onSave, onSay: onSay),
             ...trailing,
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// What can be done with the edits of the selected photos.
+class _EditsMenu extends StatelessWidget {
+  const _EditsMenu(
+      {required this.session,
+      required this.onEdit,
+      required this.onSave,
+      required this.onSay});
+  final PhotoSession session;
+  final VoidCallback onEdit, onSave;
+  final ValueChanged<String> onSay;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = session;
+    final on = s.targets;
+    final edited = on.any((f) => !s.marksOf(f).edit.isNone);
+    final current = s.current;
+    final some = on.length > 1 ? ' on ${photoCount(on.length)}' : '';
+    MenuItemButton item(String key, IconData icon, String text, String? keys,
+            VoidCallback? run) =>
+        MenuItemButton(
+          key: ValueKey('edits-$key'),
+          leadingIcon: Icon(icon, size: 18),
+          trailingIcon: keys == null
+              ? null
+              : Text(shortcutText(keys),
+                  style: const TextStyle(color: AppColors.textDim)),
+          onPressed: run,
+          child: Text(text),
+        );
+    return MenuAnchor(
+      menuChildren: [
+        if (s.view != PhotoView.edit)
+          item('open', Icons.tune, 'Edit', 'E', onEdit),
+        item(
+            'copy',
+            Icons.copy,
+            current == null ? 'Copy the edits' : 'Copy the edits of ${current.title}',
+            'Ctrl+C',
+            current == null || s.marksOf(current).edit.isNone
+                ? null
+                : () => copyEdits(s, onSay)),
+        item('paste', Icons.paste, 'Paste light and color$some', 'Ctrl+V',
+            s.copied == null ? null : () => pasteEdits(s, onSay)),
+        item(
+            'paste-all',
+            Icons.crop,
+            'Paste with the crop too$some',
+            'Ctrl+Shift+V',
+            s.copied == null ? null : () => pasteEdits(s, onSay, crop: true)),
+        item('remove', Icons.layers_clear_outlined, 'Remove the edits$some',
+            null, edited ? s.removeEdits : null),
+        item('save', Icons.save_alt, 'Save as new JPEG…', 'Ctrl+S', onSave),
+      ],
+      builder: (context, menu, _) => TextButton.icon(
+        key: const ValueKey('mark-edits'),
+        onPressed: on.isEmpty
+            ? null
+            : () => menu.isOpen ? menu.close() : menu.open(),
+        icon: const Icon(Icons.tune, size: 18),
+        label: const Text('Edits'),
       ),
     );
   }
