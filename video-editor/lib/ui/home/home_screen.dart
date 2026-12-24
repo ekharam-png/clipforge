@@ -22,6 +22,8 @@ import '../help/tour.dart';
 import '../help/whats_new.dart' show kChangelogAsset, kWhatsNewId;
 import '../help/what_moved.dart';
 import '../app_settings.dart';
+import '../photos/photo_session.dart' show photosSupportedProvider;
+import '../photos/photos_screen.dart';
 import '../settings/settings_screen.dart';
 import '../help/tour_sample.dart';
 import '../services.dart';
@@ -392,6 +394,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         final project = await store.create(name);
         if (mounted) await _open(project.id, drop: drop, start: start);
       });
+
+  Future<void> _openPhotos() => Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const PhotosScreen()));
 
   /// "Make a short" on the Start row: which video is it from? Then that
   /// project opens with "Make a short from here".
@@ -843,6 +848,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               detail: 'An upright piece of a video you have here',
               onTap: _busy ? null : _startShort,
             ),
+            if (_settings.photos && ref.read(photosSupportedProvider))
+              StartChoice(
+                id: 'photos',
+                icon: Icons.photo_library_outlined,
+                title: 'Photos',
+                detail: 'Choose the best pictures of a shoot',
+                onTap: _busy ? null : _openPhotos,
+              ),
           ],
         ),
         if (_settings.tips) ...[

@@ -301,7 +301,7 @@ class FakePublishService implements PublishService {
   bool get canShare => !files.desktop;
 
   @override
-  Future<String?> chooseFolder() async => folder;
+  Future<String?> chooseFolder({String title = kChooseKitFolder}) async => folder;
 
   /// Where a phone's kit goes inside the app (tests give a real folder).
   String? appFolder;

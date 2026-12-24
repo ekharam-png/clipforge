@@ -33,6 +33,9 @@ class PhotoReader {
     for (final w in ReadWhen.values) w: Queue(),
   };
   final Map<String, Future<PhotoInfo>> _infos = {};
+
+  /// The ones of [_infos] that still wait.
+  final Map<String, _Job> _infoJobs = {};
   bool _closed = false;
 
   /// Paused: only what the user looks at is read (BackgroundWork).
@@ -49,16 +52,32 @@ class PhotoReader {
   Future<PhotoScan> scan(String root, {bool subfolders = false}) =>
       Isolate.run(() => scanPhotos(root, subfolders: subfolders));
 
-  /// What is in [file]; read once.
-  Future<PhotoInfo> info(PhotoFile file, {ReadWhen when = ReadWhen.now}) =>
-      _infos[file.stamp] ??= _ask<PhotoInfo>([file.path, file.kind, null, 0], when)
-          .then((info) {
-        file
-          ..print = info.print
-          ..taken = info.taken;
-        if (info.problem == PhotoProblem.missing) _infos.remove(file.stamp);
-        return info;
-      });
+  /// What is in [file]; read once. Asked for again while it still waits,
+  /// and needed sooner: it moves ahead.
+  Future<PhotoInfo> info(PhotoFile file, {ReadWhen when = ReadWhen.now}) {
+    final known = _infos[file.stamp];
+    if (known != null) {
+      _hurry(file.stamp, when);
+      return known;
+    }
+    return _infos[file.stamp] = _ask<PhotoInfo>(
+            [file.path, file.kind, null, 0], when, stamp: file.stamp)
+        .then((info) {
+      file
+        ..print = info.print
+        ..taken = info.taken;
+      if (info.problem == PhotoProblem.missing) _infos.remove(file.stamp);
+      return info;
+    });
+  }
+
+  void _hurry(String stamp, ReadWhen when) {
+    final job = _infoJobs[stamp];
+    if (job == null || job.when.index <= when.index) return;
+    _waiting[job.when]!.remove(job);
+    job.when = when;
+    _waiting[when]!.addFirst(job);
+  }
 
   /// The JPEG to show for [file] (see [readPicture]); null when it has none.
   Future<Uint8List?> picture(PhotoFile file,
@@ -72,6 +91,7 @@ class PhotoReader {
   /// Forgets what was read and drops what still waits (another folder).
   void clear() {
     _infos.clear();
+    _infoJobs.clear();
     for (final q in _waiting.values) {
       for (final j in q) {
         j.done.completeError(const PhotoReadCancelled());
@@ -89,9 +109,10 @@ class PhotoReader {
     _workers.clear();
   }
 
-  Future<T> _ask<T>(List<Object?> what, ReadWhen when) {
+  Future<T> _ask<T>(List<Object?> what, ReadWhen when, {String? stamp}) {
     if (_closed) return Future.error(const PhotoReadCancelled());
-    final job = _Job(what);
+    final job = _Job(what, when, stamp);
+    if (stamp != null) _infoJobs[stamp] = job;
     final q = _waiting[when]!;
     when == ReadWhen.later ? q.addLast(job) : q.addFirst(job);
     _next();
@@ -102,7 +123,11 @@ class PhotoReader {
     for (final when in ReadWhen.values) {
       if (_paused && when != ReadWhen.now) return null;
       final q = _waiting[when]!;
-      if (q.isNotEmpty) return q.removeFirst();
+      if (q.isNotEmpty) {
+        final job = q.removeFirst();
+        _infoJobs.remove(job.stamp);
+        return job;
+      }
     }
     return null;
   }
@@ -131,8 +156,10 @@ class PhotoReadCancelled implements Exception {
 }
 
 class _Job {
-  _Job(this.what);
+  _Job(this.what, this.when, this.stamp);
   final List<Object?> what;
+  ReadWhen when;
+  final String? stamp;
   final Completer<Object?> done = Completer();
 }
 

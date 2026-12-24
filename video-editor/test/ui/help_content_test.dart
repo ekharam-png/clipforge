@@ -180,8 +180,8 @@ Last.''');
     test('as you type: the start of a word is enough', () {
       expect(top('expo'), 'export');
       expect(top('freez'), 'freeze-frame');
-      // (Not "m": M is a key since 1.14, and the help says so.)
-      expect(search.search('x').length, 0, reason: 'one letter: no guess');
+      // (Not "m" or "x": they are keys, and the help says so.)
+      expect(search.search('g').length, 0, reason: 'one letter: no guess');
     });
 
     test('a word that exists is not read as a typo of another', () {

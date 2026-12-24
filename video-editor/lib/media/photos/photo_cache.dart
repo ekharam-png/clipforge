@@ -25,7 +25,7 @@ class PhotoCache {
   /// nothing about the photo.
   String pathFor(PhotoFile file, int side) => p.join(
       dir,
-      '${sha1.convert(utf8.encode('1|$side|${file.stamp}'))}.png');
+      '${sha1.convert(utf8.encode('1|$side|${file.stamp}'))}.pic');
 
   Future<bool> has(String path) => File(path).exists();
 
@@ -55,8 +55,8 @@ class PhotoCache {
 Future<int> _inBackground(String dir, int? keep) =>
     Isolate.run(() => _tidy(dir, keep));
 
-/// Only touches files this class makes: "<40 hex digits>.png[….tmp]".
-final RegExp _ours = RegExp(r'^[0-9a-f]{40}\.png(\.\d+_\d+\.tmp)?$');
+/// Only touches files this class makes: "<40 hex digits>.pic[….tmp]".
+final RegExp _ours = RegExp(r'^[0-9a-f]{40}\.pic(\.\d+_\d+\.tmp)?$');
 
 int _tidy(String dir, int? keep) {
   final files = <(File, FileStat)>[];

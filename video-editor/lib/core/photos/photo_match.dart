@@ -36,7 +36,9 @@ PhotoMatches matchPhotos(
   final near = [
     for (final r in records)
       if (moved || dirs.contains(folderKey(r.dir))) r,
-  ];
+  ]
+    // Two records for one place: the one with marks counts.
+    ..sort((a, b) => (a.marks.isEmpty ? 1 : 0) - (b.marks.isEmpty ? 1 : 0));
   if (near.isEmpty) return out;
   final byPlace = <String, List<PhotoRecord>>{};
   for (final r in near) {

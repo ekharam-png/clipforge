@@ -10,6 +10,8 @@ import '../claude/connect_claude.dart';
 import '../feedback/feedback_screen.dart';
 import '../help/help_screen.dart';
 import '../help/whats_new.dart' show kWhatsNewId;
+import '../photos/photo_cache_button.dart';
+import '../photos/photo_session.dart' show photosSupportedProvider;
 import '../theme.dart';
 import '../update/update_controller.dart';
 import '../update/update_ui.dart';
@@ -226,6 +228,19 @@ class _SettingsBodyState extends ConsumerState<SettingsBody> {
               settings.graphicsCard,
               settings.setGraphicsCard,
               articleId: 'graphics-card'),
+          if (ref.watch(photosSupportedProvider)) ...[
+            heading('Photos'),
+            toggle(
+                'settings-photos',
+                'Photos page (being tested)',
+                'Choose the best pictures of a shoot. Puts Photos in the '
+                    'Start row. Your photos are only looked at, never '
+                    'changed.',
+                settings.photos,
+                settings.setPhotos,
+                articleId: 'photos'),
+            const PhotoCacheButton(),
+          ],
           heading('Suggestions'),
           toggle(
               'settings-suggestions',

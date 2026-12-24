@@ -1604,3 +1604,85 @@ It goes by loudness, not by words. It uses the same picture of the sound as See 
 
 It needs the sound pictures; they are made in the background for these tracks even when **Show sound waves** is off.
 
+=== photos
+title: Photos: choosing the best pictures
+section: Photos
+keywords: photo, photos, picture, pictures, foto, image, raw, nef, nikon, jpeg, jpg, lightroom, cull, culling, choose, select, pick, best, stars, rating, reject, color, label, album, keyword, tag, compare, side by side, shoot, recycle bin, trash
+related: photos-marks, photos-rejects, photos-folders
+
+Photos helps you find the best pictures of a shoot. It is on Windows and Macs, and it is being tested: turn it on in **Settings** > **Photos page (being tested)**. **Photos** is then in the **Start** row.
+
+1. Tap **Open folder** and choose the folder with your photos.
+2. Go through them with the arrow keys. **Enter** or a double-click shows one large, **Esc** goes back to all of them.
+3. Give stars with the keys 1 to 5, and press X for the ones you do not want.
+4. Use the line **Show** at the top to see only the best ones.
+
+Your photos are only looked at. They stay in your folder and are never changed. Your stars and other marks are kept in ClipForge's own data.
+
+## RAW and JPEG
+
+A Nikon RAW file (NEF) and a JPEG with the same name in the same folder are one photo with one set of marks. In the large view, **RAW and JPEG (R)** at the top shows both with the same zoom and position. **Edit this one later** remembers which of the two you want to edit.
+
+For a RAW file you see the picture that the camera put inside it. When that picture is small or missing, a line on the photo says so.
+
+## Looking closely
+
+- The mouse wheel, a double-click or Z zooms in. Drag to move.
+- **Compare (C)** shows two photos side by side: select two first (Ctrl+click on Windows, Cmd+click on a Mac), or it takes this one and the next. Click a side, or press Tab, to choose which one the arrow keys and marks go to.
+- **Zoom and move together** can be turned off when the two photos do not show the same thing in the same place.
+
+=== photos-marks
+title: Photos: stars, colors, labels, albums and keywords
+section: Photos
+keywords: star, stars, rating, rate, color, colour, label, facebook, print, check again, album, albums, keyword, keywords, tag, filter, show, find, undo, shortcut, shortcuts, keys
+related: photos, photos-rejects, photos-folders
+
+Marks go to all selected photos at once. Select several with Ctrl+click (Cmd+click on a Mac), a row of them with Shift+click, or all with Ctrl+A.
+
+- 1 to 5: stars. 0: no stars.
+- X: reject. U: clear the reject.
+- Ctrl+Z: undo. Ctrl+Y: redo. This also works after ClipForge was closed and opened again.
+
+The row at the bottom has the same marks as buttons, and also the five colors, **Labels**, **Albums** and **Keywords…**. The keys work with any keyboard language.
+
+"Facebook", "Print" and "Check again" are there as labels. Add your own with the plus next to **Labels** at the left; the three dots rename or remove one. A photo can be in several albums.
+
+## Showing only some
+
+The line **Show** at the top filters by stars, color, rejected photos and by RAW or JPEG. A click on an album, a label or a keyword at the left shows only those photos of the open folder. **Show all** clears everything.
+
+=== photos-rejects
+title: Photos: moving rejected photos to the Recycle Bin
+section: Photos
+keywords: reject, rejected, delete, remove, recycle bin, trash, bin, restore, get back, raw only, disk space
+related: photos, photos-marks, photos-folders
+
+Rejecting only marks a photo. Nothing moves until you say so.
+
+When you have rejected photos, a button at the bottom moves them to the Recycle Bin (the Trash on a Mac). It first asks, with the number of photos and files, and you can choose:
+
+- **Both the RAW and the JPEG files**
+- **Only the RAW files**
+- **Only the JPEG files**
+
+ClipForge never deletes a photo for good. To get one back, open the Recycle Bin and restore it: its marks are still there.
+
+Memory cards, USB sticks and network drives usually have no Recycle Bin. ClipForge then moves nothing and says why. Copy the photos to your computer first.
+
+=== photos-folders
+title: Photos: folders that moved, and where marks are kept
+section: Photos
+keywords: folder, folders, moved, renamed, missing, lost, marks gone, stars gone, subfolders, where, backup, cache, small pictures, disk space
+related: photos, photos-marks, photos-rejects
+
+If you moved or renamed a folder, it says **Not there. Where is it now?** at the left. Click it and choose the folder's new place. ClipForge finds the photos by what is in them, so it also works when files have new names. You can also just open the folder in its new place; ClipForge then offers to bring your marks.
+
+New photos under old names, for example from a memory card that starts at DSC_0001 again, do not get the old marks.
+
+**Subfolders** at the top also shows the photos in the folders inside.
+
+## Where things are kept
+
+Your marks are in the folder **ClipForge** > **photos** in your Documents. Nothing is ever written next to your photos.
+
+ClipForge keeps small copies of the pictures so that a folder opens quickly. They take 300 MB at most, and **Settings** > **Empty the small pictures** removes them at any time. Your photos and marks are not touched.

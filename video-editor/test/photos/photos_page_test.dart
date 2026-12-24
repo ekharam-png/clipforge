@@ -1,0 +1,417 @@
+// The Photos page: keys, marks, filters, comparing, rejects, a folder that
+// moved. The whole app with real pictures is integration_test/photos_app_test.
+
+import 'dart:io';
+
+import 'package:clipforge/core/photos/photo_library.dart';
+import 'package:clipforge/ui/home/home_screen.dart';
+import 'package:clipforge/ui/photos/photo_pane.dart';
+import 'package:clipforge/ui/photos/photo_pictures.dart';
+import 'package:clipforge/ui/photos/photo_session.dart';
+import 'package:clipforge/ui/photos/photos_screen.dart';
+import 'package:clipforge/ui/publish_service.dart';
+import 'package:clipforge/ui/theme.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+
+import '../ui/fakes.dart';
+import 'photo_support.dart';
+
+class _Folders extends FakePublishService {
+  _Folders() : super(FakeFileService());
+  String? next;
+  @override
+  Future<String?> chooseFolder({String title = kChooseKitFolder}) async => next;
+}
+
+void main() {
+  late Directory tmp;
+  late String shoot;
+  late FolderBin bin;
+  late _Folders folders;
+
+  setUp(() {
+    tmp = Directory(Directory.systemTemp
+        .createTempSync('cf photos page ')
+        .resolveSymbolicLinksSync());
+    shoot = p.join(tmp.path, 'Shoot 1');
+    bin = FolderBin(p.join(tmp.path, 'bin'));
+    folders = _Folders()..next = shoot;
+  });
+  tearDown(() async {
+    for (var i = 0; i < 20; i++) {
+      try {
+        return tmp.deleteSync(recursive: true);
+      } on FileSystemException {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+    }
+  });
+
+  /// Lets files be read and the screen follow, until [ok].
+  Future<void> until(WidgetTester t, bool Function() ok, String what) async {
+    for (var i = 0; i < 800; i++) {
+      if (ok()) return;
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await t.pump(const Duration(milliseconds: 20));
+    }
+    fail('waited too long for: $what');
+  }
+
+  /// Runs [work] to its end. (Awaiting it would stand still: half of it
+  /// waits for files, half for the test's own clock.)
+  Future<void> go(WidgetTester t, Future<Object?> Function() work) async {
+    var done = false;
+    work().whenComplete(() => done = true);
+    await until(t, () => done, 'the work');
+  }
+
+  PhotoSession session(WidgetTester t) =>
+      t.state<PhotosScreenState>(find.byType(PhotosScreen)).session!;
+
+  Future<PhotoSession> open(WidgetTester t, {bool folder = true}) async {
+    t.view
+      ..physicalSize = const Size(1280, 800)
+      ..devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(ProviderScope(
+      key: UniqueKey(),
+      overrides: [
+        photosSupportedProvider.overrideWithValue(true),
+        photoDataDirProvider.overrideWithValue(() async => p.join(tmp.path, 'marks')),
+        photoCacheDirProvider.overrideWithValue(() async => p.join(tmp.path, 'small')),
+        recycleBinProvider.overrideWithValue(bin),
+        publishServiceProvider.overrideWithValue(folders),
+      ],
+      child: MaterialApp(theme: buildAppTheme(), home: const PhotosScreen()),
+    ));
+    await until(t, () =>
+        t.state<PhotosScreenState>(find.byType(PhotosScreen)).session != null,
+        'the page');
+    final s = session(t);
+    if (folder) {
+      await go(t, () => s.openFolder(shoot));
+      await until(t, () => s.photos.isNotEmpty, 'the photos');
+      await go(t, () => s.allDone);
+      await t.pump();
+    }
+    return s;
+  }
+
+  /// Saves and closes the page, as going back does.
+  Future<void> close(WidgetTester t) async {
+    await go(t, () => session(t).finish());
+    await t.pumpWidget(const SizedBox());
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+    await t.pump(const Duration(seconds: 5));
+  }
+
+  /// Marking may read files first.
+  Future<void> settle(WidgetTester t) async {
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
+    await t.pump(const Duration(milliseconds: 400));
+  }
+
+  Finder key(String k) => find.byKey(ValueKey(k));
+  Future<void> tap(WidgetTester t, String k) async {
+    await t.tap(key(k).first);
+    await settle(t);
+  }
+
+  Future<void> press(WidgetTester t, LogicalKeyboardKey k,
+      {PhysicalKeyboardKey? at}) async {
+    await t.sendKeyEvent(k, physicalKey: at);
+    await settle(t);
+  }
+
+  List<int> starsOf(PhotoSession s) =>
+      [for (final f in s.photos) s.marksOf(f).stars];
+
+  testWidgets('keys: arrows, stars, reject and clear, undo and redo',
+      (t) async {
+    putPairs(shoot, 3);
+    final s = await open(t);
+    await press(t, LogicalKeyboardKey.digit4);
+    await press(t, LogicalKeyboardKey.arrowRight);
+    await press(t, LogicalKeyboardKey.numpad2);
+    expect(starsOf(s), [4, 2, 0]);
+    await press(t, LogicalKeyboardKey.digit0);
+    expect(starsOf(s), [4, 0, 0]);
+    await press(t, LogicalKeyboardKey.keyX);
+    expect(s.marksOf(s.photos[1]).rejected, isTrue);
+    await press(t, LogicalKeyboardKey.keyX);
+    expect(s.marksOf(s.photos[1]).rejected, isTrue, reason: 'X only rejects');
+    await press(t, LogicalKeyboardKey.keyU);
+    expect(s.marksOf(s.photos[1]).rejected, isFalse);
+    await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await press(t, LogicalKeyboardKey.keyZ);
+    expect(s.marksOf(s.photos[1]).rejected, isTrue);
+    await press(t, LogicalKeyboardKey.keyY);
+    expect(s.marksOf(s.photos[1]).rejected, isFalse);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await close(t);
+  });
+
+  testWidgets('keys work with a Russian and a Hebrew keyboard', (t) async {
+    putPairs(shoot, 2);
+    final s = await open(t);
+    // The key of X gives "ч" or "ס" there, the key of U gives "г" or "ו".
+    // The test keyboard has no such letters; any other than X and U shows
+    // that the place of the key counts.
+    await press(t, LogicalKeyboardKey.comma, at: PhysicalKeyboardKey.keyX);
+    expect(s.marksOf(s.photos[0]).rejected, isTrue);
+    await press(t, LogicalKeyboardKey.semicolon, at: PhysicalKeyboardKey.keyU);
+    expect(s.marksOf(s.photos[0]).rejected, isFalse);
+    await close(t);
+  });
+
+  testWidgets('many photos at once: one undo step', (t) async {
+    putPairs(shoot, 4);
+    final s = await open(t);
+    await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await press(t, LogicalKeyboardKey.keyA);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    expect(find.text('4 photos selected'), findsOneWidget);
+    await press(t, LogicalKeyboardKey.digit3);
+    await tap(t, 'mark-color-blue');
+    expect(starsOf(s), [3, 3, 3, 3]);
+    await tap(t, 'photos-undo');
+    expect(s.photos.map((f) => s.marksOf(f).color).toSet(), {null});
+    expect(starsOf(s), [3, 3, 3, 3]);
+    await tap(t, 'photos-undo');
+    expect(starsOf(s), [0, 0, 0, 0]);
+    await close(t);
+  });
+
+  testWidgets('in the large view a key marks only that photo; the next one '
+      'follows in the filter', (t) async {
+    putPairs(shoot, 3);
+    final s = await open(t);
+    s.selectAll();
+    await press(t, LogicalKeyboardKey.digit2);
+    await press(t, LogicalKeyboardKey.enter);
+    expect(s.view, PhotoView.one);
+    await press(t, LogicalKeyboardKey.digit5);
+    expect(starsOf(s).where((n) => n == 5), hasLength(1));
+    await press(t, LogicalKeyboardKey.escape);
+    expect(s.view, PhotoView.grid);
+    await tap(t, 'filter-star-5');
+    expect(s.visible, hasLength(1));
+    // It leaves the filter: nothing is left to show, nothing breaks.
+    await press(t, LogicalKeyboardKey.digit1);
+    expect(s.visible, isEmpty);
+    expect(find.text('No photo fits'), findsOneWidget);
+    await close(t);
+  });
+
+  testWidgets('RAW and JPEG side by side: one zoom, and the pick is saved',
+      (t) async {
+    putPairs(shoot, 2);
+    var s = await open(t);
+    await press(t, LogicalKeyboardKey.enter);
+    await press(t, LogicalKeyboardKey.keyR);
+    final panes = t.widgetList<PhotoPane>(find.byType(PhotoPane)).toList();
+    expect([for (final x in panes) x.file.kind],
+        [PhotoKind.raw, PhotoKind.jpeg]);
+    expect(identical(panes[0].zoom, panes[1].zoom), isTrue);
+    await press(t, LogicalKeyboardKey.keyZ);
+    expect(panes[0].zoom.scale, greaterThan(1));
+    await tap(t, 'pick-raw');
+    await close(t);
+    s = await open(t);
+    expect(s.marksOf(s.photos[0]).editPick, PhotoKind.raw);
+    await close(t);
+  });
+
+  testWidgets('two photos compared: marks go to the active side', (t) async {
+    putPairs(shoot, 3);
+    final s = await open(t);
+    await press(t, LogicalKeyboardKey.keyC);
+    expect((s.left!.title, s.right!.title), ('DSC_0001', 'DSC_0002'));
+    await press(t, LogicalKeyboardKey.digit1);
+    await press(t, LogicalKeyboardKey.tab);
+    await press(t, LogicalKeyboardKey.digit5);
+    expect(starsOf(s), [1, 5, 0]);
+    // The arrow changes the active side and never shows one photo twice.
+    await press(t, LogicalKeyboardKey.arrowRight);
+    await press(t, LogicalKeyboardKey.arrowLeft);
+    await press(t, LogicalKeyboardKey.arrowLeft);
+    expect((s.left!.title, s.right!.title), ('DSC_0001', 'DSC_0002'));
+    await close(t);
+  });
+
+  testWidgets('rejects: marking and No move nothing, Yes moves exactly the '
+      'listed files', (t) async {
+    putPairs(shoot, 3);
+    final seal = sealOf(shoot);
+    final s = await open(t);
+    expect(key('photos-move-rejects'), findsNothing);
+    await press(t, LogicalKeyboardKey.keyX);
+    expect(sealOf(shoot), seal);
+    await tap(t, 'photos-move-rejects');
+    expect(find.textContaining('You rejected 1 photo'), findsOneWidget);
+    expect(find.textContaining('2 files'), findsWidgets);
+    await tap(t, 'reject-no');
+    expect(bin.asked, isEmpty);
+    expect(sealOf(shoot), seal);
+    await tap(t, 'photos-move-rejects');
+    await tap(t, 'reject-yes');
+    await until(t, () => s.photos.length == 2, 'the move');
+    expect(bin.asked.map(p.basename).toSet(), {'DSC_0001.JPG', 'DSC_0001.NEF'});
+    expect(sealOf(shoot),
+        {...seal}..removeWhere((name, _) => name.startsWith('DSC_0001')));
+    await close(t);
+  });
+
+  testWidgets('a drive without a Recycle Bin: says why, moves nothing',
+      (t) async {
+    putPairs(shoot, 1);
+    final seal = sealOf(shoot);
+    bin.refuse = 'This drive has no Recycle Bin.';
+    await open(t);
+    await press(t, LogicalKeyboardKey.keyX);
+    await tap(t, 'photos-move-rejects');
+    expect(find.text('This drive has no Recycle Bin.'), findsOneWidget);
+    expect(key('reject-yes'), findsNothing);
+    expect(bin.asked, isEmpty);
+    expect(sealOf(shoot), seal);
+    await t.tap(find.byType(FilledButton).last);
+    await settle(t);
+    await close(t);
+  });
+
+  testWidgets('a folder that was renamed: found again by its content, also '
+      'when files got new names', (t) async {
+    putPairs(shoot, 3);
+    var s = await open(t);
+    await press(t, LogicalKeyboardKey.digit5);
+    await close(t);
+    final moved = p.join(tmp.path, 'Other name');
+    Directory(shoot).renameSync(moved);
+    for (final e in ['JPG', 'NEF']) {
+      File(p.join(moved, 'DSC_0001.$e')).renameSync(p.join(moved, 'Best.$e'));
+    }
+    s = await open(t, folder: false);
+    await until(t, () => s.lostFolders.isNotEmpty, 'the lost folder');
+    expect(find.textContaining('Where is it now?'), findsOneWidget);
+    folders.next = moved;
+    await t.tap(find.textContaining('Where is it now?'));
+    await until(t, () => s.photos.isNotEmpty &&
+        s.photos.any((f) => s.marksOf(f).stars == 5), 'the marks');
+    expect({for (final f in s.photos) f.title: s.marksOf(f).stars},
+        {'Best': 5, 'DSC_0002': 0, 'DSC_0003': 0});
+    expect(s.marker.folders.single.path, moved);
+    await close(t);
+  });
+
+  testWidgets('the folder goes away while it is open, and comes back',
+      (t) async {
+    putPairs(shoot, 2);
+    final s = await open(t);
+    await press(t, LogicalKeyboardKey.digit5);
+    final away = p.join(tmp.path, 'unplugged');
+    Directory(shoot).renameSync(away);
+    await press(t, LogicalKeyboardKey.arrowRight);
+    await press(t, LogicalKeyboardKey.enter);
+    await settle(t);
+    expect(t.takeException(), isNull);
+    await press(t, LogicalKeyboardKey.escape);
+    await press(t, LogicalKeyboardKey.f5);
+    await until(t, () => s.folderProblem != null, 'the note');
+    await settle(t);
+    expect(find.textContaining('Your marks are safe'), findsOneWidget);
+    Directory(away).renameSync(shoot);
+    await go(t, s.reload);
+    await settle(t);
+    expect(starsOf(s), [5, 0]);
+    await close(t);
+  });
+
+  testWidgets('marks that cannot be saved: says so and keeps them',
+      (t) async {
+    putPairs(shoot, 1);
+    final s = await open(t);
+    // Folders where the files belong: nothing can be written there.
+    final marks = p.join(tmp.path, 'marks');
+    await go(t, s.finish);
+    for (final f in Directory(marks).listSync()) {
+      if (f is File && p.basename(f.path).startsWith('photos')) f.deleteSync();
+    }
+    Directory(p.join(marks, 'photos.json', 'x')).createSync(recursive: true);
+    await press(t, LogicalKeyboardKey.digit5);
+    await go(t, s.finish);
+    await settle(t);
+    expect(key('photos-not-saved'), findsOneWidget);
+    Directory(p.join(marks, 'photos.json')).deleteSync(recursive: true);
+    await go(t, s.finish);
+    await settle(t);
+    expect(key('photos-not-saved'), findsNothing);
+    expect(starsOf(s), [5]);
+    await close(t);
+  });
+
+  testWidgets('the decoder turns pictures the right way up', (t) async {
+    // The drawn picture: red on the left, light blue on the right.
+    Future<(int, int, Color, Color)> look(int orientation, int side) async {
+      final image = await decodePhoto(
+          jpegPhoto('x', orientation: orientation), side);
+      final d = (await image.toByteData())!;
+      Color at(int x, int y) {
+        final i = (y * image.width + x) * 4;
+        return Color.fromARGB(
+            255, d.getUint8(i), d.getUint8(i + 1), d.getUint8(i + 2));
+      }
+
+      final w = image.width, h = image.height;
+      return w > h
+          ? (w, h, at(8, h * 3 ~/ 4), at(w - 8, h * 3 ~/ 4))
+          : (w, h, at(w * 3 ~/ 4, 8), at(w * 3 ~/ 4, h - 8));
+    }
+
+    bool red(Color c) => c.r > .8 && c.g < .2 && c.b < .2;
+    bool cyan(Color c) => c.r < .2 && c.g > .8 && c.b > .8;
+    await t.runAsync(() async {
+      for (final side in [0, 400]) {
+        final n = side == 0 ? 2400 : 400, m = side == 0 ? 1600 : 266;
+        for (final (o, w, h, redFirst) in [
+          (1, n, m, true),
+          (3, n, m, false),
+          (6, m, n, true),
+          (8, m, n, false),
+        ]) {
+          final (gw, gh, first, last) = await look(o, side);
+          expect((gw, gh), (w, h), reason: 'way $o, side $side');
+          expect(red(first), redFirst, reason: 'way $o, side $side');
+          expect(cyan(first), !redFirst, reason: 'way $o, side $side');
+          expect(red(last), !redFirst, reason: 'way $o, side $side');
+        }
+      }
+    });
+  });
+
+  testWidgets('the Start row has Photos only after it is turned on, and '
+      'only on Windows and Macs', (t) async {
+    useScreen(t, desktop);
+    for (final (on, supported) in [
+      (false, true),
+      (true, false),
+      (true, true),
+    ]) {
+      final fakes = Fakes();
+      if (on) fakes.prefs.flags.add('photosOn');
+      await t.pumpWidget(KeyedSubtree(
+        key: UniqueKey(),
+        child: fakes.app(ProviderScope(
+          overrides: [photosSupportedProvider.overrideWithValue(supported)],
+          child: const HomeScreen(),
+        )),
+      ));
+      await t.pumpAndSettle();
+      expect(key('start-photos'), on && supported ? findsOneWidget : findsNothing,
+          reason: 'on: $on, supported: $supported');
+    }
+  });
+}

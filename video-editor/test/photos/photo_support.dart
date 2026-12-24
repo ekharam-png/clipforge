@@ -13,13 +13,19 @@ import 'package:clipforge/media/photos/photo_info.dart';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
+/// The tests of the real app do not run in the repository's folder.
+final String _repo = switch (Platform.environment['CLIPFORGE_SRC']) {
+  null || '' => '',
+  final dir => '$dir/',
+};
+
 /// 2400 x 1600.
 final Uint8List drawnBig =
-    File('test/photos/fixtures/drawn_big.jpg').readAsBytesSync();
+    File('${_repo}test/photos/fixtures/drawn_big.jpg').readAsBytesSync();
 
 /// 600 x 400.
 final Uint8List drawnSmall =
-    File('test/photos/fixtures/drawn_small.jpg').readAsBytesSync();
+    File('${_repo}test/photos/fixtures/drawn_small.jpg').readAsBytesSync();
 
 /// Builds a little- or big-endian TIFF piece by piece.
 class TiffMaker {

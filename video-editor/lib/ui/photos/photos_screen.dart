@@ -1,0 +1,754 @@
+import 'dart:async';
+import 'dart:ui' show AppExitResponse;
+
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/photos/photo_filter.dart';
+import '../../core/photos/photo_library.dart';
+import '../../core/photos/photo_scan.dart';
+import '../help/help_screen.dart';
+import '../publish_service.dart';
+import '../theme.dart';
+import 'photo_bars.dart';
+import 'photo_grid.dart';
+import 'photo_pane.dart';
+import 'photo_pictures.dart';
+import 'photo_rejects_dialog.dart';
+import 'photo_session.dart';
+
+/// Memory for decoded pictures while the Photos page is open (the app's
+/// usual 100 MB hold only one or two large photos).
+const int kPhotoMemoryBytes = 500 * 1024 * 1024;
+
+/// The Photos page (phase 1): choose the best pictures of a shoot.
+class PhotosScreen extends ConsumerStatefulWidget {
+  const PhotosScreen({super.key, this.onSharp});
+
+  /// Tests: a large picture is on the screen.
+  final void Function(PhotoFile file)? onSharp;
+
+  @override
+  ConsumerState<PhotosScreen> createState() => PhotosScreenState();
+}
+
+class PhotosScreenState extends ConsumerState<PhotosScreen> {
+  PhotoSession? session;
+  Object? _error;
+  int _columns = 1;
+  bool _leaving = false;
+  final FocusNode _focus = FocusNode(debugLabel: 'photos');
+  late final AppLifecycleListener _exit;
+  late final int _memoryBefore;
+
+  /// One for both panes while they move together.
+  final PhotoZoom _zoom = PhotoZoom(), _zoomRight = PhotoZoom();
+  bool _together = true;
+  Timer? _ahead;
+  String? _aheadFor;
+
+  @override
+  void initState() {
+    super.initState();
+    _exit = AppLifecycleListener(onExitRequested: () async =>
+        await _readyToLeave() ? AppExitResponse.exit : AppExitResponse.cancel);
+    final memory = PaintingBinding.instance.imageCache;
+    _memoryBefore = memory.maximumSizeBytes;
+    memory.maximumSizeBytes = kPhotoMemoryBytes;
+    _open();
+  }
+
+  Future<void> _open() async {
+    try {
+      final s = await PhotoSession.open(
+        dataDir: await ref.read(photoDataDirProvider)(),
+        cacheDir: await ref.read(photoCacheDirProvider)(),
+        bin: ref.read(recycleBinProvider),
+      );
+      if (!mounted) {
+        s.dispose();
+        return;
+      }
+      s.addListener(_changed);
+      setState(() {
+        session = s;
+        _error = null;
+      });
+      await s.checkFolders();
+      // The folder of last time, when it is still there.
+      final last = s.marker.folders.firstOrNull;
+      if (mounted && last != null && s.folder == null &&
+          !s.lostFolders.contains(last.path)) {
+        await s.openFolder(last.path);
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+    }
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _exit.dispose();
+    _ahead?.cancel();
+    session?.removeListener(_changed);
+    session?.dispose();
+    _focus.dispose();
+    _zoom.dispose();
+    _zoomRight.dispose();
+    PaintingBinding.instance.imageCache
+      ..maximumSizeBytes = _memoryBefore
+      ..clear();
+    super.dispose();
+  }
+
+  /// Saves; asks only when marks would be lost.
+  Future<bool> _readyToLeave() async {
+    final s = session;
+    if (s == null || await s.finish()) {
+      // dispose() may not run when the app quits.
+      s?.releaseLock();
+      return true;
+    }
+    if (!mounted) return true;
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Your last marks are not saved'),
+        content: Text('ClipForge could not write them (${s.saver.lastError}). '
+            'Is the disk full?'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Leave without them')),
+          FilledButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Stay')),
+        ],
+      ),
+    );
+    return leave ?? false;
+  }
+
+  Future<void> _leave() async {
+    if (_leaving) return;
+    _leaving = true;
+    final ok = await _readyToLeave();
+    _leaving = false;
+    if (ok && mounted) Navigator.of(context).pop();
+  }
+
+  void _say(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _chooseFolder() async {
+    final path = await ref.read(publishServiceProvider).chooseFolder(
+        title: 'Choose a folder with photos');
+    if (path != null) await session?.openFolder(path);
+    _focus.requestFocus();
+  }
+
+  /// A folder that was moved: where is it now?
+  Future<void> _find(PhotoFolder old, [String? now]) async {
+    final path = now ??
+        await ref.read(publishServiceProvider).chooseFolder(
+            title: 'Where is "${folderName(old.path)}" now?');
+    final s = session;
+    if (path == null || s == null) return;
+    final (found, had) = await s.relocate(old, path);
+    if (s.folderProblem != null) return;
+    _say(had == 0
+        ? 'No photo of "${folderName(old.path)}" had marks.'
+        : found == 0
+            ? 'None of the ${photoCount(had)} with marks is in this folder. '
+                'The marks are kept; try another folder.'
+            : found == had
+                ? 'All marks are back: ${photoCount(found)} found again.'
+                : '${photoCount(found)} of $had found again. The marks of '
+                    'the others are kept.');
+    _focus.requestFocus();
+  }
+
+  // Keys ------------------------------------------------------------------------
+
+  static const _digits = [
+    [PhysicalKeyboardKey.digit0, PhysicalKeyboardKey.numpad0],
+    [PhysicalKeyboardKey.digit1, PhysicalKeyboardKey.numpad1],
+    [PhysicalKeyboardKey.digit2, PhysicalKeyboardKey.numpad2],
+    [PhysicalKeyboardKey.digit3, PhysicalKeyboardKey.numpad3],
+    [PhysicalKeyboardKey.digit4, PhysicalKeyboardKey.numpad4],
+    [PhysicalKeyboardKey.digit5, PhysicalKeyboardKey.numpad5],
+  ];
+
+  /// Letters and digits go by their place on the keyboard, so that they
+  /// work the same with a Russian or Hebrew layout.
+  KeyEventResult _key(FocusNode node, KeyEvent e) {
+    final s = session;
+    if (s == null || e is KeyUpEvent) return KeyEventResult.ignored;
+    final keys = HardwareKeyboard.instance;
+    final ctrl = keys.isControlPressed || keys.isMetaPressed;
+    final shift = keys.isShiftPressed;
+    final physical = e.physicalKey, logical = e.logicalKey;
+    final grid = s.view == PhotoView.grid;
+
+    // Holding an arrow key goes on; holding any other key does it once.
+    final by = switch (logical) {
+      LogicalKeyboardKey.arrowRight => 1,
+      LogicalKeyboardKey.arrowLeft => -1,
+      LogicalKeyboardKey.arrowDown => grid ? _columns : 1,
+      LogicalKeyboardKey.arrowUp => grid ? -_columns : -1,
+      LogicalKeyboardKey.pageDown => grid ? _columns * 3 : 1,
+      LogicalKeyboardKey.pageUp => grid ? -_columns * 3 : -1,
+      LogicalKeyboardKey.home => -s.photos.length,
+      LogicalKeyboardKey.end => s.photos.length,
+      _ => 0,
+    };
+    if (by != 0) {
+      if (keys.isAltPressed || ctrl) return KeyEventResult.ignored;
+      s.step(by, range: grid && shift);
+      return KeyEventResult.handled;
+    }
+    if (e is KeyRepeatEvent) return KeyEventResult.handled;
+    if (keys.isAltPressed) return KeyEventResult.ignored;
+
+    if (ctrl) {
+      if (physical == PhysicalKeyboardKey.keyZ) {
+        shift ? s.redo() : s.undo();
+      } else if (physical == PhysicalKeyboardKey.keyY) {
+        s.redo();
+      } else if (physical == PhysicalKeyboardKey.keyA && grid) {
+        s.selectAll();
+      } else {
+        return KeyEventResult.ignored;
+      }
+      return KeyEventResult.handled;
+    }
+    final stars = _digits.indexWhere((d) => d.contains(physical));
+    if (stars >= 0) {
+      unawaited(setStars(s, stars));
+    } else if (physical == PhysicalKeyboardKey.keyX) {
+      unawaited(setRejected(s, true));
+    } else if (physical == PhysicalKeyboardKey.keyU) {
+      unawaited(setRejected(s, false));
+    } else if (physical == PhysicalKeyboardKey.keyC) {
+      s.compare();
+    } else if (physical == PhysicalKeyboardKey.keyR && !grid) {
+      s.togglePair();
+    } else if (physical == PhysicalKeyboardKey.keyZ && !grid) {
+      _toggleZoom();
+    } else if (logical == LogicalKeyboardKey.enter ||
+        logical == LogicalKeyboardKey.numpadEnter) {
+      grid ? s.showOne() : s.showGrid();
+    } else if (logical == LogicalKeyboardKey.tab &&
+        s.view == PhotoView.compare) {
+      s.activate(right: !s.rightActive);
+    } else if (logical == LogicalKeyboardKey.escape) {
+      grid ? unawaited(_leave()) : s.showGrid();
+    } else if (logical == LogicalKeyboardKey.f5) {
+      unawaited(s.reload());
+    } else {
+      return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
+  void _toggleZoom() {
+    final z = _together || !(session?.rightActive ?? false) ? _zoom : _zoomRight;
+    z.scale > 1 ? z.fit() : z.set(3, z.center);
+  }
+
+  // Getting the next pictures ready ------------------------------------------------
+
+  void _sharp(PhotoFile file) {
+    widget.onSharp?.call(file);
+    final s = session;
+    if (s == null || s.view == PhotoView.grid) return;
+    final at = s.currentIndex;
+    if (at < 0 || _aheadFor == s.current?.id) return;
+    _aheadFor = s.current?.id;
+    _ahead?.cancel();
+    // A moment later: somebody who holds the arrow key passes by.
+    _ahead = Timer(const Duration(milliseconds: 30), () {
+      if (!mounted) return;
+      final pair = s.showPair && s.view == PhotoView.one;
+      final side = PhotoPane.sideFor(_room ?? MediaQuery.sizeOf(context),
+          MediaQuery.devicePixelRatioOf(context));
+      for (final i in [at + 1, at - 1, at + 2]) {
+        if (i < 0 || i >= s.visible.length) continue;
+        final photo = s.visible[i];
+        for (final f in pair ? photo.files : [_shown(photo)]) {
+          precacheImage(PhotoImage(s.reader, f, side: side), context,
+              onError: (_, _) {});
+        }
+      }
+    });
+  }
+
+  /// The room of one pane as it was laid out last.
+  Size? _room;
+
+  /// The file the large view shows: the one picked for editing, else the
+  /// JPEG.
+  PhotoFile _shown(Photo photo) => switch (session!.marksOf(photo).editPick) {
+        PhotoKind.raw => photo.raw ?? photo.main,
+        _ => photo.main,
+      };
+
+  // Building ----------------------------------------------------------------------
+
+  @override
+  Widget build(BuildContext context) {
+    final s = session;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) _leave();
+      },
+      child: Scaffold(
+        key: const ValueKey('photos-screen'),
+        body: SafeArea(
+          child: Focus(
+            focusNode: _focus,
+            autofocus: true,
+            onKeyEvent: _key,
+            child: Column(children: [
+              _top(s),
+              if (s != null) ..._notes(s),
+              Expanded(
+                child: s == null
+                    ? _error == null
+                        ? const Center(child: CircularProgressIndicator())
+                        : _message(Icons.error_outline,
+                            'Photos cannot be opened', '$_error',
+                            FilledButton(
+                                onPressed: () {
+                                  setState(() => _error = null);
+                                  _open();
+                                },
+                                child: const Text('Try again')))
+                    : switch (s.view) {
+                        PhotoView.grid => _grid(s),
+                        PhotoView.one => _one(s),
+                        PhotoView.compare => _compare(s),
+                      },
+              ),
+              if (s != null && s.photos.isNotEmpty)
+                PhotoMarkBar(
+                    session: s,
+                    // Over a large picture they are at the top: a second row
+                    // here for some photos would make the picture jump.
+                    trailing: s.view == PhotoView.grid ? _trailing(s) : const []),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _top(PhotoSession? s) {
+    final folder = s?.folder;
+    final m = s?.marker;
+    final grid = s == null || s.view == PhotoView.grid;
+    final shown = s?.visible.length ?? 0, all = s?.photos.length ?? 0;
+    return SizedBox(
+      height: 52,
+      child: Row(children: [
+        const SizedBox(width: 4),
+        IconButton(
+          key: const ValueKey('photos-back'),
+          tooltip: grid ? 'Back to the start page' : 'Back to all photos (Esc)',
+          icon: Icon(Icons.arrow_back,
+              semanticLabel: grid ? 'Back to the start page' : 'Back to all photos'),
+          onPressed: grid ? _leave : s.showGrid,
+        ),
+        const SizedBox(width: 4),
+        Expanded(
+          child: Row(children: [
+        Flexible(
+          child: Text(
+            grid
+                ? folder == null
+                    ? 'Photos'
+                    : folderName(folder.path)
+                : s.view == PhotoView.compare
+                    ? 'Compare'
+                    : s.current?.title ?? '',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+        const SizedBox(width: 12),
+        if (folder != null)
+          Text(
+            key: const ValueKey('photos-count'),
+            s!.scanning
+                ? 'Reading…'
+                : s.view == PhotoView.one
+                    ? '${s.currentIndex + 1} of $shown'
+                    : s.view == PhotoView.compare
+                        ? ''
+                        : shown == all
+                            ? photoCount(all)
+                            : '$shown of ${photoCount(all)}',
+            style: const TextStyle(color: AppColors.textDim),
+          ),
+          ]),
+        ),
+        const SizedBox(width: 8),
+        if (!grid) ..._trailing(s),
+        if (m != null) ...[
+          IconButton(
+            key: const ValueKey('photos-undo'),
+            tooltip: undoTip('Undo', m.undoName, 'Ctrl+Z'),
+            icon: const Icon(Icons.undo, semanticLabel: 'Undo'),
+            onPressed: m.canUndo ? s!.undo : null,
+          ),
+          IconButton(
+            key: const ValueKey('photos-redo'),
+            tooltip: undoTip('Redo', m.redoName, 'Ctrl+Y'),
+            icon: const Icon(Icons.redo, semanticLabel: 'Redo'),
+            onPressed: m.canRedo ? s!.redo : null,
+          ),
+          if (grid) ...[
+            const SizedBox(width: 8),
+            if (folder != null) ...[
+              Tooltip(
+                message: 'Also show the photos in the folders inside this one',
+                child: Row(children: [
+                  Checkbox(
+                    key: const ValueKey('photos-subfolders'),
+                    value: folder.subfolders,
+                    onChanged: s!.scanning
+                        ? null
+                        : (v) => s.openFolder(folder.path, subfolders: v),
+                  ),
+                  const Text('Subfolders'),
+                ]),
+              ),
+              IconButton(
+                tooltip: 'Read the folder again (F5)',
+                icon: const Icon(Icons.refresh,
+                    semanticLabel: 'Read the folder again'),
+                onPressed: s.scanning ? null : s.reload,
+              ),
+            ],
+            const SizedBox(width: 4),
+            FilledButton.icon(
+              key: const ValueKey('photos-open-folder'),
+              onPressed: _chooseFolder,
+              icon: const Icon(Icons.folder_open, size: 18),
+              label: const Text('Open folder'),
+            ),
+          ],
+        ],
+        IconButton(
+          tooltip: 'Help',
+          icon: const Icon(Icons.help_outline, semanticLabel: 'Help'),
+          onPressed: () => showHelpArticle(context, 'photos'),
+        ),
+        const SizedBox(width: 8),
+      ]),
+    );
+  }
+
+  /// Lines above the photos that need an answer.
+  List<Widget> _notes(PhotoSession s) {
+    final again = s.foundAgain;
+    return [
+      if (s.saver.lastError != null)
+        _Note(
+          key: const ValueKey('photos-not-saved'),
+          danger: true,
+          text: 'Your last marks are not saved yet. Is the disk full?',
+          action: 'Try again',
+          onAction: s.saver.flush,
+        ),
+      if (s.note != null)
+        _Note(text: s.note!, action: 'OK', onAction: s.closeNote),
+      if (again != null)
+        _Note(
+          key: const ValueKey('photos-found-again'),
+          text: 'These look like the photos of "${folderName(again.path)}", '
+              'which is not where it was. Bring your marks here?',
+          action: 'Yes, bring them',
+          onAction: () => _find(again, s.folder!.path),
+        ),
+      if (s.unreadableFolders > 0)
+        _Note(
+          text: s.unreadableFolders == 1
+              ? 'One folder inside could not be opened.'
+              : '${s.unreadableFolders} folders inside could not be opened.',
+        ),
+      if (s.checkingMarks)
+        const _Note(text: 'Looking for the marks of moved or renamed photos…'),
+    ];
+  }
+
+  Widget _grid(PhotoSession s) {
+    final Widget middle;
+    if (s.folderProblem != null) {
+      final folder = s.folder!;
+      middle = _message(
+        Icons.folder_off_outlined,
+        '"${folderName(folder.path)}" is not there',
+        '${s.folderProblem}\nYour marks are safe.',
+        Wrap(spacing: 8, children: [
+          OutlinedButton(onPressed: s.reload, child: const Text('Try again')),
+          FilledButton(
+              onPressed: () => _find(folder),
+              child: const Text('Show me where it is now')),
+        ]),
+      );
+    } else if (s.folder == null) {
+      middle = _message(
+        Icons.photo_library_outlined,
+        'Choose the best pictures of a shoot',
+        'Open a folder with photos. ClipForge only looks at them: your '
+            'photos stay where they are and are never changed.',
+        FilledButton.icon(
+            onPressed: _chooseFolder,
+            icon: const Icon(Icons.folder_open, size: 18),
+            label: const Text('Open folder')),
+      );
+    } else if (s.scanning && s.photos.isEmpty) {
+      middle = const Center(child: CircularProgressIndicator());
+    } else if (s.photos.isEmpty) {
+      middle = _message(
+        Icons.image_not_supported_outlined,
+        'No photos here',
+        'There are no JPEG or NEF files right in this folder.'
+            '${s.folder!.subfolders ? '' : ' They may be in a folder inside it: tick Subfolders at the top.'}',
+        FilledButton(onPressed: _chooseFolder, child: const Text('Open another folder')),
+      );
+    } else if (s.visible.isEmpty) {
+      middle = _message(
+        Icons.filter_alt_off_outlined,
+        'No photo fits',
+        'None of the ${photoCount(s.photos.length)} fits what you chose to show.',
+        FilledButton(
+            onPressed: () => s.setFilter(const PhotoFilter()),
+            child: const Text('Show all')),
+      );
+    } else {
+      middle = PhotoGrid(session: s, onColumns: (n) => _columns = n);
+    }
+    return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SizedBox(
+        width: 230,
+        child: PhotoSidebar(
+          session: s,
+          onOpen: (f) {
+            s.openFolder(f.path);
+            _focus.requestFocus();
+          },
+          onFind: _find,
+          onMoveRejects: () async {
+            await moveRejects(context, s);
+            _focus.requestFocus();
+          },
+        ),
+      ),
+      Expanded(
+        child: Column(children: [
+          if (s.photos.isNotEmpty)
+            Align(
+                alignment: Alignment.centerLeft,
+                child: PhotoFilterBar(session: s)),
+          Expanded(child: middle),
+        ]),
+      ),
+    ]);
+  }
+
+  Widget _pane(PhotoSession s, PhotoFile file, PhotoZoom zoom) =>
+      LayoutBuilder(builder: (context, box) {
+        _room = box.biggest;
+        return PhotoPane(
+          file: file,
+          reader: s.reader,
+          thumbs: s.thumbs,
+          zoom: zoom,
+          onSharp: _sharp,
+        );
+      });
+
+  Widget _one(PhotoSession s) {
+    final photo = s.current;
+    if (photo == null) return const SizedBox.shrink();
+    if (!s.showPair || !photo.isPair) {
+      return _pane(s, _shown(photo), _zoom);
+    }
+    return Row(children: [
+      for (final f in [photo.raw!, photo.jpeg!]) ...[
+        if (f.kind == PhotoKind.jpeg) const SizedBox(width: 4),
+        Expanded(
+          child: Column(children: [
+            Expanded(child: _pane(s, f, _zoom)),
+            _pick(s, photo, f.kind),
+          ]),
+        ),
+      ],
+    ]);
+  }
+
+  Widget _pick(PhotoSession s, Photo photo, PhotoKind kind) {
+    final picked = s.marksOf(photo).editPick == kind;
+    return SizedBox(
+      height: 44,
+      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Text(kindName(kind), style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(width: 12),
+        FilterChip(
+          key: ValueKey('pick-${kind.name}'),
+          selected: picked,
+          label: Text(picked ? 'To edit later' : 'Edit this one later'),
+          onSelected: (v) => s.mark(
+              [photo],
+              v ? 'Edit the ${kindName(kind)} later' : 'No choice for editing',
+              (m) => m.withEditPick(v ? kind : null)),
+        ),
+      ]),
+    );
+  }
+
+  Widget _compare(PhotoSession s) => Row(children: [
+        for (final right in [false, true]) ...[
+          if (right) const SizedBox(width: 4),
+          Expanded(
+            child: Listener(
+              onPointerDown: (_) => s.activate(right: right),
+              child: Container(
+                key: ValueKey(right ? 'compare-right' : 'compare-left'),
+                decoration: BoxDecoration(
+                    border: Border.all(
+                        width: 2,
+                        color: s.rightActive == right
+                            ? AppColors.accent
+                            : Colors.transparent)),
+                child: () {
+                  final photo = right ? s.right : s.left;
+                  if (photo == null) return const SizedBox.shrink();
+                  final m = s.marksOf(photo);
+                  return Column(children: [
+                    Expanded(
+                        child: _pane(s, _shown(photo),
+                            right && !_together ? _zoomRight : _zoom)),
+                    SizedBox(
+                      height: 32,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(photo.title),
+                          const SizedBox(width: 10),
+                          for (var i = 0; i < m.stars; i++)
+                            const Icon(Icons.star, size: 15, color: kStarColor),
+                          if (m.color != null) ColorDot(m.color!, on: false),
+                          if (m.rejected)
+                            const Icon(Icons.close,
+                                size: 18, color: AppColors.danger,
+                                semanticLabel: 'Rejected'),
+                        ],
+                      ),
+                    ),
+                  ]);
+                }(),
+              ),
+            ),
+          ),
+        ],
+      ]);
+
+  List<Widget> _trailing(PhotoSession s) {
+    final zoom = _together || !s.rightActive ? _zoom : _zoomRight;
+    return [
+      if (s.view != PhotoView.compare && s.visible.length > 1)
+        TextButton.icon(
+          key: const ValueKey('photos-compare'),
+          onPressed: s.current == null ? null : s.compare,
+          icon: const Icon(Icons.compare, size: 18),
+          label: Text(s.view == PhotoView.grid && s.selected.length == 2
+              ? 'Compare these two (C)'
+              : 'Compare (C)'),
+        ),
+      if (s.view == PhotoView.one && (s.current?.isPair ?? false))
+        FilterChip(
+          key: const ValueKey('photos-pair'),
+          selected: s.showPair,
+          label: const Text('RAW and JPEG (R)'),
+          onSelected: (_) => s.togglePair(),
+        ),
+      if (s.view == PhotoView.compare)
+        FilterChip(
+          key: const ValueKey('photos-together'),
+          selected: _together,
+          label: const Text('Zoom and move together'),
+          onSelected: (v) => setState(() {
+            if (!v) _zoomRight.copy(_zoom);
+            _together = v;
+          }),
+        ),
+      if (s.view != PhotoView.grid)
+        ListenableBuilder(
+          listenable: zoom,
+          builder: (_, _) => TextButton.icon(
+            key: const ValueKey('photos-zoom'),
+            onPressed: _toggleZoom,
+            icon: Icon(zoom.scale > 1 ? Icons.zoom_out_map : Icons.zoom_in,
+                size: 18),
+            label: Text(zoom.scale > 1 ? 'Whole picture (Z)' : 'Zoom in (Z)'),
+          ),
+        ),
+    ];
+  }
+
+  Widget _message(IconData icon, String title, String detail, Widget action) =>
+      Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(32),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(icon, size: 56, color: AppColors.textDim),
+              const SizedBox(height: 16),
+              Text(title,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 8),
+              Text(detail,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AppColors.textDim)),
+              const SizedBox(height: 24),
+              action,
+            ]),
+          ),
+        ),
+      );
+}
+
+class _Note extends StatelessWidget {
+  const _Note({super.key, required this.text, this.action, this.onAction, this.danger = false});
+  final String text;
+  final String? action;
+  final VoidCallback? onAction;
+  final bool danger;
+  @override
+  Widget build(BuildContext context) => Container(
+        color: danger ? AppColors.missing : AppColors.panelHigh,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        constraints: const BoxConstraints(minHeight: 36),
+        child: Row(children: [
+          Expanded(child: Text(text)),
+          if (action != null)
+            TextButton(onPressed: onAction, child: Text(action!)),
+        ]),
+      );
+}

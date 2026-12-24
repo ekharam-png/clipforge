@@ -179,6 +179,9 @@ class PhotoSaver {
   Object? lastError;
   int _saved;
   Timer? _timer;
+
+  /// Since when there are changes that are not saved.
+  DateTime? _since;
   Future<void>? _running;
   bool _disposed = false;
 
@@ -186,7 +189,10 @@ class PhotoSaver {
 
   void _onChanged() {
     _timer?.cancel();
-    _timer = Timer(debounce, _drain);
+    // Somebody who marks photo after photo without a pause: saved on the way.
+    final waits = (_since ??= DateTime.now());
+    final long = DateTime.now().difference(waits) > debounce * 5;
+    _timer = Timer(long ? Duration.zero : debounce, _drain);
   }
 
   Future<void> _drain() =>
@@ -195,6 +201,7 @@ class PhotoSaver {
   Future<void> _run() async {
     while (hasPendingChanges) {
       final revision = marker.revision;
+      _since = null;
       final done = PerfLog.instance.span('save photo marks');
       final before = lastError;
       try {

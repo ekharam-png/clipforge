@@ -17,13 +17,16 @@ import 'package:share_plus/share_plus.dart';
 final publishServiceProvider =
     Provider<PublishService>((ref) => PlatformPublishService());
 
+const String kChooseKitFolder = 'Choose the folder for the files';
+
 abstract class PublishService {
   /// True on phones: finished files are handed to the share sheet.
   bool get canShare;
 
   /// Computers: lets the user pick the folder a kit goes into (once per
   /// kit). Null when cancelled.
-  Future<String?> chooseFolder();
+  /// [title]: the headline of the system's window.
+  Future<String?> chooseFolder({String title = kChooseKitFolder});
 
   /// Phones: a folder in the app's own storage for the kit of the project
   /// called [name] (videos are then copied into the gallery).
@@ -53,10 +56,10 @@ class PlatformPublishService implements PublishService {
   bool get canShare => Platform.isAndroid || Platform.isIOS;
 
   @override
-  Future<String?> chooseFolder() async {
+  Future<String?> chooseFolder({String title = kChooseKitFolder}) async {
     if (Platform.isMacOS) await FilePicker.skipEntitlementsChecks();
     return FilePicker.getDirectoryPath(
-        dialogTitle: 'Choose the folder for the files');
+        dialogTitle: title);
   }
 
   @override

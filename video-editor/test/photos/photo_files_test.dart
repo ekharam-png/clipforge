@@ -120,6 +120,26 @@ void main() {
         throwsA(isA<PhotoReadCancelled>()));
   });
 
+  test('the reader: what the screen needs goes ahead of the whole folder',
+      () async {
+    putPairs(tmp.path, 40);
+    final reader = PhotoReader(workers: 1);
+    addTearDown(reader.close);
+    final photos = (await reader.scan(tmp.path)).photos;
+    final order = <String>[];
+    final all = [
+      for (final f in photos)
+        reader
+            .info(f.jpeg!, when: ReadWhen.later)
+            .then((_) => order.add(f.title)),
+    ];
+    // Asked for again, now for the screen: not read twice, but sooner.
+    await reader.info(photos.last.jpeg!, when: ReadWhen.soon);
+    await Future.wait(all);
+    expect(order.indexOf(photos.last.title), lessThan(3));
+    expect(order.toSet(), hasLength(40));
+  });
+
   test('the cache can be emptied, keeps to its size, and only removes its '
       'own files', () async {
     final dir = p.join(tmp.path, 'cache');
