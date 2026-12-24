@@ -21,11 +21,11 @@ class PhotoCache {
   final int maxBytes;
   int _counter = 0;
 
-  /// Where the small picture of [file] is, or would be. The name says
-  /// nothing about the photo.
-  String pathFor(PhotoFile file, int side) => p.join(
+  /// Where the small picture of [file] is, or would be; [edit]: how it was
+  /// edited (PhotoEdit.key). The name says nothing about the photo.
+  String pathFor(PhotoFile file, int side, {String edit = ''}) => p.join(
       dir,
-      '${sha1.convert(utf8.encode('1|$side|${file.stamp}'))}.pic');
+      '${sha1.convert(utf8.encode('1|$side|${file.stamp}$edit'))}.pic');
 
   Future<bool> has(String path) => File(path).exists();
 

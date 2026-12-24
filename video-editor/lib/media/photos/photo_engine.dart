@@ -1,0 +1,347 @@
+// Draws edited photos: LightCraft behind native/photo_engine. The engine
+// gets the bytes of a photo and gives pictures back; it never opens or
+// writes a file. Everything runs on an isolate of its own, one thing after
+// the other: a large photo takes a lot of memory. Pure Dart.
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:ffi';
+import 'dart:io';
+import 'dart:isolate';
+import 'dart:typed_data';
+
+import 'package:ffi/ffi.dart';
+
+import '../../core/photos/photo_edit.dart';
+import '../../core/photos/photo_scan.dart';
+
+/// Only this part of the picture, in its pixels.
+typedef PictureWindow = ({int x, int y, int width, int height});
+
+/// A drawn picture: [width] x [height], four bytes each (RGBA).
+class DrawnPhoto {
+  const DrawnPhoto(this.width, this.height, this.pixels);
+  final int width, height;
+  final Uint8List pixels;
+}
+
+/// The photo cannot be edited or saved; [message] is for the user's eyes
+/// only when nothing better can be said.
+class PhotoEngineError implements Exception {
+  const PhotoEngineError(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+class PhotoEngine {
+  /// The newest way of drawing (PhotoEdit.look); 0: this build has no
+  /// engine, so nothing can be edited.
+  static final int look = () {
+    try {
+      return _look();
+    } catch (_) {
+      return 0;
+    }
+  }();
+  static bool get available => look != 0;
+
+  /// Draws [file] with [edit] so that it fits in [width] x [height].
+  /// [side]: how much of the file is used, in pixels of its long side (0:
+  /// all of them). [whole]: without crop and straightening.
+  Future<DrawnPhoto> draw(PhotoFile file, PhotoEdit edit,
+          {required int side,
+          required int width,
+          required int height,
+          PictureWindow? window,
+          bool whole = false}) async {
+    final (int w, int h, TransferableTypedData data) = await _ask((
+      file: file.path, stamp: file.stamp, edit: edit, side: side, //
+      width: width, height: height, window: window, whole: whole,
+    ));
+    return DrawnPhoto(w, h, data.materialize().asUint8List());
+  }
+
+  /// [file] with [edit] as a new JPEG, its long side at most [side] (0:
+  /// every pixel).
+  Future<Uint8List> jpeg(PhotoFile file, PhotoEdit edit,
+      {required int side, required int quality}) async {
+    final TransferableTypedData data = await _ask(
+        (file: file.path, edit: edit, side: side, quality: quality));
+    return data.materialize().asUint8List();
+  }
+
+  /// The angle that makes [file] level; null when nothing in it tells.
+  Future<double?> level(PhotoFile file, PhotoEdit edit) =>
+      _ask((file: file.path, stamp: file.stamp, edit: edit));
+
+  // The isolate -----------------------------------------------------------------
+
+  Future<SendPort>? _worker;
+  Isolate? _isolate;
+  final ReceivePort _exit = ReceivePort();
+  final Set<Completer<Object?>> _waiting = {};
+  bool _closed = false;
+
+  Future<T> _ask<T>(Object what) async {
+    if (_closed) throw const PhotoEngineError('closed');
+    if (!available) {
+      throw const PhotoEngineError('This build of ClipForge cannot edit photos.');
+    }
+    final out = await (_worker ??= _start());
+    if (_closed) throw const PhotoEngineError('closed');
+    final done = Completer<Object?>();
+    final back = RawReceivePort((Object? m) {
+      if (!done.isCompleted) done.complete(m);
+    });
+    _waiting.add(done);
+    out.send((back.sendPort, what));
+    try {
+      final (ok, value) = await done.future as (bool, Object?);
+      return ok ? value as T : throw PhotoEngineError('$value');
+    } finally {
+      back.close();
+      _waiting.remove(done);
+    }
+  }
+
+  Future<SendPort> _start() async {
+    final ready = ReceivePort();
+    _isolate = await Isolate.spawn(_main, ready.sendPort,
+        debugName: 'photo engine', onExit: _exit.sendPort);
+    final port = await ready.first as SendPort;
+    if (_closed) port.send(null);
+    return port;
+  }
+
+  /// Stops after what is being drawn right now; gives the memory back.
+  Future<void> close() async {
+    if (_closed) return;
+    _closed = true;
+    for (final w in [..._waiting]) {
+      if (!w.isCompleted) w.complete((false, 'closed'));
+    }
+    final started = _worker;
+    if (started != null) {
+      (await started).send(null);
+      if (_isolate != null) await _exit.first;
+    }
+    _exit.close();
+  }
+
+  static void _main(SendPort ready) {
+    final inbox = ReceivePort();
+    ready.send(inbox.sendPort);
+    final open = _OpenPhotos();
+    inbox.listen((m) {
+      if (m == null) {
+        open.clear();
+        inbox.close();
+        return;
+      }
+      final (SendPort back, Object what) = m as (SendPort, Object);
+      try {
+        back.send((true, open.answer(what)));
+      } on PhotoEngineError catch (e) {
+        back.send((false, e.message));
+      } on FileSystemException {
+        back.send((false, 'This file is not there any more.'));
+      } catch (e) {
+        back.send((false, 'This photo cannot be edited (${e.runtimeType}).'));
+      }
+    });
+  }
+}
+
+/// The photos the isolate holds decoded, the newest last.
+class _OpenPhotos {
+  final Map<(String, int), _Open> _open = {};
+
+  Object? answer(Object what) {
+    switch (what) {
+      case (
+          file: String path, stamp: String stamp, edit: PhotoEdit edit,
+          side: int side, width: int width, height: int height,
+          window: PictureWindow? window, whole: bool whole,
+        ):
+        final p = _get(path, stamp, side);
+        return using((a) {
+          final how = a<_Draw>()
+            ..ref.width = width
+            ..ref.height = height
+            ..ref.whole = whole ? 1 : 0;
+          if (window != null) {
+            how.ref
+              ..windowX = window.x
+              ..windowY = window.y
+              ..windowW = window.width
+              ..windowH = window.height;
+          }
+          final (json, n) = _json(a, edit, p);
+          final out = a<_Bytes>();
+          final ok = _draw(p.photo, json, n, how, out);
+          final data = _take(out);
+          if (ok == 0) throw PhotoEngineError(utf8.decode(data, allowMalformed: true));
+          return (out.ref.width, out.ref.height,
+              TransferableTypedData.fromList([data]));
+        });
+      case (file: String path, edit: PhotoEdit edit, side: int side, quality: int quality):
+        // A saved photo is used once, and may need all the memory.
+        clear();
+        final p = _Open.read(path, _sideToRead(edit, side));
+        try {
+          return using((a) {
+            final (json, n) = _json(a, edit, p);
+            final out = a<_Bytes>();
+            final ok = _save(p.photo, json, n, side, quality, out);
+            final data = _take(out);
+            if (ok == 0) throw PhotoEngineError(utf8.decode(data, allowMalformed: true));
+            return TransferableTypedData.fromList([data]);
+          });
+        } finally {
+          p.close();
+        }
+      case (file: String path, stamp: String stamp, edit: PhotoEdit edit):
+        final p = _get(path, stamp, 1600);
+        return using((a) {
+          final (json, n) = _json(a, edit, p);
+          final angle = _level(p.photo, json, n);
+          return angle.isFinite ? angle : null;
+        });
+    }
+    throw ArgumentError();
+  }
+
+  /// A small JPEG of a small part needs more of the file. Twice the pixels
+  /// that are needed keep it sharp.
+  static int _sideToRead(PhotoEdit edit, int side) {
+    if (side == 0) return 0;
+    final c = edit.crop ?? CropBox.all;
+    final part = c.width < c.height ? c.width : c.height;
+    return (side * 2 / part).ceil();
+  }
+
+  (Pointer<Uint8>, int) _json(Allocator a, PhotoEdit edit, _Open p) {
+    final bytes = utf8.encode(jsonEncode(edit.fitted(p.size).toJson()));
+    return (a<Uint8>(bytes.length)..asTypedList(bytes.length).setAll(0, bytes),
+        bytes.length);
+  }
+
+  _Open _get(String path, String stamp, int side) {
+    final key = (stamp, side);
+    final known = _open.remove(key);
+    if (known != null) return _open[key] = known;
+    // One photo in every pixel, and two smaller ones.
+    while (_open.length > 2) {
+      _open.remove(_open.keys.first)!.close();
+    }
+    if (side == 0) {
+      for (final k in [..._open.keys.where((k) => k.$2 == 0)]) {
+        _open.remove(k)!.close();
+      }
+    }
+    return _open[key] = _Open.read(path, side);
+  }
+
+  void clear() {
+    for (final p in _open.values) {
+      p.close();
+    }
+    _open.clear();
+  }
+}
+
+class _Open {
+  _Open(this.photo, this.size);
+  final Pointer<Void> photo;
+
+  /// Of the file, the right way up.
+  final PhotoFrame size;
+  void close() => _close(photo);
+
+  static _Open read(String path, int side) {
+    // Reading, and nothing else.
+    final bytes = File(path).readAsBytesSync();
+    final data = malloc<Uint8>(bytes.length + 1);
+    try {
+      data.asTypedList(bytes.length).setAll(0, bytes);
+      return using((a) {
+        final size = a<Uint32>(2);
+        final out = a<_Bytes>();
+        final photo = _openPhoto(data, bytes.length, side, size, out);
+        if (photo == nullptr) {
+          throw PhotoEngineError(utf8.decode(_take(out), allowMalformed: true));
+        }
+        return _Open(
+            photo, PhotoFrame(size[0].toDouble(), size[1].toDouble()));
+      });
+    } finally {
+      malloc.free(data);
+    }
+  }
+}
+
+Uint8List _take(Pointer<_Bytes> b) {
+  if (b.ref.data == nullptr) return Uint8List(0);
+  final copy = Uint8List.fromList(b.ref.data.asTypedList(b.ref.length));
+  _free(b);
+  return copy;
+}
+
+// The C interface (native/photo_engine/src/lib.rs) ------------------------------
+
+const _asset = 'package:clipforge/photo_engine';
+
+final class _Bytes extends Struct {
+  external Pointer<Uint8> data;
+  @Size()
+  external int length;
+  @Uint32()
+  external int width;
+  @Uint32()
+  external int height;
+}
+
+final class _Draw extends Struct {
+  @Uint32()
+  external int width;
+  @Uint32()
+  external int height;
+  @Uint32()
+  external int windowX;
+  @Uint32()
+  external int windowY;
+  @Uint32()
+  external int windowW;
+  @Uint32()
+  external int windowH;
+  @Uint32()
+  external int whole;
+}
+
+@Native<Uint32 Function()>(symbol: 'pe_look', assetId: _asset)
+external int _look();
+
+@Native<Pointer<Void> Function(Pointer<Uint8>, Size, Uint32, Pointer<Uint32>, Pointer<_Bytes>)>(
+    symbol: 'pe_open', assetId: _asset)
+external Pointer<Void> _openPhoto(Pointer<Uint8> data, int length, int side,
+    Pointer<Uint32> size, Pointer<_Bytes> out);
+
+@Native<Void Function(Pointer<Void>)>(symbol: 'pe_close', assetId: _asset)
+external void _close(Pointer<Void> photo);
+
+@Native<Int32 Function(Pointer<Void>, Pointer<Uint8>, Size, Pointer<_Draw>, Pointer<_Bytes>)>(
+    symbol: 'pe_draw', assetId: _asset)
+external int _draw(Pointer<Void> photo, Pointer<Uint8> json, int length,
+    Pointer<_Draw> how, Pointer<_Bytes> out);
+
+@Native<Int32 Function(Pointer<Void>, Pointer<Uint8>, Size, Uint32, Uint8, Pointer<_Bytes>)>(
+    symbol: 'pe_save', assetId: _asset)
+external int _save(Pointer<Void> photo, Pointer<Uint8> json, int length,
+    int side, int quality, Pointer<_Bytes> out);
+
+@Native<Double Function(Pointer<Void>, Pointer<Uint8>, Size)>(symbol: 'pe_level', assetId: _asset)
+external double _level(Pointer<Void> photo, Pointer<Uint8> json, int length);
+
+@Native<Void Function(Pointer<_Bytes>)>(symbol: 'pe_free', assetId: _asset)
+external void _free(Pointer<_Bytes> bytes);

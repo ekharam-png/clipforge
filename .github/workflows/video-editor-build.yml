@@ -158,6 +158,16 @@ jobs:
           sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
           # Which FFmpeg the export tests ran with (ubuntu-latest changes).
           ffmpeg -hide_banner -version | head -1
+      # The photo engine (native/photo_engine, Rust) is built by
+      # hook/build.dart; its parts are kept, as they take minutes.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            ~/.cargo/git/db
+            video-editor/.dart_tool/hooks_runner/shared/clipforge/build/cargo
+          key: photo-engine-check-${{ runner.os }}-${{ hashFiles('video-editor/native/photo_engine/Cargo.*', 'video-editor/native/photo_engine/rust-toolchain.toml', 'video-editor/hook/build.dart') }}
       - run: flutter pub get
       # Errors fail the build; lint infos and warnings are only reported.
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
@@ -368,6 +378,16 @@ jobs:
           channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
+      # The photo engine (native/photo_engine, Rust) is built by
+      # hook/build.dart; its parts are kept, as they take minutes.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            ~/.cargo/git/db
+            video-editor/.dart_tool/hooks_runner/shared/clipforge/build/cargo
+          key: photo-engine-windows-${{ runner.os }}-${{ hashFiles('video-editor/native/photo_engine/Cargo.*', 'video-editor/native/photo_engine/rust-toolchain.toml', 'video-editor/hook/build.dart') }}
       - run: flutter pub get
       # The build time, commit and channel for the app's About box
       # (--dart-define-from-file), and "Read me first.html" for the
@@ -447,6 +467,7 @@ jobs:
                             "update\clipforge-update.cmd") {
             if (-not (Test-Path "$assets\$file")) { throw "$file is missing from the app bundle" }
           }
+          if (-not (Test-Path "$release\photo_engine.dll")) { throw "the photo engine is missing from the app" }
           # The version file the update scripts compare (windows/CMakeLists.txt).
           $versionFile = "$release\data\clipforge-version.json"
           if (-not (Test-Path $versionFile)) { throw "data\clipforge-version.json is missing from the app folder" }
@@ -653,6 +674,16 @@ jobs:
           channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
+      # The photo engine (native/photo_engine, Rust) is built by
+      # hook/build.dart; its parts are kept, as they take minutes.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            ~/.cargo/git/db
+            video-editor/.dart_tool/hooks_runner/shared/clipforge/build/cargo
+          key: photo-engine-macos-${{ runner.os }}-${{ hashFiles('video-editor/native/photo_engine/Cargo.*', 'video-editor/native/photo_engine/rust-toolchain.toml', 'video-editor/hook/build.dart') }}
       - run: flutter pub get
       # The build time, commit and channel for the app's About box
       # (--dart-define-from-file), and "Read me first.html" for the
@@ -750,6 +781,10 @@ jobs:
           assets="$app/Contents/Frameworks/App.framework/Resources/flutter_assets/assets"
           test -f "$assets/claude/ClipForge-claude.mcpb" || { echo "::error::the Claude extension file is not inside the app"; exit 1; }
           test -f "$assets/update/clipforge-update.sh" || { echo "::error::the update script is not inside the app"; exit 1; }
+          # The photo engine, for both kinds of Mac.
+          engine="$app/Contents/Frameworks/photo_engine.framework/photo_engine"
+          test -f "$engine" || { echo "::error::the photo engine is not inside the app"; exit 1; }
+          lipo "$engine" -verify_arch arm64 x86_64 || { echo "::error::the photo engine is not for both kinds of Mac"; exit 1; }
           codesign --verify --deep --verbose "$app" || echo "::warning::codesign --verify reported a problem for the app bundle"
           ditto "$app" "dist/stage/$(basename "$app")"
           cp docs/claude-setup.html "dist/stage/Connect Claude to ClipForge.html"
@@ -811,6 +846,16 @@ jobs:
           channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
+      # The photo engine (native/photo_engine, Rust) is built by
+      # hook/build.dart; its parts are kept, as they take minutes.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            ~/.cargo/git/db
+            video-editor/.dart_tool/hooks_runner/shared/clipforge/build/cargo
+          key: photo-engine-photos-${{ runner.os }}-${{ hashFiles('video-editor/native/photo_engine/Cargo.*', 'video-editor/native/photo_engine/rust-toolchain.toml', 'video-editor/hook/build.dart') }}
       - run: flutter pub get
       - name: Download the sample photos
         shell: bash

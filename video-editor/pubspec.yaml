@@ -46,6 +46,10 @@ dependencies:
   # Asking the preview player (libmpv) from a helper isolate (1.18,
   # lib/ui/playback/mpv_ask.dart); already used by media_kit.
   ffi: ^2.2.0
+  # Building the photo engine (native/photo_engine) into the desktop app:
+  # hook/build.dart. Dart's own packages, already used by path_provider.
+  hooks: ^2.2.0
+  code_assets: ^2.2.0
   file_picker: ^13.3.3
   path_provider: ^2.1.6
   flutter_riverpod: ^3.5.0
@@ -87,6 +91,10 @@ flutter:
   uses-material-design: true
 
   # Fonts for exported titles (ffmpeg drawtext needs real font files).
+  # The photo engine's parts (tool/photos/engine_licenses.py writes it);
+  # shown under Settings > Licences.
+  licenses:
+    - native/photo_engine/LICENSES.txt
   assets:
     - assets/fonts/
     # Help articles (see lib/ui/help/help_content.dart) and the tour's

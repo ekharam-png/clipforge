@@ -1,5 +1,5 @@
-// What ClipForge remembers about photos (Photos, phase 1): marks, labels,
-// albums and which folders were opened. Pure Dart.
+// What ClipForge remembers about photos: marks, edits, labels, albums and
+// which folders were opened. Pure Dart.
 //
 // The photos themselves are never touched: everything here is kept in
 // ClipForge's own data (photo_store.dart), apart from the photos.
@@ -18,9 +18,11 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import 'photo_edit.dart';
+
 /// The version of the photo data file. A file with a higher number is not
-/// opened (and never written over).
-const int kPhotoSchemaVersion = 1;
+/// opened (and never written over). 2: edits ([PhotoMarks.edit]).
+const int kPhotoSchemaVersion = 2;
 
 /// The labels a new library starts with (the owner's choice).
 const List<String> kFirstLabels = ['Facebook', 'Print', 'Check again'];
@@ -90,6 +92,7 @@ class PhotoMarks {
     this.albums = const {},
     this.keywords = const {},
     this.editPick,
+    this.edit = PhotoEdit.none,
   });
 
   static const PhotoMarks none = PhotoMarks();
@@ -110,6 +113,9 @@ class PhotoMarks {
   /// Which file of a pair to edit later; null: not chosen.
   final PhotoKind? editPick;
 
+  /// How the JPEG is shown and saved; the file itself never changes.
+  final PhotoEdit edit;
+
   bool get isEmpty =>
       stars == 0 &&
       color == null &&
@@ -117,7 +123,8 @@ class PhotoMarks {
       labels.isEmpty &&
       albums.isEmpty &&
       keywords.isEmpty &&
-      editPick == null;
+      editPick == null &&
+      edit.isNone;
 
   PhotoMarks withStars(int v) => _copy(stars: v.clamp(0, 5));
   PhotoMarks withRejected(bool v) => _copy(rejected: v);
@@ -126,10 +133,11 @@ class PhotoMarks {
   PhotoMarks withKeywords(Set<String> v) => _copy(keywords: v);
   PhotoMarks withColor(PhotoColor? v) => PhotoMarks(
       stars: stars, color: v, rejected: rejected, labels: labels,
-      albums: albums, keywords: keywords, editPick: editPick);
+      albums: albums, keywords: keywords, editPick: editPick, edit: edit);
   PhotoMarks withEditPick(PhotoKind? v) => PhotoMarks(
       stars: stars, color: color, rejected: rejected, labels: labels,
-      albums: albums, keywords: keywords, editPick: v);
+      albums: albums, keywords: keywords, editPick: v, edit: edit);
+  PhotoMarks withEdit(PhotoEdit v) => _copy(edit: v);
 
   PhotoMarks _copy({
     int? stars,
@@ -137,6 +145,7 @@ class PhotoMarks {
     Set<String>? labels,
     Set<String>? albums,
     Set<String>? keywords,
+    PhotoEdit? edit,
   }) =>
       PhotoMarks(
         stars: stars ?? this.stars,
@@ -146,6 +155,7 @@ class PhotoMarks {
         albums: albums ?? this.albums,
         keywords: keywords ?? this.keywords,
         editPick: editPick,
+        edit: edit ?? this.edit,
       );
 
   /// Only what is set.
@@ -157,6 +167,7 @@ class PhotoMarks {
         if (albums.isNotEmpty) 'albums': albums.toList(),
         if (keywords.isNotEmpty) 'keywords': keywords.toList(),
         if (editPick != null) 'editPick': editPick!.name,
+        if (!edit.isNone) 'edit': edit.toJson(),
       };
 
   static PhotoMarks fromJson(Map<String, Object?> j) => PhotoMarks(
@@ -167,6 +178,7 @@ class PhotoMarks {
         albums: _strings(j['albums']),
         keywords: _strings(j['keywords']),
         editPick: PhotoKind.values.asNameMap()[j['editPick']],
+        edit: PhotoEdit.fromJson(j['edit']),
       );
 
   static Set<String> _strings(Object? list) =>
@@ -182,6 +194,7 @@ class PhotoMarks {
       other.color == color &&
       other.rejected == rejected &&
       other.editPick == editPick &&
+      other.edit == edit &&
       _same(other.labels, labels) &&
       _same(other.albums, albums) &&
       _same(other.keywords, keywords);
@@ -189,7 +202,7 @@ class PhotoMarks {
   @override
   int get hashCode => Object.hash(
       stars, color, rejected, editPick, labels.length, albums.length,
-      keywords.length);
+      keywords.length, edit);
 }
 
 /// One photo the library knows: a RAW file, a JPEG file, or both. Immutable.
