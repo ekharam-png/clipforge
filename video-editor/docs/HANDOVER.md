@@ -4176,6 +4176,20 @@ Windows and Mac.
   in headless Chromium at 900 and 400 px only, not in Edge / Safari on
   real machines.
 
+## Photos: from the owner's test of build 150 (Dec 2026)
+
+Tested on a Mac with 529 Nikon JPEGs; the editing worked. Fixed:
+- The line after Copy / Paste lay over the mark bar's buttons. The mark bar is
+  now the page's `bottomNavigationBar` and every message goes through
+  `sayInPhotos` (narrow, floating above it).
+- The Mac's folder window had no New Folder button (file_picker does not
+  switch it on for folders): `chooseFolder` uses our own channel
+  `clipforge/folder` in `macos/Runner/MainFlutterWindow.swift`, also for the
+  video editor's "Choose the folder for the files".
+Not yet tried by hand: dragging the crop frame, keys, pasting to many, paste
+with the crop, full size, saving several, removing edits, RAW, Compare, the
+Trash, switching Photos off (all have automatic tests).
+
 ## Updating from test build to test build (Dec 2026)
 
 Owner: "and next i want just to upgrade" - no more zip and Applications

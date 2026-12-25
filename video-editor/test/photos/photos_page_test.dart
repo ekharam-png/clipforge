@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:clipforge/core/photos/photo_edit.dart';
 import 'package:clipforge/core/photos/photo_library.dart';
 import 'package:clipforge/ui/home/home_screen.dart';
+import 'package:clipforge/ui/photos/photo_bars.dart';
 import 'package:clipforge/ui/photos/photo_pane.dart';
 import 'package:clipforge/ui/photos/photo_pictures.dart';
 import 'package:clipforge/ui/photos/photo_session.dart';
@@ -296,6 +297,36 @@ void main() {
         [true, false, false]);
     await ctrl(t, LogicalKeyboardKey.keyZ);
     expect(editOf(s, 2).isNone, isTrue);
+    await close(t);
+  });
+
+  testWidgets('the message after copying and pasting covers no button',
+      (t) async {
+    putPairs(shoot, 3);
+    final s = await open(t);
+    await press(t, LogicalKeyboardKey.keyE);
+    await pull(t, 'adjust-shadows', 40);
+    for (final view in [PhotoView.edit, PhotoView.grid]) {
+      if (view == PhotoView.grid) await press(t, LogicalKeyboardKey.escape);
+      expect(s.view, view);
+      for (final item in ['edits-copy', 'edits-paste']) {
+        await tap(t, 'mark-edits');
+        await tap(t, item);
+        await t.pump(const Duration(seconds: 1));
+        final message = t.getRect(find.descendant(
+            of: find.byType(SnackBar), matching: find.byType(Material)).first);
+        expect(message.bottom,
+            lessThanOrEqualTo(t.getRect(find.byType(PhotoMarkBar)).top));
+        if (s.view == PhotoView.edit) {
+          expect(message.overlaps(t.getRect(key('edit-save'))), isFalse);
+        }
+        // And the menu opens while the message is there.
+        await tap(t, 'mark-edits');
+        expect(find.byType(SnackBar), findsOneWidget);
+        expect(key('edits-paste'), findsOneWidget);
+        await tap(t, 'mark-edits');
+      }
+    }
     await close(t);
   });
 

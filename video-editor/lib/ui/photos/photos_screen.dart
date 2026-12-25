@@ -173,10 +173,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
   }
 
   void _say(String text) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+    if (mounted) sayInPhotos(context, text);
   }
 
   Future<void> _chooseFolder() async {
@@ -397,13 +394,14 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
       onPopInvokedWithResult: (popped, _) {
         if (!popped) _leave();
       },
-      child: Scaffold(
-        key: const ValueKey('photos-screen'),
-        body: SafeArea(
-          child: Focus(
-            focusNode: _focus,
-            autofocus: true,
-            onKeyEvent: _key,
+      child: Focus(
+        focusNode: _focus,
+        autofocus: true,
+        onKeyEvent: _key,
+        child: Scaffold(
+          key: const ValueKey('photos-screen'),
+          body: SafeArea(
+            bottom: false,
             child: Column(children: [
               _top(s),
               if (s != null) ..._notes(s),
@@ -426,17 +424,23 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
                         PhotoView.edit => _edit(s),
                       },
               ),
-              if (s != null && s.photos.isNotEmpty)
-                PhotoMarkBar(
-                    session: s,
-                    onEdit: s.showEdit,
-                    onSave: _save,
-                    onSay: _say,
-                    // Over a large picture they are at the top: a second row
-                    // here for some photos would make the picture jump.
-                    trailing: s.view == PhotoView.grid ? _trailing(s) : const []),
             ]),
           ),
+          // Here, and not in the column, so that messages stay above it.
+          bottomNavigationBar: s == null || s.photos.isEmpty
+              ? null
+              : SafeArea(
+                  top: false,
+                  child: PhotoMarkBar(
+                      session: s,
+                      onEdit: s.showEdit,
+                      onSave: _save,
+                      onSay: _say,
+                      // Over a large picture they are at the top: a second row
+                      // here for some photos would make the picture jump.
+                      trailing:
+                          s.view == PhotoView.grid ? _trailing(s) : const []),
+                ),
         ),
       ),
     );

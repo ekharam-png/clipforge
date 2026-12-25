@@ -30,11 +30,10 @@ Future<void> moveRejects(BuildContext context, PhotoSession s) async {
   final moved = results.where((r) => r.moved).length;
   final left = [for (final r in results) if (!r.moved) r];
   if (left.isEmpty) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-          content: Text('${fileCount(moved)} moved to the $bin. '
-              'You can restore ${moved == 1 ? 'it' : 'them'} from there.')));
+    sayInPhotos(
+        context,
+        '${fileCount(moved)} moved to the $bin. '
+        'You can restore ${moved == 1 ? 'it' : 'them'} from there.');
     return;
   }
   await _tell(

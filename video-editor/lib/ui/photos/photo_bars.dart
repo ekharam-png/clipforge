@@ -666,11 +666,21 @@ class PhotoSidebar extends StatelessWidget {
         title: album ? 'Rename album' : 'Rename label', initial: t.name);
     if (name == null || name == t.name) return;
     if (!session.marker.renameTag(t.id, name, album: album) && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('"$name" is already there.')));
+      sayInPhotos(context, '"$name" is already there.');
     }
   }
 }
+
+/// One line about what just happened, over the lower edge of the picture:
+/// narrow, and above the mark bar (the page's bottomNavigationBar), so that
+/// no button is under it.
+void sayInPhotos(BuildContext context, String text) =>
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+          behavior: SnackBarBehavior.floating,
+          width: 440,
+          content: Text(text)));
 
 /// The last part of a folder's path.
 String folderName(String path) {

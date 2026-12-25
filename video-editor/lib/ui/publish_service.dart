@@ -51,13 +51,19 @@ abstract class PublishService {
 
 class PlatformPublishService implements PublishService {
   static const _channel = MethodChannel('clipforge/update');
+  static const _folderChannel = MethodChannel('clipforge/folder');
 
   @override
   bool get canShare => Platform.isAndroid || Platform.isIOS;
 
   @override
   Future<String?> chooseFolder({String title = kChooseKitFolder}) async {
-    if (Platform.isMacOS) await FilePicker.skipEntitlementsChecks();
+    // A place to save into: the window needs a New Folder button, which the
+    // plugin's does not have on a Mac (macos/Runner/MainFlutterWindow.swift).
+    if (Platform.isMacOS) {
+      return _folderChannel
+          .invokeMethod<String>('chooseFolder', {'title': title});
+    }
     return FilePicker.getDirectoryPath(
         dialogTitle: title);
   }
