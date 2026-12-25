@@ -2,7 +2,9 @@
 
 Read this first in a new session. It records what was built, why, how it fits
 together, how to build and test it, and what is still open. Last updated
-24 December 2026 (branch `photos-phase-2`, not released: the Photos page;
+25 December 2026 (the Photos page, merged from `photos-phase-2` into main on the
+owner's word and offered as test build 162; no official release yet: that
+needs the owner's yes. Before the merge main was the tag v1.18.0;
 see "Photos, phase 1" and "Photos, phase 2"). Before that
 21 November 2026 (1.18.0: fixes from a real test of 1.17.0 on a Mac - a
 probe that cannot wait for ever, the preview player asked from a helper
@@ -4541,3 +4543,13 @@ object, gradient, change sky, snow or grass".
 - Not built: another sky put in from a different photo; a copy cut out exactly
   along its outline, mirrored, or made larger.
 - For looking: `native/photo_engine/tests/local_look.rs`.
+
+## Photos merged into main (25 Dec 2026)
+
+- Main had no commits of its own since v1.18.0, so the merged app is the code of
+  build 162; only this file changed after it. Undo: `git revert -m 1` of the merge.
+- Back to test build 158: "publish_test_run" with run 51797577559 while its files
+  are kept (about five days), or a new build of commit 6685787.
+- Test builds are refused from main on purpose: start them from a branch.
+- Before an official release: the owner's hand test on Windows and a Mac, a new
+  version number (still 1.18.0), its release notes and what's-new text.
