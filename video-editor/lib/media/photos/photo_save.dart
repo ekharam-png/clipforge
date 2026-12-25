@@ -35,8 +35,12 @@ enum PhotoSize {
 
 /// One photo to save. The file of it that is edited; [edit] as it is now.
 class PhotoToSave {
-  const PhotoToSave(this.file, this.edit, {this.ownName});
+  PhotoToSave(this.file, this.edit, {this.ownName, List<PhotoFile>? from})
+      : from = from ?? [file];
   final PhotoFile file;
+
+  /// The files on the disk it is made from.
+  final List<PhotoFile> from;
   final PhotoEdit edit;
 
   /// Of a photo that is not one file.
@@ -67,7 +71,10 @@ bool isAmongOriginals(String dir, Iterable<PhotoFile> photos) =>
     photos.any((f) => isInFolder(dir, p.dirname(f.path)));
 
 /// Saves [photos] one after the other into [dir]. [onProgress] gets how many
-/// are done and the name of the next; [stop] is asked before each.
+/// are done and the name of the next; [stop] is asked before each. To stop
+/// in the middle of one also close [engine]: nothing of it is written then.
+/// A file that is not the one of the list any more is not saved: the edits
+/// belong to the photo that was there.
 Future<SavedPhotos> savePhotos(
   PhotoEngine engine,
   List<PhotoToSave> photos,
@@ -83,15 +90,23 @@ Future<SavedPhotos> savePhotos(
       break;
     }
     onProgress?.call(i, photo.name);
+    String? gone() => photo.from.map((f) => f.gone).nonNulls.firstOrNull;
     try {
+      if (gone() case final why?) throw PhotoEngineError(why);
       final bytes = await engine.jpeg(photo.file, photo.edit,
           side: size.side, quality: size.quality);
       if (stop?.call() ?? false) {
         result.stopped = true;
         break;
       }
+      // Read while it was being replaced?
+      if (gone() case final why?) throw PhotoEngineError(why);
       result.saved.add(await writeNewFile(dir, photo.fileName(size), bytes));
     } on PhotoEngineError catch (e) {
+      if (stop?.call() ?? false) {
+        result.stopped = true;
+        break;
+      }
       result.failed.add((photo.name, e.message));
     } on FileSystemException catch (e) {
       result.failed.add((

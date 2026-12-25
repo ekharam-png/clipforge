@@ -129,6 +129,24 @@ void main() {
     expect((await marks(3)).edit.isNone, isTrue);
   });
 
+  test('the edited file of a pair is gone: the other one is not edited, and '
+      'Claude is told', () async {
+    await c.ok('edit_photos', {
+      'paths': [photo(1)], 'adjust': {'shadows': 30}, 'show': false,
+    });
+    final raw = p.setExtension(photo(1), '.NEF');
+    expect(File(raw).existsSync(), isTrue);
+    // (Taken away by the user, and put back at the end.)
+    File(photo(1)).renameSync('${photo(1)}.away');
+    final r = await c.ok('list_photos', {'folder': p.dirname(raw)});
+    File('${photo(1)}.away').renameSync(photo(1));
+    final it = (r.data['photos'] as List)
+        .cast<Map>()
+        .singleWhere((f) => f['path'] == raw);
+    expect(it['edit'], isNull);
+    expect(it['note'], contains('edited as JPEG'));
+  });
+
   test('parts and spots land where they were pointed at, also on a turned '
       'and cropped photo', () async {
     await c.ok('edit_photos', {

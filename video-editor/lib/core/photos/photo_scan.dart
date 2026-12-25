@@ -44,6 +44,17 @@ class PhotoFile {
 
   FileMark get mark => FileMark(
       name: name, size: size, modifiedMs: modifiedMs, print: print, taken: taken);
+
+  /// Looks at the folder again (the file is not opened): why this is not
+  /// the file that was listed any more; null when it is.
+  String? get gone => _goneBy(FileStat.statSync(path));
+  Future<String?> findGone() async => _goneBy(await FileStat.stat(path));
+
+  String? _goneBy(FileStat now) => now.type != FileSystemEntityType.file
+      ? 'It is not in the folder any more.'
+      : now.size != size || now.modified.millisecondsSinceEpoch != modifiedMs
+          ? 'It changed since the folder was opened.'
+          : null;
 }
 
 /// One photo: a RAW file, a JPEG file, or both with one set of marks.

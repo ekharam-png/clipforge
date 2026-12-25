@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/photos/photo_scan.dart';
@@ -15,8 +17,9 @@ PhotoSize _lastSize = PhotoSize.social;
 /// edits, as new JPEG files.
 Future<void> saveAsJpeg(
     BuildContext context, PhotoSession s, PublishService system) async {
-  final photos = s.targets;
-  if (photos.isEmpty) return;
+  if (!s.targets.any(s.canSave)) return;
+  final photos = await s.unchanged(s.targets);
+  if (photos.isEmpty || !context.mounted) return;
   if (!PhotoEngine.available) {
     return _tell(
         context,
@@ -26,8 +29,9 @@ Future<void> saveAsJpeg(
   final one = photos.length == 1;
   await saveNew(
       context,
-      [for (final f in photos) PhotoToSave(s.fileOf(f), s.marksOf(f).edit)],
+      [for (final f in photos) PhotoToSave(s.fileOf(f), s.editsOf(f))],
       system,
+      idle: [s.engine],
       title: one
           ? 'Save ${photos.single.title} as a new JPEG'
           : 'Save ${photoCount(photos.length)} as new JPEGs',
@@ -37,7 +41,9 @@ Future<void> saveAsJpeg(
 /// Asks for a size and a folder, and saves. False: not saved.
 Future<bool> saveNew(BuildContext context, List<PhotoToSave> photos,
     PublishService system,
-    {required String title, required List<PhotoFile> originals}) async {
+    {required String title,
+    required List<PhotoFile> originals,
+    required List<PhotoEngine> idle}) async {
   final size = await showDialog<PhotoSize>(
       context: context, builder: (_) => _Question(title: title));
   if (size == null || !context.mounted) return false;
@@ -58,7 +64,7 @@ Future<bool> saveNew(BuildContext context, List<PhotoToSave> photos,
   final result = await showDialog<SavedPhotos>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => SavingPhotos(photos: photos, dir: dir!, size: size));
+      builder: (_) => SavingPhotos(photos: photos, dir: dir!, size: size, idle: idle));
   if (result == null || !context.mounted) return false;
   await showDialog<void>(
       context: context,
@@ -177,30 +183,101 @@ class SavingPhotos extends StatefulWidget {
       {super.key,
       required this.photos,
       required this.dir,
-      required this.size});
+      required this.size,
+      required this.idle});
   final List<PhotoToSave> photos;
+
+  /// They have nothing to draw while this is open, so that saving gets
+  /// their memory: a large photo needs all there is.
+  final List<PhotoEngine> idle;
   final String dir;
   final PhotoSize size;
   @override
-  State<SavingPhotos> createState() => _SavingPhotosState();
+  State<SavingPhotos> createState() => SavingPhotosState();
 }
 
-class _SavingPhotosState extends State<SavingPhotos> {
+class SavingPhotosState extends State<SavingPhotos> {
+  /// The one that is saving now.
+  static SavingPhotosState? _running;
+
+  /// The app wants to close. True when nothing is being saved, or the user
+  /// says to stop it.
+  static Future<bool> mayClose() => _running?._askToClose() ?? Future.value(true);
+
+  /// Gone when an engine that was stopped in the middle of a photo has
+  /// given its memory back. (What it is doing cannot be interrupted, only
+  /// not waited for.) Two at once could need more than there is.
+  static Future<void>? _ending;
+
   int _done = 0;
   String _name = '';
-  bool _stop = false;
+  bool _stop = false, _waiting = false, _slow = false;
+  Timer? _patience;
+
+  /// Set while the user is asked whether the app may close.
+  Completer<bool>? _close;
+
+  // Its memory goes back when all is saved.
+  final PhotoEngine _engine = PhotoEngine();
 
   @override
   void initState() {
     super.initState();
+    _running = this;
+    for (final e in widget.idle) {
+      unawaited(e.rest());
+    }
     _run();
   }
 
+  @override
+  void dispose() {
+    _patience?.cancel();
+    if (identical(_running, this)) _running = null;
+    super.dispose();
+  }
+
+  Future<bool> _askToClose() {
+    if (_close == null) setState(() => _close = Completer());
+    return _close!.future;
+  }
+
+  void _answer(bool close) {
+    final asked = _close;
+    if (close) _stopNow();
+    if (mounted) setState(() => _close = null);
+    asked?.complete(close);
+  }
+
+  /// Does not wait for the photo that is being made: nothing of it is
+  /// written.
+  void _stopNow() {
+    if (_stop) return;
+    setState(() => _stop = true);
+    final end = Future.wait([?_ending, _engine.close()]);
+    _ending = end;
+    unawaited(end.whenComplete(() {
+      if (identical(_ending, end)) _ending = null;
+    }));
+    if (_waiting) _leave(SavedPhotos()..stopped = true);
+  }
+
+  void _leave(SavedPhotos result) {
+    if (!mounted) return;
+    // It was finished while the user was still thinking.
+    if (_close != null) _answer(false);
+    Navigator.of(context).pop(result);
+  }
+
   Future<void> _run() async {
-    // Its memory goes back when all is saved.
-    final engine = PhotoEngine();
+    if (_ending case final before?) {
+      _waiting = true;
+      await before;
+      if (_stop || !mounted) return;
+      setState(() => _waiting = false);
+    }
     final result = await savePhotos(
-      engine,
+      _engine,
       widget.photos,
       widget.dir,
       widget.size,
@@ -210,12 +287,17 @@ class _SavingPhotosState extends State<SavingPhotos> {
           setState(() {
             _done = done;
             _name = name;
+            _slow = false;
+          });
+          _patience?.cancel();
+          _patience = Timer(const Duration(seconds: 15), () {
+            if (mounted) setState(() => _slow = true);
           });
         }
       },
     );
-    await engine.close();
-    if (mounted) Navigator.of(context).pop(result);
+    if (!_stop) await _engine.close();
+    _leave(result);
   }
 
   @override
@@ -225,8 +307,8 @@ class _SavingPhotosState extends State<SavingPhotos> {
       canPop: false,
       child: AlertDialog(
         key: const ValueKey('save-running'),
-        title: Text(_stop
-            ? 'Stopping…'
+        title: Text(_close != null
+            ? 'Close ClipForge while it is saving?'
             : all == 1
                 ? 'Saving…'
                 : 'Saving photo ${_done + 1} of $all'),
@@ -238,18 +320,41 @@ class _SavingPhotosState extends State<SavingPhotos> {
             children: [
               LinearProgressIndicator(value: all == 1 ? null : _done / all),
               const SizedBox(height: 10),
-              Text(_name,
+              Text(_waiting ? 'The save you stopped is still ending…' : _name,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: AppColors.textDim)),
+              if (_close != null) ...[
+                const SizedBox(height: 10),
+                Text(all == 1
+                    ? 'The new photo is not saved yet.'
+                    : '$_done of $all photos are saved. The others will not be.'),
+              ] else if (_slow) ...[
+                const SizedBox(height: 10),
+                const Text(
+                    key: ValueKey('save-slow'),
+                    'A large photo can take some minutes on a slow computer.'),
+              ],
             ],
           ),
         ),
-        actions: [
-          TextButton(
-              key: const ValueKey('save-stop'),
-              onPressed: _stop ? null : () => setState(() => _stop = true),
-              child: const Text('Stop')),
-        ],
+        actions: _close != null
+            ? [
+                TextButton(
+                    key: const ValueKey('save-close-yes'),
+                    onPressed: () => _answer(true),
+                    child: const Text('Stop and close')),
+                FilledButton(
+                    key: const ValueKey('save-close-no'),
+                    autofocus: true,
+                    onPressed: () => _answer(false),
+                    child: const Text('Keep saving')),
+              ]
+            : [
+                TextButton(
+                    key: const ValueKey('save-stop'),
+                    onPressed: _stop ? null : _stopNow,
+                    child: const Text('Stop')),
+              ],
       ),
     );
   }

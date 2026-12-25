@@ -4474,6 +4474,34 @@ LightCraft's `engine` crate is used: it brings a library, downloads and a UI.
   before is not touched.
 - Speed here: 0.3 s for each photo, one after the other, in an engine of its own.
 
+## Photos: what the hand test of build 158 found (Dec 2026)
+
+Six faults, all fixed; tests in `photos_page_test.dart` ("files change while the folder is open",
+"while photos are saved") and "files change while the folder is open" in `photos_app_test.dart`.
+
+- **Files that change under the open page.** `PhotoSession` believed its first look at the folder.
+  Now `lookAgain` lists it every 3 s (less often on a slow drive), when the window gets the focus
+  back and when a photo is opened; `_update` keeps every `Photo` that did not change, so nothing is
+  read again. NO folder watcher: on Windows it holds the folder, and the user could not rename it.
+- **Before anything is done to a photo** `unchanged` asks the disk (size and time) for just those
+  photos. Another file, or none: nothing is done, the page is brought up to date, the user is told.
+  `savePhotos` asks again before and after each photo is read (also for Claude). NOT noticed: a
+  different photo with the same size to the byte AND the same time.
+- **Edits belong to a file.** `PhotoMarks.withEditOf` notes the kind; `PhotoRecord.editsOn` gives
+  none when that file is gone. Read edits with `PhotoSession.editsOf` / `DeskPhoto.edit`, not
+  `marks.edit`. No new schema: `editPick` was there. Older edits count as the JPEG's if there was one.
+- **Undo after the Recycle Bin** only says what to do; the next Undo takes the reject back. Files are
+  not brought back by ClipForge: Windows has no simple call for it.
+- **Stop** does not wait for the engine: `PhotoEngine.close` ends all questions at once and the
+  isolate goes on alone until its photo is done (LightCraft cannot be interrupted). The next save
+  waits for that (`SavingPhotosState._ending`), because two could need too much memory.
+- **Closing the app** goes through `SavingPhotosState.mayClose`; the question is inside the saving
+  window, so there is never a second one that could be closed by mistake.
+- **HDR in full size does finish.** Three RAW files, all measured in the Linux container: 24
+  megapixels 12 s, 45 megapixels 23 s with 4 processors; 36 s and 59 s with one. Memory 2.2 and 3.7
+  GB: a computer with less has to swap, which is the likely reason for the minutes in the hand test
+  (not proven). The page's own engines give their memory back first (`PhotoEngine.rest`).
+
 ### The checks on GitHub's computers (run 58, 25 Dec 2026: all pass on Windows and Mac)
 
 - GitHub's Macs have no graphics card for media_kit: `OpenGLHelpers.swift:25` finds no pixel format

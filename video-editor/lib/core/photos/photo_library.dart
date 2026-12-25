@@ -165,7 +165,8 @@ class PhotoMarks {
       ? photo.raw ?? photo.main
       : photo.main;
 
-  /// How the JPEG is shown and saved; the file itself never changes.
+  /// How the picked file is shown and saved; the file itself never changes.
+  /// (The photo may have lost that file: [PhotoRecord.editsOn].)
   final PhotoEdit edit;
 
   final List<FaceName> faces;
@@ -198,6 +199,11 @@ class PhotoMarks {
       albums: albums, keywords: keywords, editPick: v, edit: edit,
       faces: faces);
   PhotoMarks withEdit(PhotoEdit v) => _copy(edit: v);
+
+  /// [v] as the edits of the [kind] file: noted, so that they never end up
+  /// on the other file of a pair when this one is gone.
+  PhotoMarks withEditOf(PhotoKind kind, PhotoEdit v) =>
+      v.isNone ? withEdit(v) : withEdit(v).withEditPick(kind);
   PhotoMarks withFaces(List<FaceName> v) => _copy(faces: v);
 
   PhotoMarks _copy({
@@ -294,6 +300,17 @@ class PhotoRecord {
   final String key;
   final Map<PhotoKind, FileMark> files;
   final PhotoMarks marks;
+
+  /// The edits for the file of [photo] that is edited now. None when they
+  /// were made on its other file, which is gone.
+  PhotoEdit editsOn(Photo photo) =>
+      marks.fileOf(photo).kind == _editKind ? marks.edit : PhotoEdit.none;
+
+  /// The file the edits were made on. Before ClipForge noted it: the JPEG,
+  /// if there ever was one.
+  PhotoKind get _editKind =>
+      marks.editPick ??
+      (files.containsKey(PhotoKind.jpeg) ? PhotoKind.jpeg : PhotoKind.raw);
 
   PhotoRecord withMarks(PhotoMarks m) =>
       PhotoRecord(id: id, dir: dir, key: key, files: files, marks: m);

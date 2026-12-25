@@ -77,14 +77,14 @@ class PhotoEditPanel extends StatelessWidget {
                   if (pick != null) const SizedBox(height: 16),
                   Text(
                     key: const ValueKey('edit-not-possible'),
-                    '$wrong${photo.isPair && PhotoEngine.available ? ' Edit the JPEG instead.' : ''}',
+                    '$wrong${pick != null ? ' Edit the ${s.fileOf(photo).kind == PhotoKind.raw ? 'JPEG' : 'RAW'} instead.' : ''}',
                     style: const TextStyle(color: AppColors.textDim)),
                 ]),
               )
             : ValueListenableBuilder(
                 valueListenable: s.draft,
                 builder: (context, draft, _) {
-                  final edit = draft ?? s.marksOf(photo).edit;
+                  final edit = draft ?? s.editsOf(photo);
                   return cropping
                       ? _CropTools(
                           session: s,
@@ -107,12 +107,13 @@ class PhotoEditPanel extends StatelessWidget {
 
   Widget _sliders(BuildContext context, PhotoEdit edit, Widget? pick) {
     final s = session;
-    final done = s.marksOf(photo).edit;
+    final done = s.editsOf(photo);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
         child: pick ?? const SizedBox.shrink(),
       ),
+      if (s.hasEditsLeft(photo)) EditsLeftNote(session: s, photo: photo),
       Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
         child: OutlinedButton.icon(
@@ -247,6 +248,35 @@ class _FilePick extends StatelessWidget {
               'Edit the ${kindName(v.single)}', (m) => m.withEditPick(v.single)),
         ),
       );
+}
+
+/// The file that was edited is gone; the other one is not edited by itself.
+class EditsLeftNote extends StatelessWidget {
+  const EditsLeftNote({super.key, required this.session, required this.photo});
+  final PhotoSession session;
+  final Photo photo;
+
+  @override
+  Widget build(BuildContext context) {
+    final here = kindName(session.fileOf(photo).kind);
+    final gone = here == 'RAW' ? 'JPEG' : 'RAW';
+    return Container(
+      key: const ValueKey('edits-left'),
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+      decoration: BoxDecoration(
+          color: AppColors.panelHigh, borderRadius: BorderRadius.circular(8)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('You edited the $gone file of this photo, and it is not in the '
+            'folder any more. The $here is shown without those edits.'),
+        TextButton(
+          key: const ValueKey('edits-left-use'),
+          onPressed: () => session.takeEditsLeft(photo),
+          child: Text('Use them on the $here'),
+        ),
+      ]),
+    );
+  }
 }
 
 /// Copies the edits of the photo on the screen, and says how to go on.
@@ -566,7 +596,7 @@ class _CropToolsState extends State<_CropTools> {
     double? angle;
     try {
       angle = await widget.session.engine
-          .level(widget.session.fileOf(widget.photo), widget.session.marksOf(widget.photo).edit);
+          .level(widget.session.fileOf(widget.photo), widget.session.editsOf(widget.photo));
     } on PhotoEngineError {
       // Said below.
     }
@@ -658,7 +688,7 @@ class _CropToolsState extends State<_CropTools> {
               show: (v) =>
                   '${v > 0 ? '+' : ''}${v.toStringAsFixed(v == 0 ? 0 : 1)}°',
               onDrag: (v) {
-                _before ??= s.marksOf(widget.photo).edit;
+                _before ??= s.editsOf(widget.photo);
                 tool.straightening = true;
                 s.draft.value =
                     _straightened(_before!, v).withLook(PhotoEngine.look);

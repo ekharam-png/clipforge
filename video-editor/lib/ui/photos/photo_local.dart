@@ -127,7 +127,7 @@ class LocalWork {
   final LocalTool tool;
   final ValueChanged<String> say;
 
-  PhotoEdit get edit => session.marksOf(photo).edit;
+  PhotoEdit get edit => session.editsOf(photo);
   Future<void> change(String what, PhotoEdit Function(PhotoEdit) f) =>
       session.edit([photo], what, f);
 

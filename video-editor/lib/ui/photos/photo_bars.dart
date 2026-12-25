@@ -135,7 +135,7 @@ class _EditsMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = session;
     final on = s.targets;
-    final edited = on.any((f) => !s.marksOf(f).edit.isNone);
+    final edited = on.any((f) => !s.editsOf(f).isNone);
     final current = s.current;
     final some = on.length > 1 ? ' on ${photoCount(on.length)}' : '';
     MenuItemButton item(String key, IconData icon, String text, String? keys,
@@ -153,13 +153,14 @@ class _EditsMenu extends StatelessWidget {
     return MenuAnchor(
       menuChildren: [
         if (s.view != PhotoView.edit)
-          item('open', Icons.tune, 'Edit', 'E', onEdit),
+          item('open', Icons.tune, 'Edit', 'E',
+              current == null || !s.canShow(current) ? null : onEdit),
         item(
             'copy',
             Icons.copy,
             current == null ? 'Copy the edits' : 'Copy the edits of ${current.title}',
             'Ctrl+C',
-            current == null || s.marksOf(current).edit.isNone
+            current == null || s.editsOf(current).isNone
                 ? null
                 : () => copyEdits(s, onSay)),
         item('paste', Icons.paste, 'Paste light and color$some', 'Ctrl+V',
@@ -172,8 +173,10 @@ class _EditsMenu extends StatelessWidget {
             s.copied == null ? null : () => pasteEdits(s, onSay, crop: true)),
         item('remove', Icons.layers_clear_outlined, 'Remove the edits$some',
             null, edited ? s.removeEdits : null),
-        item('save', Icons.save_alt, 'Save as new JPEG…', 'Ctrl+S', onSave),
-        item('video', Icons.movie_outlined, 'Put in a video…', null, onVideo),
+        item('save', Icons.save_alt, 'Save as new JPEG…', 'Ctrl+S',
+            on.any(s.canSave) ? onSave : null),
+        item('video', Icons.movie_outlined, 'Put in a video…', null,
+            on.any(s.canSave) ? onVideo : null),
         item('hdr', Icons.hdr_on_outlined,
             on.length < 2 ? 'HDR from several photos…' : 'HDR from ${photoCount(on.length)}…',
             null, on.length < 2 ? null : onHdr),

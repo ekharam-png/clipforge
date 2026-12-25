@@ -254,7 +254,7 @@ extension _PhotoTools on ClipForgeTools {
   Future<ClipLook> _photoLook(String path) =>
       _desk(write: false, f: (desk) async {
         final d = desk.photo(path);
-        final look = await lookOfPhoto(desk.engine, d.file, d.marks.edit);
+        final look = await lookOfPhoto(desk.engine, d.file, d.edit);
         if (look.isNone) {
           throw ToolError('${d.photo.title} has no edits of light and color.');
         }
@@ -289,7 +289,10 @@ extension _PhotoTools on ClipForgeTools {
       if (m.albums.isNotEmpty)
         'albums': [for (final id in m.albums) nameOf(id, desk.marker.albums)],
       if (m.keywords.isNotEmpty) 'keywords': m.keywords.toList(),
-      if (!m.edit.isNone) 'edit': _editJson(m.edit),
+      if (!d.edit.isNone) 'edit': _editJson(d.edit),
+      if (d.editsLeft)
+        'note': 'It was edited as ${m.fileOf(d.photo).kind == PhotoKind.raw ? 'JPEG' : 'RAW'}; '
+            'that file is gone, so the edits do not show.',
     };
   }
 
@@ -361,7 +364,7 @@ extension _PhotoTools on ClipForgeTools {
                     (label == null || m.labels.contains(label)) &&
                     (album == null || m.albums.contains(album)) &&
                     (word == null || m.keywords.any((k) => k.toLowerCase() == word)) &&
-                    (edited == null || edited != m.edit.isNone))
+                    (edited == null || edited != d.edit.isNone))
               d,
         ];
         final from = ClipForgeTools._i(a, 'offset') ?? 0, limit = ClipForgeTools._i(a, 'limit') ?? 60;
@@ -394,7 +397,7 @@ extension _PhotoTools on ClipForgeTools {
             1600 ~/ math.sqrt(count));
         final pictures = <(String, Uint8List)>[];
         for (final d in on) {
-          final e = d.marks.edit;
+          final e = d.edit;
           if (before && !e.isNone) {
             pictures.add(('${d.photo.title}, before', await desk.picture(d, PhotoEdit.none, side: side)));
           }
@@ -546,7 +549,7 @@ extension _PhotoTools on ClipForgeTools {
           throw ToolError('Nothing to do: give at least one of ${what.join(', ')}.');
         }
         final copy = _s(a, 'copy_from');
-        final from = copy == null ? null : desk.photo(copy).marks.edit;
+        final from = copy == null ? null : desk.photo(copy).edit;
         final pick = _s(a, 'edit_file');
         final notes = <String>[];
         final next = <String, PhotoMarks>{};
@@ -565,7 +568,7 @@ extension _PhotoTools on ClipForgeTools {
               continue;
             }
           }
-          var e = a['reset'] == true ? PhotoEdit.none : m.edit;
+          var e = a['reset'] == true ? PhotoEdit.none : d.edit;
           if (from != null) e = e.withLightOf(from);
           e = _adjusted(e, a['adjust']);
           if (a['clear_parts'] == true) {
@@ -578,20 +581,20 @@ extension _PhotoTools on ClipForgeTools {
           // the crop changes.
           e = await _partsAndSpots(desk, d, file, e, a, notes);
           e = await _framed(desk, file, e, a, notes, d.photo.title);
-          next[d.photo.id] = m.withEdit(e.withLook(PhotoEngine.look));
+          next[d.photo.id] = m.withEditOf(file.kind, e.withLook(PhotoEngine.look));
         }
         final done = [for (final d in on) if (next.containsKey(d.photo.id)) d];
         if (done.isEmpty) throw ToolError('Nothing was changed. ${notes.join('. ')}');
-        final before = done.first.marks;
+        final before = done.first.edit;
         final first = a['show'] == false
             ? null
-            : await desk.picture(done.first, before.edit, side: 900);
+            : await desk.picture(done.first, before, side: 900);
         final n = await desk.change(done, 'Edit by Claude', (d, _) => next[d.photo.id]!);
         final pictures = [
           if (first != null) ...[
             ('${done.first.photo.title}, before', first),
             ('${done.first.photo.title}, after',
-                await desk.picture(done.first, done.first.marks.edit, side: 900)),
+                await desk.picture(done.first, done.first.edit, side: 900)),
           ],
         ];
         if (n > 0) await desk.save();
@@ -747,7 +750,7 @@ extension _PhotoTools on ClipForgeTools {
         final raw = allHave(photos, PhotoKind.raw);
         var result = await save(hdr
             ? [hdrOf(photos, hdrStart(), raw: raw)]
-            : [for (final d in on) PhotoToSave(d.file, d.marks.edit)]);
+            : [for (final d in on) PhotoToSave(d.file, d.edit)]);
         if (hdr && raw && result.failed.isNotEmpty && allHave(photos, PhotoKind.jpeg)) {
           result = await save([hdrOf(photos, hdrStart(), raw: false)]);
         }

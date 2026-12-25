@@ -1628,6 +1628,8 @@ Your photos stay in your folder and are never changed. Your stars, other marks a
 
 A Nikon RAW file (NEF) and a JPEG with the same name in the same folder are one photo with one set of marks. In the large view, **RAW and JPEG (R)** at the top shows both with the same zoom and position. **Edit this one** chooses which of the two is edited; it is the JPEG until you choose.
 
+Edits belong to the file they were made on. If you edited the RAW file and it is not in the folder any more, the JPEG is shown without those edits, and a line on the photo says so. The button below that line puts them there. If the RAW file comes back, so do its edits.
+
 Until you edit a RAW file you see the picture that the camera put inside it. When that picture is small or missing, a line on the photo says so.
 
 ## Looking closely
@@ -1715,6 +1717,8 @@ Select the photos and press Ctrl+S, or use **Save as a new JPEG…** while editi
 - **Full size**: every pixel, best quality. The names end in "-edited".
 
 Then choose a folder. ClipForge makes new files there and never writes over a file that exists. It asks first when the folder is the one with your originals.
+
+**Stop** ends saving at once: the photos that were ready are kept, and the one being made is dropped. If you close ClipForge while it is saving, it asks first. A very large photo, or HDR in full size, can take some minutes on a slow computer.
 
 The new files keep the date and the camera, but not the place where the photo was taken. Of a photo with a RAW and a JPEG file, the one you edit is saved.
 
@@ -1846,7 +1850,7 @@ When you have rejected photos, a button at the bottom left moves them to the Rec
 - **Only the RAW files**
 - **Only the JPEG files**
 
-ClipForge never deletes a photo for good. To get one back, open the Recycle Bin and restore it: its marks are still there.
+ClipForge never deletes a photo for good. To get one back, open the Recycle Bin and restore it: it is in the folder again with its marks. Undo in ClipForge cannot do that, and says so.
 
 Memory cards, USB sticks and network drives usually have no Recycle Bin. ClipForge then moves nothing and says why. Copy the photos to your computer first.
 
@@ -1859,6 +1863,12 @@ related: photos, photos-marks, photos-rejects
 If you moved or renamed a folder, it says **Not there. Where is it now?** at the left. Click it and choose the folder's new place. ClipForge finds the photos by what is in them, so it also works when files have new names. You can also just open the folder in its new place; ClipForge then offers to bring your marks.
 
 New photos under old names, for example from a memory card that starts at DSC_0001 again, do not get the old marks.
+
+## When photos change while the folder is open
+
+You can copy, delete or replace photos in the folder while ClipForge shows it. It looks every few seconds, and before it changes or saves anything. A photo that is gone leaves the page, and ClipForge says so. When there is another photo under the same name, it starts without marks and edits; the old marks are kept for the old photo.
+
+## Folders inside
 
 **Subfolders** at the top also shows the photos in the folders inside.
 

@@ -2,8 +2,6 @@
 // checks before anything moves. Pure Dart; the moving itself is in
 // lib/media/photos/recycle_bin.dart.
 
-import 'dart:io';
-
 import 'package:path/path.dart' as p;
 
 import 'photo_library.dart';
@@ -65,17 +63,10 @@ Future<List<RecycleResult>> recyclePhotos(
   final out = <RecycleResult>[];
   final go = <String>[];
   for (final f in files) {
-    final stat = FileStat.statSync(f.path);
-    if (stat.type != FileSystemEntityType.file) {
-      out.add(RecycleResult(f.path,
-          moved: false, why: 'It is not in the folder any more.'));
-    } else if (stat.size != f.size ||
-        stat.modified.millisecondsSinceEpoch != f.modifiedMs) {
-      out.add(RecycleResult(f.path,
-          moved: false, why: 'It changed since the folder was opened.'));
-    } else {
-      go.add(f.path);
-    }
+    final why = f.gone;
+    why == null
+        ? go.add(f.path)
+        : out.add(RecycleResult(f.path, moved: false, why: why));
   }
   if (go.isNotEmpty) out.addAll(await bin.move(go));
   return out;

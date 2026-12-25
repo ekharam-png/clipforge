@@ -312,6 +312,12 @@ void main() {
     expect(sealOf(p.join(tmp.path, 'shoot')), before);
   });
 
+  test('after a rest it draws as before', () async {
+    final before = await draw2(engine, big);
+    await engine.rest();
+    expect((await draw2(engine, big)).pixels, before.pixels);
+  });
+
   test('closing while it draws ends quietly', () async {
     final e = PhotoEngine();
     final waiting = e.draw(big, PhotoEdit.none, side: 0, width: 2400, height: 2400);
@@ -412,6 +418,36 @@ void main() {
       expect(r.saved, hasLength(1));
       expect(Directory(to).listSync().where((f) => f.path.endsWith('.part')),
           isEmpty);
+    });
+
+    test('a file that was swapped or deleted is told and not saved: the '
+        'edits are not for it', () async {
+      final to = p.join(tmp.path, 'new');
+      Directory(to).createSync();
+      final file = File(big.path);
+      file.writeAsBytesSync(jpegPhoto('somebody else, quite another photo'));
+      var r = await savePhotos(engine, [PhotoToSave(big, edit)], to, PhotoSize.social);
+      expect(r.failed.single.$2, contains('changed'));
+      file.deleteSync();
+      r = await savePhotos(engine, [PhotoToSave(big, edit)], to, PhotoSize.social);
+      expect(r.failed.single.$2, contains('not in the folder'));
+      expect(Directory(to).listSync(), isEmpty);
+    });
+
+    test('closing the engine stops in the middle of a photo', () async {
+      final to = p.join(tmp.path, 'new');
+      Directory(to).createSync();
+      var stop = false;
+      final saving = savePhotos(engine, [PhotoToSave(big, edit)], to,
+          PhotoSize.full, stop: () => stop);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      stop = true;
+      final closed = engine.close();
+      final r = await saving;
+      await closed;
+      expect(r.stopped, isTrue);
+      expect(r.failed, isEmpty);
+      expect(Directory(to).listSync(), isEmpty);
     });
   });
 }

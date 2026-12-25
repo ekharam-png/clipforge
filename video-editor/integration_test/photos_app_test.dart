@@ -731,6 +731,87 @@ void main() {
     expect(t.takeException(), isNull);
   }, timeout: const Timeout(Duration(minutes: 5)));
 
+  testWidgets('files change while the folder is open', (t) async {
+    final shoot = p.join(tmp.path, 'Harbour');
+    putPairs(shoot, 40);
+    final to = p.join(tmp.path, 'new');
+    Directory(to).createSync();
+    final folders = NextFolder()..next = shoot;
+    await start(t, photosApp(
+        key: const ValueKey('changes'), root: tmp.path, prefs: prefs(),
+        bin: FolderBin(p.join(tmp.path, 'bin')), folders: folders));
+    await tap(t, key('start-photos'));
+    await until(t, () => key('photos-open-folder').evaluate().isNotEmpty, 'the Photos page');
+    await tap(t, key('photos-open-folder'));
+    await until(t, () => gridFilled(t), 'the small pictures');
+    final s = session(t);
+    await s.allDone;
+
+    // Swapped for another photo under the same name.
+    await press(t, LogicalKeyboardKey.digit5);
+    await press(t, LogicalKeyboardKey.enter);
+    final old = s.current!;
+    put(shoot, 'DSC_0001.JPG', jpegPhoto('another one, longer', picture: drawnSmall));
+    await until(t, () => !identical(s.current, old), 'the new photo', seconds: 10);
+    await wait(t, 500);
+    expect(s.marksOf(s.current!).stars, 5, reason: 'its RAW is still the same photo');
+    await shot(t, '80-changed');
+
+    // The RAW was edited, and is gone.
+    await press(t, LogicalKeyboardKey.arrowRight);
+    await s.mark([s.current!], 'RAW', (m) => m.withEditPick(PhotoKind.raw));
+    await s.edit([s.current!], 'Shadows', (e) => e.withValue(PhotoAdjust.shadows, 60));
+    File(p.join(shoot, 'DSC_0002.NEF')).deleteSync();
+    await until(t, () => key('edits-left').evaluate().isNotEmpty, 'the note', seconds: 10);
+    await wait(t, 500);
+    await shot(t, '81-edits-left');
+    await press(t, LogicalKeyboardKey.keyE);
+    await wait(t, 500);
+    await shot(t, '82-edits-left-panel');
+
+    // Deleted.
+    await press(t, LogicalKeyboardKey.escape);
+    for (final e in ['JPG', 'NEF']) {
+      File(p.join(shoot, 'DSC_0003.$e')).deleteSync();
+    }
+    await until(t, () => s.photos.length == 39, 'the look', seconds: 10);
+    await until(t, () => find.text('DSC_0003 is not in the folder any more.')
+        .evaluate().isNotEmpty, 'the message', seconds: 5);
+    await wait(t, 400);
+    await shot(t, '83-gone');
+
+    // The folder can still be renamed from outside: nothing holds it.
+    Directory(shoot).renameSync('$shoot 2');
+    await until(t, () => s.folderProblem != null, 'the note', seconds: 10);
+    Directory('$shoot 2').renameSync(shoot);
+    await until(t, () => s.photos.length == 39, 'the photos', seconds: 10);
+    await until(t, () => gridFilled(t), 'the small pictures');
+
+    // Closing while it saves, and stopping.
+    folders.next = to;
+    s.selectAll();
+    await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await press(t, LogicalKeyboardKey.keyS);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tap(t, key('save-full'));
+    await t.tap(key('save-choose'));
+    await until(t, () => key('save-running').evaluate().isNotEmpty, 'saving');
+    final answer = t.binding.handleRequestAppExit();
+    await shot(t, '84-close-while-saving');
+    await t.tap(key('save-close-no'));
+    await t.pump();
+    expect(await answer, ui.AppExitResponse.cancel);
+    final watch = Stopwatch()..start();
+    await t.tap(key('save-stop'));
+    await until(t, () => key('save-result').evaluate().isNotEmpty, 'the end');
+    time('stop saving: ${watch.elapsedMilliseconds} ms');
+    expect(watch.elapsedMilliseconds, lessThan(3000));
+    await shot(t, '85-stopped');
+    await tap(t, key('save-ok'));
+    expect(Directory(to).listSync().where((f) => !f.path.endsWith('.jpg')), isEmpty);
+    expect(t.takeException(), isNull);
+  }, timeout: const Timeout(Duration(minutes: 4)));
+
   // Nothing of the Photos page: only the video editor and its player.
   testWidgets('an empty video opens in the editor', (t) async {
     final store = ProjectStore.atPath(p.join(tmp.path, 'projects'));

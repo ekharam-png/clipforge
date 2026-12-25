@@ -20,7 +20,8 @@ import 'photo_session.dart';
 /// Puts the selected photos together.
 Future<void> makeHdr(BuildContext context, PhotoSession s,
     PublishService system, ValueChanged<String> say) async {
-  final photos = s.targets;
+  final photos = await s.unchanged(s.targets);
+  if (!context.mounted) return;
   if (photos.length < 2 || !PhotoEngine.available) return;
   if (photos.length > PhotoEngine.mostTogether) {
     return say('HDR takes 2 to ${PhotoEngine.mostTogether} photos of the same scene.');
@@ -28,11 +29,13 @@ Future<void> makeHdr(BuildContext context, PhotoSession s,
   await showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => _Hdr(photos: photos, system: system));
+      builder: (_) => _Hdr(photos: photos, system: system, page: s.engine));
 }
 
 class _Hdr extends StatefulWidget {
-  const _Hdr({required this.photos, required this.system});
+  const _Hdr(
+      {required this.photos, required this.system, required this.page});
+  final PhotoEngine page;
   final List<Photo> photos;
   final PublishService system;
   @override
@@ -88,6 +91,7 @@ class _HdrState extends State<_Hdr> {
         context,
         [hdrOf(widget.photos, _edit, raw: _raw)],
         widget.system,
+        idle: [_engine, widget.page],
         title: 'Save the HDR photo',
         originals: [for (final f in widget.photos) ...f.files]);
     if (saved && mounted) Navigator.of(context).pop();

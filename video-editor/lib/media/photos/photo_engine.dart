@@ -129,6 +129,17 @@ class PhotoEngine {
     return PhotoFrame(w.toDouble(), h.toDouble());
   }
 
+  /// Gives the memory of the photos it has open back; the next picture
+  /// opens its photo again.
+  Future<void> rest() async {
+    if (_closed || _worker == null) return;
+    try {
+      await _ask<Object?>((rest: true));
+    } on PhotoEngineError {
+      // Closed meanwhile.
+    }
+  }
+
   // The isolate -----------------------------------------------------------------
 
   Future<SendPort>? _worker;
@@ -247,6 +258,9 @@ class _OpenPhotos {
 
   Object? answer(Object what) {
     switch (what) {
+      case (rest: true):
+        clear();
+        return null;
       case (faces: TransferableTypedData jpeg, model: String model):
         return _findFaces(jpeg.materialize().asUint8List(), model);
       case (rawSize: String path):

@@ -193,10 +193,199 @@ class PhotoSession extends ChangeNotifier {
       marker.openedFolder(next);
     }
     unawaited(checkFolders());
+    _lookLater();
   }
 
   /// Reads the open folder again.
   Future<void> reload() => _scan();
+
+  // Files that come, go or change while the folder is open. Photos are
+  // never held on to: every few seconds, and before anything is done to a
+  // photo, ClipForge looks whether it is still the same file.
+
+  /// Tells the user something in passing.
+  void Function(String text)? onSay;
+
+  static const _lookEvery = Duration(seconds: 3);
+  Timer? _nextLook;
+  Future<void>? _looking;
+  bool _moving = false;
+
+  void _lookLater([Duration after = _lookEvery]) {
+    _nextLook?.cancel();
+    if (_disposed) return;
+    _nextLook = Timer(after, () async {
+      final time = Stopwatch()..start();
+      await lookAgain();
+      // A slow drive is asked less often.
+      _lookLater(_lookEvery + time.elapsed * 10);
+    });
+  }
+
+  /// Brings the page up to date when files of the folder changed. Marks of
+  /// a replaced photo stay with the photo they were given to.
+  Future<void> lookAgain({bool quiet = false}) =>
+      _looking ??= _lookAgain(quiet).whenComplete(() => _looking = null);
+
+  Future<void> _lookAgain(bool quiet) async {
+    final f = folder;
+    if (f == null || scanning || _moving || _disposed) return;
+    final round = _round;
+    bool late() => _disposed || round != _round || scanning || _moving;
+    final PhotoScan scan;
+    try {
+      scan = await reader.scan(f.path, subfolders: f.subfolders);
+    } on FileSystemException {
+      // Its drive was taken out, say.
+      if (!late() && folderProblem == null) await _scan();
+      return;
+    }
+    if (late()) return;
+    final now = {
+      for (final photo in scan.photos)
+        for (final x in photo.files) x.stamp,
+    };
+    if (folderProblem == null &&
+        setEquals(now, {
+          for (final photo in photos)
+            for (final x in photo.files) x.stamp,
+        })) {
+      return;
+    }
+    _update(scan, quiet: quiet);
+  }
+
+  /// [lookAgain], but never with a look that began before now.
+  Future<void> _refresh() async {
+    await _looking;
+    await lookAgain(quiet: true);
+  }
+
+  void _update(PhotoScan scan, {required bool quiet}) {
+    final round = ++_round;
+    final before = {for (final photo in photos) photo.id: photo};
+    final files = {
+      for (final photo in photos)
+        for (final f in photo.files) f.stamp: f,
+    };
+    final shown = _onScreen;
+    // What did not change stays as it is, with all that is known about it.
+    photos = [
+      for (final photo in scan.photos)
+        switch (before[photo.id]) {
+          final old? when _sameFiles(old, photo) => old,
+          _ => Photo(
+              dir: photo.dir,
+              key: photo.key,
+              raw: files[photo.raw?.stamp] ?? photo.raw,
+              jpeg: files[photo.jpeg?.stamp] ?? photo.jpeg),
+        },
+    ];
+    unreadableFolders = scan.unreadableFolders;
+    folderProblem = null;
+    final after = {for (final photo in photos) photo.id: photo};
+    final other = [
+      for (final f in shown)
+        if (after[f.id] case final now? when !identical(now, f)) f,
+    ];
+    final gone = [
+      for (final f in before.values)
+        if (!after.containsKey(f.id)) f,
+    ];
+    if (other.isNotEmpty || shown.any(gone.contains)) draft.value = null;
+    // The next one takes its place, but not under the sliders.
+    if (view == PhotoView.edit && shown.any(gone.contains)) {
+      view = PhotoView.one;
+    }
+    _match();
+    _keepSelection();
+    notifyListeners();
+    _allDone = _readAll(round);
+    if (quiet) return;
+    if (gone.isNotEmpty) {
+      onSay?.call(gone.length == 1
+          ? '${gone.single.title} is not in the folder any more.'
+          : '${gone.length} photos are not in the folder any more.');
+    } else if (other.isNotEmpty) {
+      onSay?.call('${other.first.title} was changed outside ClipForge. '
+          'You see it as it is now.');
+    }
+  }
+
+  static bool _sameFiles(Photo a, Photo b) =>
+      a.raw?.stamp == b.raw?.stamp && a.jpeg?.stamp == b.jpeg?.stamp;
+
+  /// The large pictures.
+  List<Photo> get _onScreen => switch (view) {
+        PhotoView.grid => const [],
+        PhotoView.one || PhotoView.edit => [?current],
+        PhotoView.compare => [?left, ?right],
+      };
+
+  static Future<bool> _isGone(Photo photo) async =>
+      (await Future.wait([for (final f in photo.files) f.findGone()]))
+          .any((why) => why != null);
+
+  /// The photos on the screen, right after they were opened.
+  Future<void> _lookAtShown() async {
+    for (final photo in _onScreen) {
+      if (!await _isGone(photo)) continue;
+      if (_disposed) return;
+      await _looking;
+      return lookAgain();
+    }
+  }
+
+  /// Those of [on] that are still the files the user saw. For the others
+  /// the page is brought up to date and the user is told.
+  Future<List<Photo>> unchanged(List<Photo> on) async {
+    final gone = await Future.wait([for (final f in on) _isGone(f)]);
+    final other = [for (final (i, f) in on.indexed) if (gone[i]) f];
+    if (other.isEmpty || _disposed) return on;
+    await _refresh();
+    if (_disposed) return const [];
+    final there = other.length == 1 &&
+        photos.any((f) => f.id == other.single.id);
+    onSay?.call(other.length > 1
+        ? '${other.length} photos were changed or taken away outside '
+            'ClipForge. Nothing was done to them.'
+        : there
+            ? '${other.single.title} was changed outside ClipForge. You see '
+                'it as it is now; nothing was done to it.'
+            : '${other.single.title} is not in the folder any more.');
+    return [for (final (i, f) in on.indexed) if (!gone[i]) f];
+  }
+
+  // Files that cannot be shown.
+
+  final Map<String, String> _bad = {};
+
+  /// False: nothing in [photo] can be shown, so there is nothing to edit.
+  bool canShow(Photo photo) => photo.files.any((f) => !_bad.containsKey(f.stamp));
+
+  /// The file that would be saved can be.
+  bool canSave(Photo photo) => !_bad.containsKey(fileOf(photo).stamp);
+
+  /// A picture of [file] did not come: finds out why.
+  Future<void> failed(PhotoFile file) async {
+    if (_bad.containsKey(file.stamp)) return;
+    if (await file.findGone() != null) {
+      await _looking;
+      return lookAgain();
+    }
+    try {
+      final bytes = await reader.picture(file, minSide: 256);
+      if (bytes != null && bytes.isNotEmpty) {
+        (await decodePhoto(bytes, 64)).dispose();
+        return;
+      }
+    } on PhotoReadCancelled {
+      return;
+    } catch (_) {}
+    if (_disposed) return;
+    _bad[file.stamp] = 'This picture cannot be shown.';
+    notifyListeners();
+  }
 
   Future<void> _scan() async {
     final f = folder;
@@ -205,6 +394,7 @@ class PhotoSession extends ChangeNotifier {
     scanning = true;
     folderProblem = null;
     foundAgain = null;
+    _bad.clear();
     reader.clear();
     thumbs.clear();
     notifyListeners();
@@ -250,10 +440,15 @@ class PhotoSession extends ChangeNotifier {
     final small =
         thumbs.makeAll([for (final f in all) (fileOf(f), editOf(f, fileOf(f)))]);
     try {
-      await Future.wait([
-        for (final photo in all)
-          for (final f in photo.files) reader.info(f, when: ReadWhen.later),
-      ]);
+      final files = [for (final photo in all) ...photo.files];
+      final infos = await Future.wait(
+          [for (final f in files) reader.info(f, when: ReadWhen.later)]);
+      for (final (i, info) in infos.indexed) {
+        if (info.problem == PhotoProblem.empty ||
+            info.problem == PhotoProblem.notAPhoto) {
+          _bad[files[i].stamp] = problemText(files[i], info)!;
+        }
+      }
     } catch (_) {
       // Another folder was opened, or the page closed.
     }
@@ -321,9 +516,11 @@ class PhotoSession extends ChangeNotifier {
 
   // Marks ---------------------------------------------------------------------
 
-  PhotoMarks marksOf(Photo photo) {
+  PhotoMarks marksOf(Photo photo) => _recordOf(photo)?.marks ?? PhotoMarks.none;
+
+  PhotoRecord? _recordOf(Photo photo) {
     final id = _of[photo.id];
-    return (id == null ? null : marker.record(id)?.marks) ?? PhotoMarks.none;
+    return id == null ? null : marker.record(id);
   }
 
   Future<void> _marking = Future.value();
@@ -343,6 +540,8 @@ class PhotoSession extends ChangeNotifier {
 
   Future<void> _mark(List<Photo> on, String what,
       PhotoMarks Function(Photo, PhotoMarks) change) async {
+    on = await unchanged(on);
+    if (_disposed || on.isEmpty) return;
     // Are there marks for them from before? Then those are changed.
     final unsure = [for (final f in on) if (_unsure.contains(f.id)) f];
     if (unsure.isNotEmpty) {
@@ -369,6 +568,9 @@ class PhotoSession extends ChangeNotifier {
       {bool no = false}) {
     PhotoTag? person;
     final done = _marking.then((_) async {
+      final there = {...await unchanged({for (final f in faces) f.photo}.toList())};
+      faces = [for (final f in faces) if (there.contains(f.photo)) f];
+      if (_disposed || faces.isEmpty) return;
       final places = <String, List<List<double>>>{};
       for (final f in faces) {
         final id = marker.ensureRecord(f.photo, known: _of[f.photo.id]);
@@ -409,13 +611,31 @@ class PhotoSession extends ChangeNotifier {
   /// How [file] of [photo] is shown. The edits belong to one file of a pair.
   PhotoEdit editOf(Photo photo, PhotoFile file) =>
       PhotoEngine.available && identical(file, fileOf(photo))
-          ? marksOf(photo).edit
+          ? editsOf(photo)
           : PhotoEdit.none;
+
+  /// The edits of the file of [photo] that is edited.
+  PhotoEdit editsOf(Photo photo) =>
+      _recordOf(photo)?.editsOn(photo) ?? PhotoEdit.none;
+
+  /// [photo] was edited, but on its other file, which is gone. Those edits
+  /// are kept, and are not put on this file by themselves.
+  bool hasEditsLeft(Photo photo) =>
+      !marksOf(photo).edit.isNone && editsOf(photo).isNone;
+
+  /// Puts them on the file that is there.
+  Future<void> takeEditsLeft(Photo photo) {
+    final kind = fileOf(photo).kind;
+    return mark(
+        [photo],
+        'Use the edits on the ${kind == PhotoKind.raw ? 'RAW' : 'JPEG'}',
+        (m) => m.withEditPick(kind));
+  }
 
   /// Why [file] cannot be edited; null: it can, or that is not known yet
   /// ([check] finds out).
   String? cannotEdit(PhotoFile file) => PhotoEngine.available
-      ? _cannot[file.stamp]
+      ? _bad[file.stamp] ?? _cannot[file.stamp]
       : 'This build of ClipForge was made without photo editing.';
   final Map<String, String?> _cannot = {};
 
@@ -444,8 +664,10 @@ class PhotoSession extends ChangeNotifier {
   /// Changes the edits of [on] as one undo step.
   Future<void> edit(
           List<Photo> on, String what, PhotoEdit Function(PhotoEdit) change) =>
-      mark(on, what,
-          (m) => m.withEdit(change(m.edit).withLook(PhotoEngine.look)));
+      markEach(on, what, (photo, m) => _edited(photo, m, change(editsOf(photo))));
+
+  static PhotoMarks _edited(Photo photo, PhotoMarks m, PhotoEdit edit) =>
+      m.withEditOf(m.fileOf(photo).kind, edit.withLook(PhotoEngine.look));
 
   /// Finishes a drag on [photo].
   Future<void> commitDraft(Photo photo, String what) async {
@@ -462,8 +684,8 @@ class PhotoSession extends ChangeNotifier {
   /// Copies the edits of the current photo; false when it has none.
   Future<bool> copyEdits() async {
     final photo = current;
-    if (photo == null || marksOf(photo).edit.isNone) return false;
-    copied = marksOf(photo).edit;
+    if (photo == null || editsOf(photo).isNone) return false;
+    copied = editsOf(photo);
     _copiedFrom = null;
     notifyListeners();
     unawaited(_copyLook(photo, copied!));
@@ -503,11 +725,11 @@ class PhotoSession extends ChangeNotifier {
       }
     }
     await markEach(on, 'Paste edits', (photo, m) {
-      var e = m.edit.withLightOf(from);
+      var e = editsOf(photo).withLightOf(from);
       final to = sizes[photo.id];
       if (crop && !from.hasFrame) e = e.withoutFrame;
       if (to != null && was != null) e = e.withFrameOf(from, was: was, to: to);
-      return m.withEdit(e.withLook(PhotoEngine.look));
+      return _edited(photo, m, e);
     });
     return on.length;
   }
@@ -539,13 +761,44 @@ class PhotoSession extends ChangeNotifier {
     if (photo != null) _select(photo);
     if (view == PhotoView.compare && active != null) _select(active);
     if (current == null) return;
+    if (!canShow(current!)) {
+      return onSay?.call('${current!.title} cannot be shown, so it cannot be '
+          'edited.');
+    }
     selected = {_current!};
     view = PhotoView.edit;
     notifyListeners();
+    unawaited(_lookAtShown());
   }
 
-  void undo() => marker.undo();
-  void redo() => marker.redo();
+  /// How many files went to the Recycle Bin, and the step before that.
+  (int, PhotoStep?)? _moved;
+
+  void undo() {
+    final (n, before) = _moved ?? (0, null);
+    _moved = null;
+    if (n > 0 && identical(before, marker.lastStep)) {
+      // The mark alone would go away, and the photo would not come back.
+      onSay?.call('Undo cannot bring files back from the ${bin.name}. Open '
+          'the ${bin.name} and restore ${n == 1 ? 'it' : 'them'}: the marks '
+          'are still there.');
+      return;
+    }
+    final what = marker.undoName;
+    _tellHidden(marker.undo(), 'Taken back: $what.');
+  }
+
+  void redo() {
+    final what = marker.redoName;
+    _tellHidden(marker.redo(), 'Done again: $what.');
+  }
+
+  /// An undo step nobody can see here is told.
+  void _tellHidden(Set<String> records, String what) {
+    if (records.isEmpty || records.any(_of.values.toSet().contains)) return;
+    onSay?.call('$what ${records.length == 1 ? 'That photo is' : 'Those photos are'} '
+        'not in this folder now.');
+  }
 
   void _onMarks() {
     if (_disposed) return;
@@ -656,6 +909,7 @@ class PhotoSession extends ChangeNotifier {
     if (to == at) return;
     range ? click(visible[to], range: true) : _select(visible[to]);
     notifyListeners();
+    unawaited(_lookAtShown());
   }
 
   void showOne([Photo? photo]) {
@@ -664,6 +918,7 @@ class PhotoSession extends ChangeNotifier {
     selected = {_current!};
     view = PhotoView.one;
     notifyListeners();
+    unawaited(_lookAtShown());
   }
 
   void showGrid() {
@@ -703,6 +958,7 @@ class PhotoSession extends ChangeNotifier {
     _syncCompare();
     view = PhotoView.compare;
     notifyListeners();
+    unawaited(_lookAtShown());
   }
 
   void activate({required bool right}) {
@@ -727,6 +983,7 @@ class PhotoSession extends ChangeNotifier {
     rightActive ? _right = visible[i].id : _left = visible[i].id;
     _syncCompare();
     notifyListeners();
+    unawaited(_lookAtShown());
   }
 
   /// What a key or button marks: the selected photos in the grid, the one
@@ -744,7 +1001,15 @@ class PhotoSession extends ChangeNotifier {
       [for (final f in photos) if (marksOf(f).rejected) f];
 
   Future<List<RecycleResult>> recycle(List<PhotoFile> files) async {
-    final results = await recyclePhotos(files, bin);
+    _moving = true;
+    final List<RecycleResult> results;
+    try {
+      results = await recyclePhotos(files, bin);
+    } finally {
+      _moving = false;
+    }
+    final n = results.where((r) => r.moved).length;
+    if (n > 0) _moved = (n, marker.lastStep);
     await reload();
     return results;
   }
@@ -763,6 +1028,7 @@ class PhotoSession extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _nextLook?.cancel();
     _round++;
     marker.removeListener(_onMarks);
     BackgroundWork.instance.remove(_background);

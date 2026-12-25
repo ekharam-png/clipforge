@@ -34,11 +34,18 @@ class DeskPhoto {
   final Photo photo;
   final PhotoDesk _desk;
 
-  PhotoMarks get marks {
-    final id = _desk._of[photo.id];
-    return (id == null ? null : _desk.marker.record(id)?.marks) ??
-        PhotoMarks.none;
-  }
+  PhotoRecord? get _record => switch (_desk._of[photo.id]) {
+        null => null,
+        final id => _desk.marker.record(id),
+      };
+
+  PhotoMarks get marks => _record?.marks ?? PhotoMarks.none;
+
+  /// The edits of [file].
+  PhotoEdit get edit => _record?.editsOn(photo) ?? PhotoEdit.none;
+
+  /// It has edits, but they are for its other file, which is gone.
+  bool get editsLeft => !marks.edit.isNone && edit.isNone;
 
   /// The file that is edited and saved.
   PhotoFile get file => marks.fileOf(photo);

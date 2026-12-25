@@ -1,8 +1,10 @@
 // The Photos page: keys, marks, filters, comparing, rejects, a folder that
 // moved. The whole app with real pictures is integration_test/photos_app_test.
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
+import 'dart:ui' show AppExitResponse;
 
 import 'package:clipforge/core/model/project.dart';
 import 'package:clipforge/core/photos/photo_area.dart';
@@ -121,9 +123,12 @@ void main() {
     await t.pump(const Duration(seconds: 5));
   }
 
-  /// Marking may read files first.
+  /// Marking asks the disk first, and may read files.
   Future<void> settle(WidgetTester t) async {
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
+    for (var i = 0; i < 6; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await t.pump();
+    }
     await t.pump(const Duration(milliseconds: 400));
   }
 
@@ -914,7 +919,6 @@ void main() {
     await press(t, LogicalKeyboardKey.enter);
     await settle(t);
     expect(t.takeException(), isNull);
-    await press(t, LogicalKeyboardKey.escape);
     await press(t, LogicalKeyboardKey.f5);
     await until(t, () => s.folderProblem != null, 'the note');
     await settle(t);
@@ -924,6 +928,302 @@ void main() {
     await settle(t);
     expect(starsOf(s), [5, 0]);
     await close(t);
+  });
+
+  group('files change while the folder is open:', () {
+    /// Another photo under the name of DSC_000[n].JPG.
+    void swap(int n) => put(shoot, 'DSC_000$n.JPG',
+        jpegPhoto('another photo, and a longer one', taken: '2020:01:01 01:01:01'));
+
+    testWidgets('a photo swapped for another gets no stars and no edits of '
+        'the old one, and nothing meant for the old one', (t) async {
+      for (var i = 1; i <= 3; i++) {
+        put(shoot, 'DSC_000$i.JPG',
+            jpegPhoto('jpeg $i', taken: '2025:06:01 10:20:3$i'));
+      }
+      final s = await open(t);
+      await press(t, LogicalKeyboardKey.digit5);
+      await go(t, () => s.edit([s.photos.first], 'Shadows',
+          (e) => e.withValue(PhotoAdjust.shadows, 60)));
+      final old = s.photos.first;
+      await press(t, LogicalKeyboardKey.enter);
+      expect(s.view, PhotoView.one);
+
+      swap(1);
+      // Stars for what is on the screen, before the page knew.
+      await press(t, LogicalKeyboardKey.digit2);
+      await until(t, () => !identical(s.photos.first, old), 'the new one');
+      await go(t, () => s.allDone);
+      await settle(t);
+      expect(find.textContaining('changed outside ClipForge'), findsOneWidget);
+      expect(s.marksOf(s.photos.first).isEmpty, isTrue);
+      expect(s.editsOf(s.photos.first).isNone, isTrue);
+      // The old marks are kept, as they were.
+      expect(s.marker.records.map((r) => r.marks.stars), [5]);
+
+      // Now they are for the new one.
+      await press(t, LogicalKeyboardKey.digit3);
+      expect(starsOf(s), [3, 0, 0]);
+      expect(s.marker.records.map((r) => r.marks.stars).toSet(), {5, 3});
+      await close(t);
+    });
+
+    testWidgets('it is noticed without a click, and what did not change is '
+        'not read again', (t) async {
+      putPairs(shoot, 3);
+      final s = await open(t);
+      final [_, second, third] = s.photos;
+      swap(1);
+      put(shoot, 'New.JPG', jpegPhoto('new'));
+      File(p.join(shoot, 'DSC_0003.JPG')).deleteSync();
+      File(p.join(shoot, 'DSC_0003.NEF')).deleteSync();
+      await until(t, () => s.photos.any((f) => f.title == 'New'), 'the new one');
+      expect(s.photos.map((f) => f.title), ['DSC_0001', 'DSC_0002', 'New']);
+      expect(identical(s.photos[1], second), isTrue);
+      expect(find.textContaining('${third.title} is not in the folder'), findsOneWidget);
+      await close(t);
+    });
+
+    testWidgets('a deleted photo leaves the grid, the large view and Compare, '
+        'and is said to be gone', (t) async {
+      putPairs(shoot, 4);
+      final s = await open(t);
+      void delete(int n) {
+        for (final e in ['JPG', 'NEF']) {
+          File(p.join(shoot, 'DSC_000$n.$e')).deleteSync();
+        }
+      }
+
+      delete(1);
+      s.showOne(s.photos.first);
+      await until(t, () => s.photos.length == 3, 'the look');
+      await settle(t);
+      expect(find.text('DSC_0001 is not in the folder any more.'), findsOneWidget);
+      expect(s.current!.title, 'DSC_0002');
+
+      s.compare();
+      delete(3);
+      await until(t, () => s.photos.length == 2, 'the look');
+      await settle(t);
+      expect(s.view, PhotoView.one);
+      expect(find.text('DSC_0003 is not in the folder any more.'), findsOneWidget);
+
+      await press(t, LogicalKeyboardKey.keyE);
+      expect(s.view, PhotoView.edit);
+      delete(2);
+      await until(t, () => s.photos.length == 1, 'the look');
+      expect(s.view, PhotoView.one, reason: 'the next one is not edited by chance');
+      await close(t);
+    });
+
+    testWidgets('the drive is taken out and put in again', (t) async {
+      putPairs(shoot, 2);
+      final s = await open(t);
+      await press(t, LogicalKeyboardKey.digit5);
+      final away = p.join(tmp.path, 'unplugged');
+      Directory(shoot).renameSync(away);
+      await until(t, () => s.folderProblem != null, 'the note');
+      Directory(away).renameSync(shoot);
+      await until(t, () => s.photos.length == 2, 'the photos');
+      await go(t, () => s.allDone);
+      expect(starsOf(s), [5, 0]);
+      await close(t);
+    });
+
+    testWidgets('a photo that cannot be shown has no Edit and no Save',
+        (t) async {
+      put(shoot, 'A.JPG', jpegPhoto('a'));
+      put(shoot, 'Bad.JPG', 'no photo at all'.codeUnits);
+      put(shoot, 'Empty.JPG', const []);
+      // Begins like a photo; only showing it tells.
+      put(shoot, 'Torn.JPG', jpegPhoto('t').sublist(0, 400));
+      final s = await open(t);
+      for (final (i, can) in [true, false, false, false].indexed) {
+        s.showOne(s.photos[i]);
+        await settle(t);
+        await until(t, () => s.canShow(s.photos[i]) == can, 'photo $i');
+        await t.pump();
+        expect(t.widget<TextButton>(key('photos-edit')).onPressed,
+            can ? isNotNull : isNull);
+        await tap(t, 'mark-edits');
+        for (final k in ['edits-open', 'edits-save', 'edits-video']) {
+          expect(t.widget<MenuItemButton>(key(k)).onPressed,
+              can ? isNotNull : isNull, reason: '$k of photo $i');
+        }
+        await tap(t, 'mark-edits');
+        await press(t, LogicalKeyboardKey.keyE);
+        expect(s.view, can ? PhotoView.edit : PhotoView.one);
+        await ctrl(t, LogicalKeyboardKey.keyS);
+        expect(key('save-question'), can ? findsOneWidget : findsNothing);
+        if (can) await t.tap(find.text('Cancel'));
+        await settle(t);
+      }
+      await close(t);
+    });
+
+    testWidgets('the RAW of an edited pair is deleted: the JPEG does not get '
+        'its edits by itself', (t) async {
+      putPairs(shoot, 1);
+      final s = await open(t);
+      final raw = File(p.join(shoot, 'DSC_0001.NEF'));
+      final bytes = raw.readAsBytesSync(), time = raw.lastModifiedSync();
+      await go(t, () => s.mark(s.photos, 'RAW', (m) => m.withEditPick(PhotoKind.raw)));
+      await go(t, () => s.edit(s.photos, 'Shadows',
+          (e) => e.withValue(PhotoAdjust.shadows, 60)));
+      raw.deleteSync();
+      await until(t, () => !s.photos.single.isPair, 'the look');
+      await go(t, () => s.allDone);
+      expect(s.editsOf(s.photos.single).isNone, isTrue);
+      s.showOne(s.photos.single);
+      await settle(t);
+      expect(find.textContaining('You edited the RAW file'), findsOneWidget);
+
+      // The RAW is back: so are its edits.
+      raw
+        ..writeAsBytesSync(bytes)
+        ..setLastModifiedSync(time);
+      await until(t, () => s.photos.single.isPair, 'the look');
+      await settle(t);
+      expect(s.editsOf(s.photos.single).value(PhotoAdjust.shadows), 60);
+      expect(key('edits-left'), findsNothing);
+
+      // Gone again, and the user wants them on the JPEG.
+      raw.deleteSync();
+      await until(t, () => !s.photos.single.isPair, 'the look');
+      await settle(t);
+      await tap(t, 'edits-left-use');
+      expect(s.editsOf(s.photos.single).value(PhotoAdjust.shadows), 60);
+      expect(key('edits-left'), findsNothing);
+      await ctrl(t, LogicalKeyboardKey.keyZ);
+      expect(key('edits-left'), findsOneWidget);
+
+      // Or starts anew.
+      await go(t, () => s.edit(s.photos, 'Contrast',
+          (e) => e.withValue(PhotoAdjust.contrast, 10)));
+      expect(s.editsOf(s.photos.single).value(PhotoAdjust.shadows), 0);
+      expect(s.editsOf(s.photos.single).value(PhotoAdjust.contrast), 10);
+      await close(t);
+    });
+
+    testWidgets('Undo right after the Recycle Bin says how to get the photo '
+        'back; restored, it has its marks', (t) async {
+      putPairs(shoot, 2);
+      final s = await open(t);
+      await press(t, LogicalKeyboardKey.digit4);
+      await press(t, LogicalKeyboardKey.keyX);
+      await tap(t, 'photos-move-rejects');
+      await tap(t, 'reject-yes');
+      await until(t, () => s.photos.length == 1, 'the move');
+      await go(t, () => s.allDone);
+      await ctrl(t, LogicalKeyboardKey.keyZ);
+      expect(find.textContaining('Undo cannot bring files back'), findsOneWidget);
+      expect(s.marker.undoName, 'Reject', reason: 'nothing was taken back');
+      for (final f in Directory(bin.dir).listSync().cast<File>()) {
+        f.renameSync(p.join(shoot, 'DSC_0001${p.extension(f.path)}'));
+      }
+      await until(t, () => s.photos.length == 2, 'the look');
+      await go(t, () => s.allDone);
+      expect(s.marksOf(s.photos.first).rejected, isTrue);
+      expect(starsOf(s), [4, 0]);
+      await ctrl(t, LogicalKeyboardKey.keyZ);
+      expect(s.marksOf(s.photos.first).rejected, isFalse);
+      await close(t);
+    });
+
+    testWidgets('Undo for a photo that is not here says so', (t) async {
+      putPairs(shoot, 2);
+      final s = await open(t);
+      await press(t, LogicalKeyboardKey.digit4);
+      for (final e in ['JPG', 'NEF']) {
+        File(p.join(shoot, 'DSC_0001.$e')).deleteSync();
+      }
+      await until(t, () => s.photos.length == 1, 'the look');
+      await ctrl(t, LogicalKeyboardKey.keyZ);
+      expect(find.text('Taken back: 4 stars. That photo is not in this folder now.'),
+          findsOneWidget);
+      await close(t);
+    });
+  });
+
+  group('while photos are saved:', () {
+    Future<(PhotoSession, String)> saving(WidgetTester t, int photos) async {
+      for (var i = 10; i < 10 + photos; i++) {
+        put(shoot, 'P$i.JPG', jpegPhoto('photo $i'));
+      }
+      final s = await open(t);
+      final to = p.join(tmp.path, 'new');
+      Directory(to).createSync();
+      folders.next = to;
+      await ctrl(t, LogicalKeyboardKey.keyA);
+      await ctrl(t, LogicalKeyboardKey.keyS);
+      await tap(t, 'save-full');
+      await t.tap(key('save-choose'));
+      await until(t, () => key('save-running').evaluate().isNotEmpty, 'saving');
+      return (s, to);
+    }
+
+    List<String> made(String to) =>
+        [for (final f in Directory(to).listSync()) p.basename(f.path)];
+
+    testWidgets('Stop does not wait for the photo that is being made, and '
+        'leaves no half file', (t) async {
+      final (_, to) = await saving(t, 30);
+      await t.tap(key('save-stop'));
+      // Not one turn for the engine.
+      for (var i = 0; i < 20 && key('save-running').evaluate().isNotEmpty; i++) {
+        await t.pump(const Duration(milliseconds: 20));
+      }
+      await until(t, () => key('save-result').evaluate().isNotEmpty, 'the end');
+      expect(find.text('You stopped it.'), findsOneWidget);
+      await tap(t, 'save-ok');
+      final n = made(to).length;
+      expect(n, lessThan(30));
+      expect(made(to).where((f) => !f.endsWith('.jpg')), isEmpty);
+      await t.runAsync(() => Future<void>.delayed(const Duration(seconds: 1)));
+      await t.pump();
+      expect(made(to), hasLength(n), reason: 'nothing comes later');
+      await close(t);
+    });
+
+    testWidgets('closing the app asks first', (t) async {
+      final (_, to) = await saving(t, 30);
+      Future<AppExitResponse> ask() => t.binding.handleRequestAppExit();
+      var answer = ask();
+      await t.pump();
+      expect(find.text('Close ClipForge while it is saving?'), findsOneWidget);
+      expect(find.textContaining('of 30 photos are saved'), findsOneWidget);
+      await t.tap(key('save-close-no'));
+      await t.pump();
+      expect(await answer, AppExitResponse.cancel);
+      expect(key('save-running'), findsOneWidget);
+      expect(key('save-stop'), findsOneWidget);
+
+      answer = ask();
+      await t.pump();
+      await t.tap(key('save-close-yes'));
+      AppExitResponse? said;
+      unawaited(answer.then((v) => said = v));
+      await until(t, () => said != null, 'the answer');
+      expect(said, AppExitResponse.exit);
+      expect(made(to).length, lessThan(30));
+      expect(made(to).where((f) => !f.endsWith('.jpg')), isEmpty);
+      await settle(t);
+      await tap(t, 'save-ok');
+      await close(t);
+    });
+
+    testWidgets('the last photo is saved while the question is open: the app '
+        'stays, with the result', (t) async {
+      await saving(t, 2);
+      final answer = t.binding.handleRequestAppExit();
+      AppExitResponse? said;
+      unawaited(answer.then((v) => said = v));
+      await until(t, () => key('save-result').evaluate().isNotEmpty, 'the end');
+      expect(said, AppExitResponse.cancel);
+      expect(find.text('2 photos saved'), findsOneWidget);
+      await tap(t, 'save-ok');
+      await close(t);
+    });
   });
 
   testWidgets('marks that cannot be saved: says so and keeps them',

@@ -28,8 +28,8 @@ class PhotosForVideo {
 /// Asks which video, and makes the copies. Null: nothing to open.
 Future<PhotosForVideo?> photosToVideo(BuildContext context, PhotoSession s,
     ProjectStore store, PublishService system) async {
-  final photos = s.targets;
-  if (photos.isEmpty || !PhotoEngine.available || store is! FileProjectStore) {
+  final photos = await s.unchanged(s.targets);
+  if (photos.isEmpty || !context.mounted || !PhotoEngine.available || store is! FileProjectStore) {
     return null;
   }
   final projects = await store.list();
@@ -55,10 +55,11 @@ Future<PhotosForVideo?> photosToVideo(BuildContext context, PhotoSession s,
       barrierDismissible: false,
       builder: (_) => SavingPhotos(
           photos: [
-            for (final f in photos) PhotoToSave(s.fileOf(f), s.marksOf(f).edit),
+            for (final f in photos) PhotoToSave(s.fileOf(f), s.editsOf(f)),
           ],
           dir: dir.path,
-          size: PhotoSize.video));
+          size: PhotoSize.video,
+          idle: [s.engine]));
   final saved = result?.saved ?? const <String>[];
   if (result != null && context.mounted &&
       (result.failed.isNotEmpty || saved.isEmpty && !result.stopped)) {

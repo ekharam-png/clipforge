@@ -54,6 +54,7 @@ class PhotoPane extends StatefulWidget {
     required this.thumbs,
     required this.zoom,
     this.onSharp,
+    this.onFailed,
     this.engine,
     this.edit = PhotoEdit.none,
     this.live = false,
@@ -81,6 +82,9 @@ class PhotoPane extends StatefulWidget {
 
   /// The picture (not only its small stand-in) is on the screen.
   final void Function(PhotoFile file)? onSharp;
+
+  /// The picture did not come.
+  final void Function(PhotoFile file)? onFailed;
 
   /// The size pictures are decoded in to fill [size] on this screen, in
   /// steps, so that a slightly resized window needs no new picture.
@@ -130,7 +134,9 @@ class PhotoPaneState extends State<PhotoPane> {
     if (!mounted) return;
     final d = _drawing!;
     final p = d.picture;
-    _failed = d.problem != null && _cannot == null;
+    final failed = d.problem != null && _cannot == null;
+    if (failed && !_failed) widget.onFailed?.call(widget.file);
+    _failed = failed;
     if (p != null && !p.wish.live && p.side >= p.wish.side &&
         p.wish.file.stamp == widget.file.stamp) {
       _sharp();
@@ -436,7 +442,9 @@ class PhotoPaneState extends State<PhotoPane> {
         errorBuilder: (_, _, _) {
           if (!_failed && (widget.engine == null || _cannot != null)) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) setState(() => _failed = true);
+              if (!mounted) return;
+              setState(() => _failed = true);
+              widget.onFailed?.call(widget.file);
             });
           }
           return const SizedBox.shrink();

@@ -22,9 +22,8 @@ bool allHave(List<Photo> photos, PhotoKind kind) =>
     photos.every((f) => (kind == PhotoKind.raw ? f.raw : f.jpeg) != null);
 
 /// [photos] together, from their RAW files or from what the camera finished.
-PhotoToSave hdrOf(List<Photo> photos, PhotoEdit edit, {required bool raw}) =>
-    PhotoToSave(
-        PhotoEngine.together(
-            [for (final f in photos) (raw ? f.raw : f.jpeg ?? f.raw)!]),
-        edit,
-        ownName: '${photos.first.title}-HDR');
+PhotoToSave hdrOf(List<Photo> photos, PhotoEdit edit, {required bool raw}) {
+  final files = [for (final f in photos) (raw ? f.raw : f.jpeg ?? f.raw)!];
+  return PhotoToSave(PhotoEngine.together(files), edit,
+      from: files, ownName: '${photos.first.title}-HDR');
+}

@@ -86,6 +86,9 @@ class PhotoMarker {
   bool get canUndo => _undo.isNotEmpty;
   bool get canRedo => _redo.isNotEmpty;
   String? get undoName => _undo.lastOrNull?.name;
+
+  /// What [undo] would take back.
+  PhotoStep? get lastStep => _undo.lastOrNull;
   String? get redoName => _redo.lastOrNull?.name;
 
   /// Takes the last change back; returns the record ids it touched.

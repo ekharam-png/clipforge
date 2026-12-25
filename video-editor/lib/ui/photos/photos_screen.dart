@@ -68,8 +68,13 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
   @override
   void initState() {
     super.initState();
-    _exit = AppLifecycleListener(onExitRequested: () async =>
-        await _readyToLeave() ? AppExitResponse.exit : AppExitResponse.cancel);
+    _exit = AppLifecycleListener(
+      onExitRequested: () async => await _mayClose() && await _readyToLeave()
+          ? AppExitResponse.exit
+          : AppExitResponse.cancel,
+      // Back from another window: were files moved there?
+      onResume: () => session?.lookAgain(),
+    );
     final memory = PaintingBinding.instance.imageCache;
     _memoryBefore = memory.maximumSizeBytes;
     memory.maximumSizeBytes = kPhotoMemoryBytes;
@@ -98,7 +103,9 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
         s.dispose();
         return;
       }
-      s.addListener(_changed);
+      s
+        ..addListener(_changed)
+        ..onSay = _say;
       setState(() {
         session = s;
         _error = null;
@@ -151,6 +158,17 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
       ..clear();
     super.dispose();
   }
+
+  /// The app is asked to close: not in the middle of saving photos without
+  /// a question.
+  Future<bool> _mayClose() async {
+    if (!await SavingPhotosState.mayClose()) return false;
+    // It takes back what it began.
+    await _video?.timeout(const Duration(seconds: 2), onTimeout: () {});
+    return true;
+  }
+
+  Future<void>? _video;
 
   /// Saves; asks only when marks would be lost.
   Future<bool> _readyToLeave() async {
@@ -316,7 +334,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
     } else if (local && physical == PhysicalKeyboardKey.bracketRight) {
       _local.resize(true);
     } else if (local && physical == PhysicalKeyboardKey.keyO) {
-      final a = s.marksOf(s.current!).edit.area(_local.area);
+      final a = s.editsOf(s.current!).area(_local.area);
       if (a != null) {
         _local.set(() => _local.red = !(_local.red ?? a.values.isEmpty));
       }
@@ -403,7 +421,8 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
   }
 
   /// The start page then opens the video.
-  Future<void> _toVideo() async {
+  Future<void> _toVideo() => _video = _putInVideo();
+  Future<void> _putInVideo() async {
     final s = session;
     if (s == null) return;
     PhotosForVideo? video;
@@ -757,6 +776,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
           thumbs: s.thumbs,
           zoom: zoom,
           onSharp: _sharp,
+          onFailed: s.failed,
           engine: edit.isNone ? null : s.engine,
           edit: edit,
         );
@@ -776,7 +796,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
             : ValueListenableBuilder(
                 valueListenable: s.draft,
                 builder: (context, draft, _) {
-                  final edit = draft ?? s.marksOf(photo).edit;
+                  final edit = draft ?? s.editsOf(photo);
                   if (_cropping) {
                     return FutureBuilder(
                       key: ValueKey('crop ${file.stamp}'),
@@ -810,6 +830,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
                       thumbs: s.thumbs,
                       zoom: _zoom,
                       onSharp: _sharp,
+                      onFailed: s.failed,
                       engine: s.engine,
                       edit: _before ? PhotoEdit.none : edit,
                       live: draft != null,
@@ -860,6 +881,14 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
   Widget _one(PhotoSession s) {
     final photo = s.current;
     if (photo == null) return const SizedBox.shrink();
+    if (s.hasEditsLeft(photo)) {
+      return Column(children: [
+        SizedBox(
+            width: double.infinity,
+            child: EditsLeftNote(session: s, photo: photo)),
+        Expanded(child: _pane(s, photo, _shown(photo), _zoom)),
+      ]);
+    }
     if (!s.showPair || !photo.isPair) {
       return _pane(s, photo, _shown(photo), _zoom);
     }
@@ -973,7 +1002,9 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
       ] else if (s.view != PhotoView.grid)
         TextButton.icon(
           key: const ValueKey('photos-edit'),
-          onPressed: s.current == null ? null : s.showEdit,
+          onPressed: s.current == null || !s.canShow(s.current!)
+              ? null
+              : s.showEdit,
           icon: const Icon(Icons.tune, size: 18),
           label: const Text('Edit (E)'),
         ),
