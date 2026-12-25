@@ -13,6 +13,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:clipforge/core/perf_log.dart';
 import 'package:clipforge/core/photos/photo_edit.dart';
 import 'package:clipforge/core/photos/photo_library.dart';
 import 'package:clipforge/core/photos/photo_scan.dart';
@@ -764,8 +765,19 @@ void main() {
       final store = ProjectStore.atPath(p.join(tmp.path, 'projects'));
       return (await store.load((await store.list()).single.id)).clips;
     }
+    var told = 0;
     for (var i = 0; (await clips()).length < 2 + putCount; i++) {
-      if (i > 60) fail('the photos are not in the video');
+      // What the app is doing, should it take long or end.
+      for (final line in PerfLog.instance.last(kPerfLogLines).skip(told)) {
+        told++;
+        debugPrint('LOG: $line');
+      }
+      if (i > 60) {
+        debugPrint('SCREEN: ${[
+          for (final e in find.byType(Text).evaluate()) (e.widget as Text).data,
+        ].nonNulls.join(' | ')}');
+        fail('the photos are not in the video');
+      }
       await wait(t, 500);
     }
     expect((await clips()).every((c) => c.type == ClipType.photo), isTrue);
