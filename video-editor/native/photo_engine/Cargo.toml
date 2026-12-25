@@ -21,6 +21,7 @@ lightcraft-raster = { git = "https://github.com/storytold/lightcraft", rev = "b0
 lightcraft-color = { git = "https://github.com/storytold/lightcraft", rev = "b0e804872fe66b504dd57876efa72abf9391d128" }
 lightcraft-geom = { git = "https://github.com/storytold/lightcraft", rev = "b0e804872fe66b504dd57876efa72abf9391d128" }
 lightcraft-codecs = { git = "https://github.com/storytold/lightcraft", rev = "b0e804872fe66b504dd57876efa72abf9391d128", default-features = false, features = ["parallel"] }
+lightcraft-merge = { path = "hdr_merge" }
 craft-metadata = { git = "https://github.com/storytold/craft-libs", rev = "ef61dfcc77558e2c2caea9664c19b35c31a54456" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

@@ -4427,3 +4427,22 @@ LightCraft's `engine` crate is used: it brings a library, downloads and a UI.
   four NEFs with shadows +45, saturation +15, clarity -15 the average distance to the edited photo
   falls from 3.7-6.0 to 1.1-2.4 of 255. If that is not enough one day: ffmpeg's `lut3d` for the
   export and a shader for the preview.
+
+## Photos, phase 7: HDR (Dec 2026)
+
+- `lib/ui/photos/photo_hdr.dart` (Edits > HDR from N photos), `lib/media/photos/photo_hdr.dart`
+  (shared with `save_photos` `hdr`), `native/photo_engine/src/hdr.rs`.
+- LightCraft lines the photos up and adds their light; the result gets the colors and the brightness
+  curve of the middle photo (`raw::Look`), so with all sliders at 0 it looks like that one.
+- `native/photo_engine/hdr_merge` is the HDR half of LightCraft's `crates/merge`, its files
+  unchanged, same commit. As a dependency the crate brings some 45 packages (AVIF and JPEG XL
+  writers) that nothing here uses. On a newer LightCraft copy the files again (see its Cargo.toml).
+- `PhotoEngine.together(files)` gives a `PhotoFile` that stands for all of them; drawing and saving
+  work on it like on any photo. Saving puts them together again in full: 25 s for three 45 megapixel
+  JPEGs here. All photos together are held to 230 megapixels (memory); above it they get smaller.
+- The result is a JPEG, not a DNG to edit further: simplest, and the sliders in the window work on
+  all of the light. A DNG would be `lightcraft-merge`'s `output.rs`.
+- To look at it: `RAW_IN=x.nef RAW_OUT=dir cargo test --release --test hdr_look`. Its darker and
+  brighter photos are made out of one file. NOT tried: a real bracket from a camera, hand-held, with
+  things that move.
+

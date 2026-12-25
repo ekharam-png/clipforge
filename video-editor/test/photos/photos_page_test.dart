@@ -610,6 +610,40 @@ void main() {
     await close(t);
   });
 
+  testWidgets('HDR: the selected photos become one new file', (t) async {
+    putPairs(shoot, 3);
+    final seal = sealOf(shoot);
+    final s = await open(t);
+    await go(t, () => s.allDone);
+    await tap(t, 'mark-edits');
+    expect(t.widget<MenuItemButton>(key('edits-hdr')).onPressed, isNull);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    s.selectAll();
+    await t.pump();
+    await tap(t, 'mark-edits');
+    await tap(t, 'edits-hdr');
+    // The made-up RAW files hold no picture: the JPEGs are taken.
+    await until(t, () => key('hdr-picture').evaluate().isNotEmpty, 'the picture');
+    expect(find.textContaining('From the JPEGs'), findsOneWidget);
+    await t.drag(find.descendant(of: key('hdr-shadows'), matching: find.byType(Slider)),
+        const Offset(40, 0));
+    await t.pump();
+    expect(find.text('+40'), findsNothing);
+
+    final out = Directory(p.join(tmp.path, 'out'))..createSync();
+    folders.next = out.path;
+    await tap(t, 'hdr-save');
+    await tap(t, 'save-full');
+    await tap(t, 'save-choose');
+    await until(t, () => key('save-result').evaluate().isNotEmpty, 'the new file');
+    await tap(t, 'save-ok');
+    await until(t, () => key('hdr').evaluate().isEmpty, 'the page');
+    expect(out.listSync().map((f) => p.basename(f.path)), ['DSC_0001-HDR.jpg']);
+    expect(sealOf(shoot), seal);
+    expect(s.marker.canUndo, isFalse);
+  });
+
   testWidgets('put in a video: copies with the edits go into a new project '
       'or one that is there, and the start page gets them', (t) async {
     putPairs(shoot, 2);

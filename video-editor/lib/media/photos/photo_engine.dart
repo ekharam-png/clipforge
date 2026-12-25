@@ -55,6 +55,18 @@ class PhotoEngine {
 
   static String? _library;
 
+  /// [files] of one scene, darker and brighter ones, as one photo (HDR) to
+  /// draw and to save; it is made when it is first asked for. All RAW or all
+  /// JPEG, 2 to [mostTogether].
+  static PhotoFile together(List<PhotoFile> files) => PhotoFile(
+      // (no path has a zero character in it)
+      path: [_hdr, for (final f in files) f.path].join('\x00'),
+      kind: files.first.kind,
+      size: files.fold(0, (sum, f) => sum + f.size),
+      modifiedMs: files.fold(0, (sum, f) => sum + f.modifiedMs));
+  static const _hdr = 'HDR';
+  static const mostTogether = 9;
+
   /// Draws [file] with [edit] so that it fits in [width] x [height].
   /// [side]: how much of the file is used, in pixels of its long side (0:
   /// all of them). [whole]: without crop and straightening. [show]: the
@@ -321,7 +333,7 @@ class _Open {
   final PhotoFrame size;
   void close() => _lib.close(photo);
 
-  /// Gives [use] the bytes of a file, as the engine takes them.
+  /// The bytes of a file, as the engine takes them.
   static T data<T>(String path, T Function(Pointer<Uint8> data, int length) use) {
     // Reading, and nothing else.
     final bytes = File(path).readAsBytesSync();
@@ -334,16 +346,38 @@ class _Open {
     }
   }
 
-  static _Open read(String path, int side) => data(path, (data, n) => using((a) {
+  static _Open read(String path, int side) {
+    final paths = path.split('\x00');
+    if (paths.length > 1) return _together(paths.sublist(1), side);
+    return data(path, (data, n) =>
+        _made((size, out) => _lib.openPhoto(data, n, side, size, out)));
+  }
+
+  static _Open _together(List<String> paths, int side) => using((a) {
+        final files = a<Pointer<Uint8>>(paths.length);
+        final lengths = a<Size>(paths.length);
+        for (final (i, path) in paths.indexed) {
+          final bytes = File(path).readAsBytesSync();
+          files[i] = a<Uint8>(bytes.length + 1)
+            ..asTypedList(bytes.length).setAll(0, bytes);
+          lengths[i] = bytes.length;
+        }
+        return _made((size, out) =>
+            _lib.hdr(files, lengths, paths.length, side, size, out));
+      }, malloc);
+
+  static _Open _made(
+          Pointer<Void> Function(Pointer<Uint32> size, Pointer<_Bytes> out) make) =>
+      using((a) {
         final size = a<Uint32>(2);
         final out = a<_Bytes>();
-        final photo = _lib.openPhoto(data, n, side, size, out);
+        final photo = make(size, out);
         if (photo == nullptr) {
           throw PhotoEngineError(utf8.decode(_take(out), allowMalformed: true));
         }
         return _Open(
             photo, PhotoFrame(size[0].toDouble(), size[1].toDouble()));
-      }));
+      });
 }
 
 Uint8List _take(Pointer<_Bytes> b) {
@@ -356,11 +390,11 @@ Uint8List _take(Pointer<_Bytes> b) {
 // The C interface (native/photo_engine/src/lib.rs) ------------------------------
 
 /// The functions of the engine; every isolate has its own.
-_Functions _lib = const _Functions(_look, _rawSize, _openPhoto, _close, _draw,
+_Functions _lib = const _Functions(_look, _rawSize, _openPhoto, _hdr, _close, _draw,
     _save, _level, _select, _cover, _free);
 
 class _Functions {
-  const _Functions(this.look, this.rawSize, this.openPhoto, this.close,
+  const _Functions(this.look, this.rawSize, this.openPhoto, this.hdr, this.close,
       this.draw, this.save, this.level, this.select, this.cover, this.free);
 
   _Functions.of(DynamicLibrary l)
@@ -371,6 +405,9 @@ class _Functions {
         openPhoto = l.lookupFunction<
             Pointer<Void> Function(Pointer<Uint8>, Size, Uint32, Pointer<Uint32>, Pointer<_Bytes>),
             Pointer<Void> Function(Pointer<Uint8>, int, int, Pointer<Uint32>, Pointer<_Bytes>)>('pe_open'),
+        hdr = l.lookupFunction<
+            Pointer<Void> Function(Pointer<Pointer<Uint8>>, Pointer<Size>, Size, Uint32, Pointer<Uint32>, Pointer<_Bytes>),
+            Pointer<Void> Function(Pointer<Pointer<Uint8>>, Pointer<Size>, int, int, Pointer<Uint32>, Pointer<_Bytes>)>('pe_hdr'),
         close = l.lookupFunction<Void Function(Pointer<Void>), void Function(Pointer<Void>)>('pe_close'),
         draw = l.lookupFunction<
             Int32 Function(Pointer<Void>, Pointer<Uint8>, Size, Pointer<_Draw>, Pointer<_Bytes>),
@@ -391,6 +428,7 @@ class _Functions {
   final int Function() look;
   final int Function(Pointer<Uint8>, int, Pointer<Uint32>, Pointer<_Bytes>) rawSize;
   final Pointer<Void> Function(Pointer<Uint8>, int, int, Pointer<Uint32>, Pointer<_Bytes>) openPhoto;
+  final Pointer<Void> Function(Pointer<Pointer<Uint8>>, Pointer<Size>, int, int, Pointer<Uint32>, Pointer<_Bytes>) hdr;
   final void Function(Pointer<Void>) close;
   final int Function(Pointer<Void>, Pointer<Uint8>, int, Pointer<_Draw>, Pointer<_Bytes>) draw;
   final int Function(Pointer<Void>, Pointer<Uint8>, int, int, int, Pointer<_Bytes>) save;
@@ -443,6 +481,11 @@ external int _rawSize(Pointer<Uint8> data, int length, Pointer<Uint32> size,
     symbol: 'pe_open', assetId: _asset)
 external Pointer<Void> _openPhoto(Pointer<Uint8> data, int length, int side,
     Pointer<Uint32> size, Pointer<_Bytes> out);
+
+@Native<Pointer<Void> Function(Pointer<Pointer<Uint8>>, Pointer<Size>, Size, Uint32, Pointer<Uint32>, Pointer<_Bytes>)>(
+    symbol: 'pe_hdr', assetId: _asset)
+external Pointer<Void> _hdr(Pointer<Pointer<Uint8>> data, Pointer<Size> lengths,
+    int count, int side, Pointer<Uint32> size, Pointer<_Bytes> out);
 
 @Native<Void Function(Pointer<Void>)>(symbol: 'pe_close', assetId: _asset)
 external void _close(Pointer<Void> photo);

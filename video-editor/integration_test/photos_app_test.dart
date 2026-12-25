@@ -23,6 +23,7 @@ import 'package:clipforge/ui/app_prefs.dart';
 import 'package:clipforge/core/build_info.dart';
 import 'package:clipforge/ui/editor/editor_screen.dart';
 import 'package:clipforge/ui/photos/copied_look.dart';
+import 'package:clipforge/media/photos/photo_engine.dart';
 import 'package:clipforge/ui/photos/photo_grid.dart';
 import 'package:clipforge/ui/photos/photo_pane.dart';
 import 'package:clipforge/ui/photos/photo_session.dart';
@@ -770,6 +771,52 @@ void main() {
     await tap(t, find.text('DSC_0002-video.jpg'));
     await shot(t, '62-a-photo-clip');
     expect(copiedLook.value, isNotNull);
+    expect(sealOf(shoot), seal);
+    expect(t.takeException(), isNull);
+  }, timeout: const Timeout(Duration(minutes: 5)));
+
+  testWidgets('HDR', (t) async {
+    final samples = photoSamples();
+    if (samples.isEmpty) return;
+    final shoot = p.join(tmp.path, 'Lake');
+    // One RAW drawn darker and brighter stands for three photos.
+    final raw = samples.singleWhere((f) => p.basename(f.path).startsWith('Z_8_'));
+    final nef = PhotoFile(path: raw.path, kind: PhotoKind.raw, size: 1, modifiedMs: 1);
+    final engine = PhotoEngine();
+    for (final (i, stops) in [0.0, -2.0, 2.0].indexed) {
+      put(shoot, 'BKT_${i + 1}.JPG', await engine.jpeg(nef,
+          PhotoEdit.none.withValue(PhotoAdjust.exposure, stops), side: 0, quality: 95));
+    }
+    await engine.close();
+    final seal = sealOf(shoot);
+    final folders = NextFolder()..next = shoot;
+    await start(t, photosApp(
+        key: const ValueKey('hdr app'), root: tmp.path, prefs: prefs(),
+        bin: FolderBin(p.join(tmp.path, 'bin')), folders: folders));
+    await tap(t, key('start-photos'));
+    await until(t, () => key('photos-open-folder').evaluate().isNotEmpty, 'the Photos page');
+    await tap(t, key('photos-open-folder'));
+    await until(t, () => gridFilled(t), 'the small pictures');
+    session(t).selectAll();
+    await wait(t, 300);
+    await tap(t, key('mark-edits'));
+    final watch = Stopwatch()..start();
+    await tap(t, key('edits-hdr'));
+    await until(t, () => key('hdr-picture').evaluate().isNotEmpty, 'the HDR photo', seconds: 90);
+    time('HDR from three JPEGs of 45 megapixels: ${watch.elapsedMilliseconds} ms');
+    await wait(t, 1500);
+    await shot(t, '70-hdr');
+    folders.next = (Directory(p.join(tmp.path, 'out'))..createSync()).path;
+    await tap(t, key('hdr-save'));
+    await tap(t, key('save-full'));
+    watch.reset();
+    await tap(t, key('save-choose'));
+    await until(t, () => key('save-result').evaluate().isNotEmpty, 'the new file', seconds: 120);
+    time('save it in full: ${watch.elapsedMilliseconds} ms');
+    await tap(t, key('save-ok'));
+    final made = File(p.join(folders.next!, 'BKT_1-HDR.jpg'));
+    expect(made.existsSync(), isTrue);
+    made.copySync(p.join(out.path, 'hdr.jpg'));
     expect(sealOf(shoot), seal);
     expect(t.takeException(), isNull);
   }, timeout: const Timeout(Duration(minutes: 5)));

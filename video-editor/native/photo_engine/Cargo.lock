@@ -896,6 +896,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "lightcraft-merge"
+version = "0.24.0"
+dependencies = [
+ "lightcraft-codecs",
+ "lightcraft-color",
+ "lightcraft-geom",
+ "lightcraft-meta",
+ "lightcraft-raster",
+ "lightcraft-raw",
+ "rayon",
+ "serde",
+ "thiserror",
+]
+
+[[package]]
 name = "lightcraft-meta"
 version = "0.24.0"
 source = "git+https://github.com/storytold/lightcraft?rev=b0e804872fe66b504dd57876efa72abf9391d128#b0e804872fe66b504dd57876efa72abf9391d128"
@@ -1065,6 +1080,7 @@ dependencies = [
  "lightcraft-color",
  "lightcraft-develop",
  "lightcraft-geom",
+ "lightcraft-merge",
  "lightcraft-pipeline",
  "lightcraft-raster",
  "lightcraft-raw",

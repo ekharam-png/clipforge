@@ -27,7 +27,7 @@ pub fn is_raw(bytes: &[u8]) -> bool {
 }
 
 /// Why a RAW file cannot be edited, for the user.
-fn plain(e: &RawError) -> String {
+pub fn plain(e: &RawError) -> String {
     let e = e.to_string();
     if e.contains("High Efficiency") {
         "This RAW file is saved as Nikon High Efficiency, which ClipForge cannot edit yet. \
@@ -63,22 +63,7 @@ pub fn open(bytes: &[u8], max_side: u32) -> Result<Photo, String> {
     raw.opcodes.list3.retain(|o| !o.is_lens_correction());
     let side = if max_side == 0 { usize::MAX } else { max_side as usize };
 
-    // A camera without colors in its files, but measured by LightCraft.
-    if !color::has_matrix(&raw.color)
-        && let Some(c) = raw.metadata.model.as_deref().and_then(|m| spectral::find(raw.metadata.make.as_deref(), m))
-    {
-        let mut tags = raw.color.clone();
-        if c.fill(&mut tags) {
-            raw.color = tags;
-        }
-    }
-    let start = color::camera_transform(&raw, color::as_shot_white_xy(&raw));
-    let wb = raw.wb_multipliers.map_or(start.wb, balanced);
-    let look = camera_picture(bytes, w, h).and_then(|p| Look::fit(&raw, wb, &start.matrix, lens.as_ref(), &p));
-    let (matrix, tone) = match look {
-        Some(l) => (l.matrix, Some(l.tone)),
-        None => (start.matrix, default_raw_camera_tone()),
-    };
+    let Colors { wb, matrix, tone } = colors(&mut raw, bytes, lens.as_ref());
 
     let (mut img, mask) = develop(&mut raw, side, wb)?;
     let white = clipped_white(&matrix);
@@ -109,7 +94,34 @@ pub fn open(bytes: &[u8], max_side: u32) -> Result<Photo, String> {
         ..SourceInfo::default()
     };
     let camera = camera_fields::try_build(&camera_fields::read(bytes)).ok();
-    Ok(Photo { src, info, cache: StageCache::default(), full: (full.0 as u32, full.1 as u32), camera })
+    Ok(Photo { src, info, cache: StageCache::default(), full: (full.0 as u32, full.1 as u32), camera, sensor: true })
+}
+
+/// How the sensor's amounts of light become the camera's picture.
+pub struct Colors {
+    pub wb: [f32; 3],
+    /// Balanced camera RGB to linear Rec.2020.
+    pub matrix: Mat3,
+    pub tone: Option<CameraTone>,
+}
+
+pub fn colors(raw: &mut RawImage, bytes: &[u8], lens: Option<&EmbeddedLens>) -> Colors {
+    // A camera without colors in its files, but measured by LightCraft.
+    if !color::has_matrix(&raw.color)
+        && let Some(c) = raw.metadata.model.as_deref().and_then(|m| spectral::find(raw.metadata.make.as_deref(), m))
+    {
+        let mut tags = raw.color.clone();
+        if c.fill(&mut tags) {
+            raw.color = tags;
+        }
+    }
+    let (w, h) = raw.info().developed_size();
+    let start = color::camera_transform(raw, color::as_shot_white_xy(raw));
+    let wb = raw.wb_multipliers.map_or(start.wb, balanced);
+    match camera_picture(bytes, w, h).and_then(|p| Look::of_raw(raw, wb, &start.matrix, lens, &p)) {
+        Some(l) => Colors { wb, matrix: l.matrix, tone: Some(l.tone) },
+        None => Colors { wb, matrix: start.matrix, tone: default_raw_camera_tone() },
+    }
 }
 
 /// Multipliers of at least 1: a full cell stays full.
@@ -134,7 +146,7 @@ fn develop(raw: &mut RawImage, side: usize, wb: [f32; 3]) -> Result<(Rgb32f, Opt
 
 /// What the file says about its lens, for the picture as the sensor saw it
 /// (after LightCraft's `embedded_lens`).
-fn lens(raw: &RawImage) -> Option<EmbeddedLens> {
+pub fn lens(raw: &RawImage) -> Option<EmbeddedLens> {
     let a = raw.active_area;
     let (aw, ah) = (a.width as f64, a.height as f64);
     let c = raw.crop.clipped(a.width, a.height);
@@ -192,10 +204,10 @@ fn camera_picture(bytes: &[u8], w: usize, h: usize) -> Option<Rgb32f> {
 }
 
 /// The camera's own way with colors and brightness.
-struct Look {
+pub struct Look {
     /// Balanced camera RGB to linear Rec.2020.
-    matrix: Mat3,
-    tone: CameraTone,
+    pub matrix: Mat3,
+    pub tone: CameraTone,
 }
 
 type D3 = [f64; 3];
@@ -205,7 +217,7 @@ fn luma(c: D3) -> f64 {
 }
 
 impl Look {
-    fn fit(raw: &RawImage, wb: [f32; 3], start: &Mat3, lens: Option<&EmbeddedLens>, picture: &Rgb32f) -> Option<Look> {
+    fn of_raw(raw: &RawImage, wb: [f32; 3], start: &Mat3, lens: Option<&EmbeddedLens>, picture: &Rgb32f) -> Option<Look> {
         let (w, h) = raw.info().developed_size();
         let long = w.max(h);
         let k = [8usize, 6, 4, 3, 2].into_iter().find(|k| raw.can_bin(*k) && long / k >= 400);
@@ -217,9 +229,14 @@ impl Look {
             Some(l) => straight(&sensor, l),
             None => sensor,
         };
+        Look::fit(&sensor, wb, start, picture)
+    }
+
+    /// What makes `sensor` (1: full) look like `picture`.
+    pub fn fit(sensor: &Rgb32f, wb: [f32; 3], start: &Mat3, picture: &Rgb32f) -> Option<Look> {
         // Cells of a grid: small differences in place do not matter then.
         const GRID: usize = 150;
-        let a = fit(&sensor, GRID, GRID, Filter::Box);
+        let a = fit(sensor, GRID, GRID, Filter::Box);
         let b = lightcraft_raster::resample::resize(picture, a.width, a.height, Filter::Box);
         let pairs: Vec<(D3, D3)> = a
             .data
@@ -398,7 +415,7 @@ fn chroma(pairs: &[(D3, D3)], m: &Mat3, tone: &CameraTone) -> [f32; 8] {
 }
 
 /// Camera RGB that `m` turns into white: what full cells become.
-fn clipped_white(m: &Mat3) -> [f32; 3] {
+pub fn clipped_white(m: &Mat3) -> [f32; 3] {
     let Some(inverse) = m.inverse() else { return [1.0; 3] };
     let n = inverse.apply([1.0; 3]);
     let k = luma(m.apply([1.0; 3])) / luma(m.apply(n)).max(1e-9);

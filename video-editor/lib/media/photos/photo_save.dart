@@ -35,9 +35,21 @@ enum PhotoSize {
 
 /// One photo to save. The file of it that is edited; [edit] as it is now.
 class PhotoToSave {
-  const PhotoToSave(this.file, this.edit);
+  const PhotoToSave(this.file, this.edit, {this.ownName});
   final PhotoFile file;
   final PhotoEdit edit;
+
+  /// Of a photo that is not one file.
+  final String? ownName;
+
+  /// For the user.
+  String get name => ownName ?? file.name;
+
+  /// Of the new file, without .jpg. One with a name of its own needs no
+  /// "-edited".
+  String fileName(PhotoSize size) => ownName != null && size == PhotoSize.full
+      ? ownName!
+      : '${ownName ?? p.basenameWithoutExtension(file.path)}-${size.ending}';
 }
 
 class SavedPhotos {
@@ -70,7 +82,7 @@ Future<SavedPhotos> savePhotos(
       result.stopped = true;
       break;
     }
-    onProgress?.call(i, photo.file.name);
+    onProgress?.call(i, photo.name);
     try {
       final bytes = await engine.jpeg(photo.file, photo.edit,
           side: size.side, quality: size.quality);
@@ -78,15 +90,12 @@ Future<SavedPhotos> savePhotos(
         result.stopped = true;
         break;
       }
-      result.saved.add(await writeNewFile(
-          dir,
-          '${p.basenameWithoutExtension(photo.file.path)}-${size.ending}',
-          bytes));
+      result.saved.add(await writeNewFile(dir, photo.fileName(size), bytes));
     } on PhotoEngineError catch (e) {
-      result.failed.add((photo.file.name, e.message));
+      result.failed.add((photo.name, e.message));
     } on FileSystemException catch (e) {
       result.failed.add((
-        photo.file.name,
+        photo.name,
         'The new file could not be written'
             '${e.osError == null ? '' : ' (${e.osError!.message})'}.'
       ));

@@ -46,6 +46,7 @@ import '../media/jump_check.dart';
 import '../media/media_api.dart';
 import '../media/photos/photo_desk.dart';
 import '../media/photos/photo_engine.dart';
+import '../media/photos/photo_hdr.dart';
 import '../media/photos/photo_look.dart';
 import '../media/photos/photo_save.dart';
 import '../media/sound_align.dart';

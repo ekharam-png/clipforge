@@ -29,8 +29,13 @@ void main(List<String> args) => build(args, (input, output) async {
       if (target == null) return;
 
       final crate = input.packageRoot.resolve('native/$_name/');
-      for (final f in ['Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'src/lib.rs']) {
+      for (final f in ['Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'hdr_merge/Cargo.toml']) {
         output.dependencies.add(crate.resolve(f));
+      }
+      for (final dir in ['src/', 'hdr_merge/src/']) {
+        for (final f in Directory.fromUri(crate.resolve(dir)).listSync()) {
+          output.dependencies.add(f.uri);
+        }
       }
       final cargo = _tool('cargo');
       if (cargo == null) {

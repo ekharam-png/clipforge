@@ -1718,6 +1718,26 @@ Then choose a folder. ClipForge makes new files there and never writes over a fi
 
 The new files keep the date and the camera, but not the place where the photo was taken. Of a photo with a RAW and a JPEG file, the one you edit is saved.
 
+=== photos-hdr
+title: HDR: one photo from several
+section: Photos
+keywords: hdr, bracket, bracketing, exposure, bright sky, dark, merge photos, combine photos, high dynamic range, window, sunset
+related: photos-edit, photos-save, photos
+
+When a scene is very bright and very dark at once, such as a room with a window or a sunset, one photo cannot show all of it. Take several, darker and brighter ones (on a Nikon with the BKT button or menu), and ClipForge puts them together.
+
+1. Select 2 to 9 photos of the same scene.
+2. Choose **Edits** > **HDR from** (it shows how many photos) at the bottom.
+3. Move the sliders until you like it. **Shadows** and **Highlights** matter most here.
+4. Press **Save…** and choose a size and a folder.
+
+You get one new JPEG with "-HDR" in its name. Your originals stay as they are. When every photo has a RAW file, the RAW files are used, because they hold more; the edits of the photos are not.
+
+- The photos may be moved a little against each other: ClipForge lines them up. A tripod is still better.
+- People, cars or leaves that move are taken from one of the photos.
+- All of them must have the same size and the same way up, and all be RAW or all be JPEG.
+- With many very large photos the new one gets somewhat smaller than they are, so that the computer's memory is enough.
+
 === photos-video
 title: Photos and video together
 section: Photos

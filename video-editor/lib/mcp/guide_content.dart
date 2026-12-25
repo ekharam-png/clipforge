@@ -995,7 +995,7 @@ can be used. The page must be closed for changes, not for looking.
 | `edit_photos` | Edits one photo or many the same way as one undo step, and shows the first before and after. | `adjust` (sliders, absolute), `crop_shape` / `crop_box`, `turn`, `angle`, `auto_level`, `parts` (sky, subject, background, circle, gradient), `spots`, `copy_from`, `edit_file` ("raw" / "jpeg"), `reset` |
 | `mark_photos` | Stars, color, rejected or not, labels, albums, keywords, as one undo step. | `stars`, `color`, `rejected`, `add_labels`, `add_albums`, `add_keywords`; the same with "remove" |
 | `undo_photo_change` | Takes back the last step on the Photos page, or brings it back. The last step can be the owner's own: pass `expected`. | `expected`, `redo` |
-| `save_photos` | New JPEG files with the edits, never over a file and never among the originals; or straight into a video project. | `to_folder`, `size` ("social" 2048 pixels, "full"), `project_id`, `photo_duration_ms` |
+| `save_photos` | New JPEG files with the edits, never over a file and never among the originals; or straight into a video project. | `to_folder`, `size` ("social" 2048 pixels, "full"), `hdr` (2 to 9 photos of one scene, darker and brighter, become one), `project_id`, `photo_duration_ms` |
 ''',
   'troubleshooting': r'''
 # When something does not work

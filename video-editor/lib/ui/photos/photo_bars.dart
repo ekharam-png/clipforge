@@ -22,10 +22,11 @@ class PhotoMarkBar extends StatelessWidget {
       required this.onEdit,
       required this.onSave,
       required this.onVideo,
+      required this.onHdr,
       required this.onSay,
       this.trailing = const []});
   final PhotoSession session;
-  final VoidCallback onEdit, onSave, onVideo;
+  final VoidCallback onEdit, onSave, onVideo, onHdr;
   final ValueChanged<String> onSay;
   final List<Widget> trailing;
 
@@ -106,7 +107,8 @@ class PhotoMarkBar extends StatelessWidget {
               label: const Text('Keywords…'),
             ),
             _EditsMenu(
-                session: s, onEdit: onEdit, onSave: onSave, onVideo: onVideo, onSay: onSay),
+                session: s, onEdit: onEdit, onSave: onSave, onVideo: onVideo,
+                onHdr: onHdr, onSay: onSay),
             ...trailing,
           ],
         ),
@@ -122,9 +124,10 @@ class _EditsMenu extends StatelessWidget {
       required this.onEdit,
       required this.onSave,
       required this.onVideo,
+      required this.onHdr,
       required this.onSay});
   final PhotoSession session;
-  final VoidCallback onEdit, onSave, onVideo;
+  final VoidCallback onEdit, onSave, onVideo, onHdr;
   final ValueChanged<String> onSay;
 
   @override
@@ -170,6 +173,9 @@ class _EditsMenu extends StatelessWidget {
             null, edited ? s.removeEdits : null),
         item('save', Icons.save_alt, 'Save as new JPEG…', 'Ctrl+S', onSave),
         item('video', Icons.movie_outlined, 'Put in a video…', null, onVideo),
+        item('hdr', Icons.hdr_on_outlined,
+            on.length < 2 ? 'HDR from several photos…' : 'HDR from ${photoCount(on.length)}…',
+            null, on.length < 2 ? null : onHdr),
       ],
       builder: (context, menu, _) => TextButton.icon(
         key: const ValueKey('mark-edits'),

@@ -54,7 +54,11 @@ Future<PhotosForVideo?> photosToVideo(BuildContext context, PhotoSession s,
       context: context,
       barrierDismissible: false,
       builder: (_) => SavingPhotos(
-          session: s, photos: photos, dir: dir.path, size: PhotoSize.video));
+          photos: [
+            for (final f in photos) PhotoToSave(s.fileOf(f), s.marksOf(f).edit),
+          ],
+          dir: dir.path,
+          size: PhotoSize.video));
   final saved = result?.saved ?? const <String>[];
   if (result != null && context.mounted &&
       (result.failed.isNotEmpty || saved.isEmpty && !result.stopped)) {

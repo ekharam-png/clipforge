@@ -207,6 +207,12 @@ void main() {
     }
     expect(Directory(to).listSync().map((f) => p.basename(f.path)).toSet(),
         {'DSC_0001-social.jpg', 'DSC_0001-social (2).jpg'});
+    await c.ok('save_photos', {
+      'paths': [photo(1), photo(2)], 'to_folder': to, 'size': 'full', 'hdr': true,
+    });
+    expect(File(p.join(to, 'DSC_0001-HDR.jpg')).existsSync(), isTrue);
+    expect(await c.fails('save_photos', {'paths': [photo(1)], 'to_folder': to, 'hdr': true}),
+        contains('2 to 9'));
     await b.seed('film', name: 'Film', clips: [b.video('a')]);
     final r = await c.ok('save_photos', {
       'paths': [photo(1), photo(2)], 'project_id': 'Film', 'size': 'full', 'photo_duration_ms': 4000,

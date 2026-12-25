@@ -4,6 +4,7 @@
 //!
 //! Every call catches panics, so a broken photo cannot take the app down.
 
+mod hdr;
 mod raw;
 mod select;
 
@@ -35,6 +36,8 @@ pub struct Photo {
     /// Camera, lens, exposure and date: what a saved JPEG gets. No place,
     /// no small picture of the unedited photo.
     camera: Option<Vec<u8>>,
+    /// From RAW files: not sharpened by the camera yet.
+    sensor: bool,
 }
 
 /// What ClipForge keeps for an edited photo (lib/core/photos/photo_edit.dart).
@@ -307,11 +310,11 @@ fn open(bytes: &[u8], max_side: u32) -> Result<Photo, String> {
         native_size: Some((full.0 as usize, full.1 as usize)),
         ..SourceInfo::default()
     };
-    Ok(Photo { src, info, cache: StageCache::default(), full, camera })
+    Ok(Photo { src, info, cache: StageCache::default(), full, camera, sensor: false })
 }
 
 fn draw(p: &Photo, json: &[u8], a: &PeDraw) -> Result<lightcraft_raster::Rgba8, String> {
-    let s = settings(json, p.info.raw)?;
+    let s = settings(json, p.sensor)?;
     let mut r = RenderRequest::fit(a.width.max(1) as usize, a.height.max(1) as usize);
     r.apply_crop = a.whole == 0;
     if a.show > 0 {
@@ -329,7 +332,7 @@ fn draw(p: &Photo, json: &[u8], a: &PeDraw) -> Result<lightcraft_raster::Rgba8, 
 }
 
 fn save(p: &Photo, json: &[u8], side: u32, quality: u8) -> Result<Vec<u8>, String> {
-    let s = settings(json, p.info.raw)?;
+    let s = settings(json, p.sensor)?;
     // Never larger than the photo is.
     let (w, h) = native_output_size(p.full.0 as usize, p.full.1 as usize, &s);
     let k = if side == 0 { 1.0 } else { (f64::from(side) / w.max(h)).min(1.0) };
@@ -443,8 +446,29 @@ pub unsafe extern "C" fn pe_open(data: *const u8, len: usize, max_side: u32, siz
     photo
 }
 
+/// One photo out of `n` of the same scene, darker and brighter ones, as
+/// `pe_open` gives it.
+///
 /// # Safety
-/// `photo` came from `pe_open` and is not used again.
+/// `data` and `lens` hold `n` entries, each as for `pe_open`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pe_hdr(data: *const *const u8, lens: *const usize, n: usize, max_side: u32, size: *mut u32, out: *mut PeBytes) -> *mut Photo {
+    let mut photo = ptr::null_mut();
+    guarded(out, || {
+        let files: Vec<&[u8]> = (0..n).map(|i| unsafe { slice(*data.add(i), *lens.add(i)) }).collect();
+        let p = hdr::merge(&files, max_side)?;
+        unsafe {
+            *size = p.full.0;
+            *size.add(1) = p.full.1;
+        }
+        photo = Box::into_raw(Box::new(p));
+        Ok(())
+    });
+    photo
+}
+
+/// # Safety
+/// `photo` came from `pe_open` or `pe_hdr` and is not used again.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn pe_close(photo: *mut Photo) {
     if !photo.is_null() {

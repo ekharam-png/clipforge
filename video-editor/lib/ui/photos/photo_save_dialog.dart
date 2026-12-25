@@ -23,32 +23,47 @@ Future<void> saveAsJpeg(
         'Nothing to save',
         'This build of ClipForge was made without photo editing.');
   }
+  final one = photos.length == 1;
+  await saveNew(
+      context,
+      [for (final f in photos) PhotoToSave(s.fileOf(f), s.marksOf(f).edit)],
+      system,
+      title: one
+          ? 'Save ${photos.single.title} as a new JPEG'
+          : 'Save ${photoCount(photos.length)} as new JPEGs',
+      originals: [for (final f in photos) ...f.files]);
+}
+
+/// Asks for a size and a folder, and saves. False: not saved.
+Future<bool> saveNew(BuildContext context, List<PhotoToSave> photos,
+    PublishService system,
+    {required String title, required List<PhotoFile> originals}) async {
   final size = await showDialog<PhotoSize>(
-      context: context,
-      builder: (_) => _Question(photos: photos));
-  if (size == null || !context.mounted) return;
+      context: context, builder: (_) => _Question(title: title));
+  if (size == null || !context.mounted) return false;
   _lastSize = size;
 
   String? dir;
   while (dir == null) {
     dir = await system.chooseFolder(
         title: 'Where should the new JPEG files go?');
-    if (dir == null || !context.mounted) return;
-    if (isAmongOriginals(dir, [for (final f in photos) ...f.files])) {
+    if (dir == null || !context.mounted) return false;
+    if (isAmongOriginals(dir, originals)) {
       final here = await showDialog<bool>(
           context: context, builder: (_) => const _AmongOriginals());
-      if (here == null || !context.mounted) return;
+      if (here == null || !context.mounted) return false;
       if (!here) dir = null;
     }
   }
   final result = await showDialog<SavedPhotos>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => SavingPhotos(session: s, photos: photos, dir: dir!, size: size));
-  if (result == null || !context.mounted) return;
+      builder: (_) => SavingPhotos(photos: photos, dir: dir!, size: size));
+  if (result == null || !context.mounted) return false;
   await showDialog<void>(
       context: context,
       builder: (_) => SavedPhotosNote(result: result, of: photos.length, system: system));
+  return result.saved.isNotEmpty;
 }
 
 Future<void> _tell(BuildContext context, String title, String text) =>
@@ -68,8 +83,8 @@ Future<void> _tell(BuildContext context, String title, String text) =>
     );
 
 class _Question extends StatefulWidget {
-  const _Question({required this.photos});
-  final List<Photo> photos;
+  const _Question({required this.title});
+  final String title;
   @override
   State<_Question> createState() => _QuestionState();
 }
@@ -80,9 +95,7 @@ class _QuestionState extends State<_Question> {
   @override
   Widget build(BuildContext context) => AlertDialog(
         key: const ValueKey('save-question'),
-        title: Text(widget.photos.length == 1
-            ? 'Save ${widget.photos.single.title} as a new JPEG'
-            : 'Save ${photoCount(widget.photos.length)} as new JPEGs'),
+        title: Text(widget.title),
         content: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 440),
           child: Column(
@@ -162,12 +175,10 @@ class _AmongOriginals extends StatelessWidget {
 class SavingPhotos extends StatefulWidget {
   const SavingPhotos(
       {super.key,
-      required this.session,
       required this.photos,
       required this.dir,
       required this.size});
-  final PhotoSession session;
-  final List<Photo> photos;
+  final List<PhotoToSave> photos;
   final String dir;
   final PhotoSize size;
   @override
@@ -188,13 +199,9 @@ class _SavingPhotosState extends State<SavingPhotos> {
   Future<void> _run() async {
     // Its memory goes back when all is saved.
     final engine = PhotoEngine();
-    final s = widget.session;
     final result = await savePhotos(
       engine,
-      [
-        for (final f in widget.photos)
-          PhotoToSave(s.fileOf(f), s.marksOf(f).edit),
-      ],
+      widget.photos,
       widget.dir,
       widget.size,
       stop: () => _stop || !mounted,

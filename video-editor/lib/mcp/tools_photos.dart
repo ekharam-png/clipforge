@@ -188,7 +188,10 @@ extension _PhotoTools on ClipForgeTools {
               'Makes new JPEG files of photos with their edits. Never writes '
               'over a file. "social": at most 2048 pixels, for Facebook and '
               'Instagram; "full": every pixel. Can also put them at the end '
-              'of a video project (`project_id`), as photos in the video.',
+              'of a video project (`project_id`), as photos in the video. '
+              'With `hdr` the photos become ONE new photo: for 2 to '
+              '${PhotoEngine.mostTogether} photos of the same scene, taken one after the other '
+              'darker and brighter.',
           properties: {
             'paths': _photoPaths,
             'to_folder': _str('Full path of the folder for the new files. It '
@@ -197,6 +200,9 @@ extension _PhotoTools on ClipForgeTools {
                 'go into a folder of the project.'),
             'size': _str('Default "social"; for a video "full" is made at '
                 'most 3840 pixels.', values: const ['social', 'full']),
+            'hdr': _bool('Put the photos together to one, with the dark and '
+                'the bright parts showing. Their edits are not used. '
+                'Default false.'),
             'project_id': _str('Also add them to this video project.'),
             'photo_duration_ms': _int('In the video: how long each is shown, in ms. '
                 'Default $kDefaultPhotoMs.', min: 100, max: 60000),
@@ -723,16 +729,28 @@ extension _PhotoTools on ClipForgeTools {
           throw ToolError('"$to" is a folder with original photos. Choose '
               'another one, so that new files do not mix with them.');
         }
+        final hdr = a['hdr'] == true;
+        final photos = [for (final d in on) d.photo];
+        if (hdr && (on.length < 2 || on.length > PhotoEngine.mostTogether)) {
+          throw ToolError('hdr needs 2 to ${PhotoEngine.mostTogether} photos of the same scene.');
+        }
         Directory(to).createSync(recursive: true);
-        final result = await savePhotos(
+        Future<SavedPhotos> save(List<PhotoToSave> what) => savePhotos(
           desk.engine,
-          [for (final d in on) PhotoToSave(d.file, d.marks.edit)],
+          what,
           to,
           _s(a, 'size') == 'full' ? (loaded == null ? PhotoSize.full : PhotoSize.video) : PhotoSize.social,
           onProgress: (done, name) =>
-              call.progress(done.toDouble(), total: on.length.toDouble(), message: name),
+              call.progress(done.toDouble(), total: what.length.toDouble(), message: name),
           stop: () => call.isCancelled,
         );
+        final raw = allHave(photos, PhotoKind.raw);
+        var result = await save(hdr
+            ? [hdrOf(photos, hdrStart(), raw: raw)]
+            : [for (final d in on) PhotoToSave(d.file, d.marks.edit)]);
+        if (hdr && raw && result.failed.isNotEmpty && allHave(photos, PhotoKind.jpeg)) {
+          result = await save([hdrOf(photos, hdrStart(), raw: false)]);
+        }
         final text = [
           'Saved ${_count(result.saved.length)} in $to:',
           for (final f in result.saved) '- ${p.basename(f)}',

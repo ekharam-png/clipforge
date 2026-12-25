@@ -10,6 +10,7 @@ import 'package:clipforge/core/photos/photo_edit.dart';
 import 'package:clipforge/core/photos/photo_library.dart';
 import 'package:clipforge/core/photos/photo_scan.dart';
 import 'package:clipforge/media/photos/photo_engine.dart';
+import 'package:clipforge/media/photos/photo_hdr.dart';
 import 'package:clipforge/media/photos/photo_info.dart';
 import 'package:clipforge/media/photos/photo_save.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -276,6 +277,39 @@ void main() {
       }
     }
     expect((await draw(PhotoEdit.none)).width, 600);
+  });
+
+  test('HDR: darker and brighter photos of one scene become one', () async {
+    final files = <PhotoFile>[];
+    for (final (i, stops) in [0.0, -2.0, 2.0].indexed) {
+      files.add(photoFile(put(p.join(tmp.path, 'shoot'), 'B_$i.JPG',
+          await engine.jpeg(big, PhotoEdit.none.withValue(PhotoAdjust.exposure, stops),
+              side: 0, quality: 95))));
+    }
+    final before = sealOf(p.join(tmp.path, 'shoot'));
+    final one = PhotoEngine.together(files);
+    final d = await draw(PhotoEdit.none, file: one);
+    expect((d.width, d.height), (600, 400));
+    // As the middle one, not as the others.
+    final off = [for (final f in files) difference(d, await draw(PhotoEdit.none, file: f))];
+    expect(off[0], lessThan(15), reason: '$off');
+    expect(off[0] * 2, lessThan(off[1]), reason: '$off');
+    expect(off[0] * 2, lessThan(off[2]), reason: '$off');
+    // With the sliders, and saved in every pixel.
+    expect(difference(await draw(hdrStart(), file: one), d), greaterThan(1));
+    final jpeg = await shown(await engine.jpeg(one, hdrStart(), side: 0, quality: 95), 600);
+    expect((jpeg.width, jpeg.height), (600, 400));
+
+    Matcher says(String text) =>
+        throwsA(isA<PhotoEngineError>().having((e) => e.message, 'message', contains(text)));
+    final small = photoFile(put(p.join(tmp.path, 'shoot'), 'S.JPG',
+        await engine.jpeg(big, PhotoEdit.none, side: 300, quality: 95)));
+    before.addAll({for (final e in sealOf(p.join(tmp.path, 'shoot')).entries) if (!before.containsKey(e.key)) e.key: e.value});
+    await expectLater(draw(PhotoEdit.none, file: PhotoEngine.together([big, small])),
+        says('do not have the same size'));
+    await expectLater(draw(PhotoEdit.none, file: PhotoEngine.together([big])),
+        says('2 to ${PhotoEngine.mostTogether} photos'));
+    expect(sealOf(p.join(tmp.path, 'shoot')), before);
   });
 
   test('closing while it draws ends quietly', () async {

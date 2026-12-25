@@ -1604,6 +1604,7 @@ lightcraft-develop 0.24.0
 lightcraft-film 0.24.0
 lightcraft-geom 0.24.0
 lightcraft-inpaint 0.24.0
+lightcraft-merge 0.24.0
 lightcraft-meta 0.24.0
 lightcraft-pipeline 0.24.0
 lightcraft-raster 0.24.0
@@ -4321,6 +4322,7 @@ lightcraft-develop 0.24.0
 lightcraft-film 0.24.0
 lightcraft-geom 0.24.0
 lightcraft-inpaint 0.24.0
+lightcraft-merge 0.24.0
 lightcraft-meta 0.24.0
 lightcraft-pipeline 0.24.0
 lightcraft-raster 0.24.0

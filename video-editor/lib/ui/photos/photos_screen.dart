@@ -19,6 +19,7 @@ import 'photo_cropper.dart';
 import 'photo_edit_panel.dart';
 import 'photo_local.dart';
 import 'photo_grid.dart';
+import 'photo_hdr.dart';
 import 'photo_pane.dart';
 import 'photo_pictures.dart';
 import 'photo_rejects_dialog.dart';
@@ -417,6 +418,13 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
     if (await _readyToLeave() && mounted) Navigator.of(context).pop(video);
   }
 
+  Future<void> _hdr() async {
+    final s = session;
+    if (s == null) return;
+    await makeHdr(context, s, ref.read(publishServiceProvider), _say);
+    _focus.requestFocus();
+  }
+
   void _toggleZoom() {
     if (_cropping && session?.view == PhotoView.edit) return;
     final z = _together || !(session?.rightActive ?? false) ? _zoom : _zoomRight;
@@ -510,6 +518,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
                       onEdit: s.showEdit,
                       onSave: _save,
           onVideo: _toVideo,
+                      onHdr: _hdr,
                       onSay: _say,
                       // Over a large picture they are at the top: a second row
                       // here for some photos would make the picture jump.
