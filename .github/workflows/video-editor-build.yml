@@ -909,7 +909,7 @@ jobs:
           "$py" tool/photos/get_samples.py
           "$py" tool/photos/get_face_model.py
       # GitHub's Macs have no graphics card for media_kit, which then ends the
-      # whole app (exit(1) in its Mac part) as soon as the video editor opens.
+      # whole app (OpenGLHelpers.swift: no pixel format) as the editor opens.
       # This step shows that with an empty video and no Photos page; the
       # photos go into a video there with a stand-in for the player.
       - name: Does the video player start on this machine

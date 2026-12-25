@@ -4471,3 +4471,14 @@ LightCraft's `engine` crate is used: it brings a library, downloads and a UI.
   before and the face list, and cannot be undone. A `photos-damaged-*.json` that was put aside
   before is not touched.
 - Speed here: 0.3 s for each photo, one after the other, in an engine of its own.
+
+### The checks on GitHub's computers (run 58, 25 Dec 2026: all pass on Windows and Mac)
+
+- GitHub's Macs have no graphics card for media_kit: `OpenGLHelpers.swift:25` finds no pixel format
+  and ends the app as soon as the VIDEO EDITOR opens, also with an empty video. A step of its own
+  ("Does the video player start on this machine") shows it; "photos into a video" runs there with a
+  stand-in for the player (`CLIPFORGE_STAND_IN_PLAYER=1`). The real player with photos on a Mac is
+  therefore only checked by hand; on Windows and Linux it is part of the check.
+- Windows: a project file that is open somewhere else at the moment of saving cannot be replaced;
+  the editor then says "Not saved — retry". Seen because the check itself read the file; the editor
+  was left as it is.
