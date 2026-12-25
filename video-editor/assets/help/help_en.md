@@ -1673,17 +1673,17 @@ Press R. Drag the corners or sides, or move the photo inside the frame. Choose a
 Ctrl+Shift+V also gives them the crop. It is one step for undo, however many photos there are.
 
 === photos-parts
-title: Photos: only a part of the picture, spots and skin
+title: Photos: only a part of the picture, spots, copies and skin
 section: Photos
-keywords: mask, masking, local, sky, darken sky, subject, person, background, blur background, bokeh, brush, paint, gradient, circle, radial, selection, select, spot, spots, blemish, pimple, dust, heal, clone, retouch, remove object, skin, smooth, teeth, whiten, eyes, portrait
+keywords: mask, masking, local, sky, darken sky, grass, greener grass, snow, white snow, subject, person, background, blur background, bokeh, brush, paint, gradient, circle, radial, selection, select, spot, spots, blemish, pimple, dust, heal, clone, retouch, remove object, duplicate, duplicate object, copy object, move object, twice, skin, smooth, teeth, whiten, eyes, portrait
 related: photos-edit, photos-save
 
-Press E on a photo to edit it. **Parts (M)** changes only a part of the picture, for example the sky and not the people. **Spots (H)** removes small things.
+Press E on a photo to edit it. **Parts (M)** changes only a part of the picture, for example the sky and not the people. **Spots (H)** removes things, or puts them in twice.
 
 ## A part of the picture
 
 1. Press **Parts (M)** and choose how to pick the part:
-   - **Sky** finds the sky by itself.
+   - **Sky**, **Grass** and **Snow** find it by themselves.
    - **Subject**: drag a box around a person or a thing, and ClipForge finds its outline.
    - **Brush**: paint over the part.
    - **Gradient**: drag from where the change is full to where it ends. Good for a bright horizon.
@@ -1693,7 +1693,7 @@ Press E on a photo to edit it. **Parts (M)** changes only a part of the picture,
 
 **All but this part** turns it around: everything else changes instead. The eye in the list switches a part off, the bin takes it away. A gradient and a circle can be moved by their white points.
 
-ClipForge finds sky and subjects by their colors and edges, on your computer. A subject with the same colors as what is behind it needs help with the brush.
+ClipForge finds sky, grass, snow and subjects by their colors and edges, on your computer. A subject with the same colors as what is behind it needs help with the brush. Green trees can be picked together with grass, and white walls or a bright road with snow: take them away with **Erase**. They are looked for in the photo as it was before you removed or duplicated anything.
 
 ## Ready-made
 
@@ -1701,7 +1701,15 @@ ClipForge finds sky and subjects by their colors and edges, on your computer. A 
 
 ## Spots
 
-Press **Spots (H)** and click a spot: it is covered with a place nearby. Paint over larger things: they are rebuilt from what is around them. Click a removed spot to choose it; then **Try another place**, drag its second circle to choose the place yourself, or press **Bring this spot back**.
+Press **Spots (H)** and click a spot: it is covered with a place nearby. Paint over larger things, a little past their edge: they are rebuilt from what is around them. What sticks out of the paint stays in the photo. Click a removed spot to choose it; then **Try another place**, drag its second circle to choose the place yourself, or press **Bring this spot back**.
+
+## A thing twice
+
+1. Press **Spots (H)**, then **Duplicate**.
+2. Make the brush about as large as the thing with [ and ], and paint over all of it. A copy appears beside it.
+3. Drag the copy to its place. What is right around the thing comes along, so a place that looks alike works best: grass on grass, snow on snow.
+
+**Blend in** gives the copy the light of its new place. **One more copy** adds another, **Take this copy away** removes it. To move a thing, duplicate it first, then press **Remove** and paint over the first one.
 
 With the wheel you zoom in; hold the space bar and drag to move the photo. Parts and spots belong to one photo: Copy and Paste leave them out.
 
@@ -1810,7 +1818,7 @@ When Claude is connected (**Help** > **Connect to Claude…**), you can ask it i
 2. Go back to the start page of ClipForge: Claude changes nothing while the Photos page is open.
 3. Ask Claude. It shows you what it changed, and you see the same edits on the Photos page.
 
-Claude can give stars, colors, labels, albums and keywords, move the sliders, crop, change the sky or the background, remove spots, and save new JPEGs. Ctrl+Z on the Photos page takes back what it did. It cannot change, move or delete your photo files.
+Claude can give stars, colors, labels, albums and keywords, move the sliders, crop, change the sky, grass, snow or the background, remove spots, put a thing in twice, and save new JPEGs. Ctrl+Z on the Photos page takes back what it did. It cannot change, move or delete your photo files.
 
 ## What Claude gets to see
 

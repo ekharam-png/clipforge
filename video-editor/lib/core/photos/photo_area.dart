@@ -1,5 +1,5 @@
-// Parts of a photo with sliders of their own, and removed spots (Photos,
-// phases 3 and 4). Only numbers, like the other edits. Pure Dart.
+// Parts of a photo with sliders of their own, removed spots, and copies of
+// things (Photos, phases 3 and 4). Only numbers, like the other edits. Pure Dart.
 //
 // Places are fractions (0 to 1) of the photo before it is turned, straightened
 // or cropped, so they stay on the same thing whatever happens to the frame.
@@ -12,6 +12,8 @@ import 'photo_edit.dart';
 /// How a part of the photo is chosen.
 enum AreaKind {
   sky('Sky'),
+  grass('Grass'),
+  snow('Snow'),
   subject('Subject'),
   brush('Brush'),
   linear('Gradient'),
@@ -66,7 +68,7 @@ class BrushMark {
   /// x, y, x, y …
   final List<double> points;
 
-  /// Across.
+  /// From the middle to the edge.
   final double size;
 
   /// 0 (a hard edge) to 100.
@@ -131,7 +133,7 @@ class PhotoArea {
   /// How soft the edge of a circle is, 0 to 100.
   final double soft;
 
-  /// sky and subject: what the engine found, as the engine wrote it.
+  /// sky, grass, snow and subject: what the engine found, as the engine wrote it.
   final String? found;
 
   /// Painted by hand; also corrects what was found.
@@ -208,7 +210,8 @@ class PhotoArea {
         ok = [...shape.take(4), _number((j['shape'] as List)[4], -360, 360)];
       case AreaKind.linear || AreaKind.radial:
         return null;
-      case AreaKind.sky || AreaKind.subject when found is! String:
+      case AreaKind.sky || AreaKind.grass || AreaKind.snow || AreaKind.subject
+          when found is! String:
         return null;
       default:
         ok = const [];
@@ -255,16 +258,18 @@ class PhotoArea {
       Object.hashAllUnordered([for (final e in values.entries) (e.key, e.value)]));
 }
 
-/// A spot that is covered with what is around it. Immutable.
+/// A spot that is covered with what is around it, or a copy of a thing.
+/// Immutable.
 class PhotoSpot {
   PhotoSpot(Iterable<double> points,
-      {required this.size, this.soft = 40, this.from, this.fill = false})
+      {required this.size, this.soft = 40, this.from, this.fill = false,
+      this.copy = false, this.blend = false})
       : points = List.unmodifiable([for (final v in points) _digits(v, 5)]);
 
   /// One place, or the way of the brush: x, y, x, y …
   final List<double> points;
 
-  /// Across.
+  /// From the middle to the edge.
   final double size;
   final double soft;
 
@@ -272,31 +277,76 @@ class PhotoSpot {
   /// with one other place.
   final bool fill;
 
+  /// Nothing is removed: what lies [from] away is seen here once more.
+  final bool copy;
+
+  /// A copy that takes on the light and color around its new place.
+  final bool blend;
+
   /// Where the cover comes from, as a way from the spot; null: the engine
   /// looks for a good place.
   final (double, double)? from;
 
-  PhotoSpot withFrom((double, double)? way) =>
-      PhotoSpot(points, size: size, soft: soft, from: way, fill: fill);
-  PhotoSpot withFill(bool v) =>
-      PhotoSpot(points, size: size, soft: soft, from: from, fill: v);
+  PhotoSpot _with({Iterable<double>? points, double? soft,
+          (double, double)? from, bool? fill, bool? blend}) =>
+      PhotoSpot(points ?? this.points,
+          size: size,
+          soft: soft ?? this.soft,
+          from: from ?? this.from,
+          fill: fill ?? this.fill,
+          copy: copy,
+          blend: blend ?? this.blend);
+
+  PhotoSpot withFrom((double, double)? way) => _with(from: way);
+  PhotoSpot withFill(bool v) => _with(fill: v);
+  PhotoSpot withBlend(bool v) => _with(blend: v);
+  PhotoSpot withSoft(double v) => _with(soft: _digits(v.clamp(0, 100), 0));
+
+  /// A copy on another place; it still shows the same thing.
+  PhotoSpot movedBy(double dx, double dy) => _with(
+      points: [for (final (i, v) in points.indexed) v + (i.isEven ? dx : dy)],
+      from: ((from?.$1 ?? 0) - dx, (from?.$2 ?? 0) - dy));
+
+  /// What was painted over in [size], beside itself: where the photo has
+  /// room for it.
+  PhotoSpot beside(PhotoFrame photo) {
+    final long = math.max(photo.width, photo.height);
+    final rx = size * long / photo.width, ry = size * long / photo.height;
+    final xs = [for (var i = 0; i < points.length; i += 2) points[i]];
+    final ys = [for (var i = 1; i < points.length; i += 2) points[i]];
+    final l = xs.reduce(math.min) - rx, r = xs.reduce(math.max) + rx;
+    final t = ys.reduce(math.min) - ry, b = ys.reduce(math.max) + ry;
+    final (w, h) = (r - l, b - t);
+    for (final (dx, dy) in [(w, 0.0), (-w, 0.0), (0.0, h), (0.0, -h)]) {
+      if (l + dx >= 0 && r + dx <= 1 && t + dy >= 0 && b + dy <= 1) {
+        return movedBy(dx, dy);
+      }
+    }
+    // Too large for that: toward the side with more room.
+    return movedBy(l > 1 - r ? -math.max(.05, l) : math.max(.05, 1 - r), 0);
+  }
 
   Map<String, Object?> toJson() => {
         'size': size,
         'soft': soft,
         'points': points,
         if (fill) 'fill': true,
+        if (copy) 'copy': true,
+        if (blend) 'blend': true,
         if (from case (final x, final y)) 'from': [x, y],
       };
 
   static PhotoSpot? fromJson(Object? j) {
     if (j is! Map) return null;
     final points = _points(j['points']), from = _points(j['from']);
-    if (points.isEmpty) return null;
+    final copy = j['copy'] == true;
+    if (points.isEmpty || copy && from.length != 2) return null;
     return PhotoSpot(points,
         size: _number(j['size'], .0005, .5, .02),
         soft: _number(j['soft'], 0, 100, 40),
         fill: j['fill'] == true,
+        copy: copy,
+        blend: j['blend'] == true,
         from: from.length == 2 ? (from[0], from[1]) : null);
   }
 
@@ -308,9 +358,11 @@ class PhotoSpot {
           other.soft == soft &&
           other.from == from &&
           other.fill == fill &&
+          other.copy == copy &&
+          other.blend == blend &&
           sameList(other.points, points);
   @override
-  int get hashCode => Object.hash(size, soft, from, fill, Object.hashAll(points));
+  int get hashCode => Object.hash(size, soft, from, fill, copy, blend, Object.hashAll(points));
 }
 
 /// From the picture on the screen (turned, straightened, cropped) to the

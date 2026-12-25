@@ -1,4 +1,4 @@
-//! Finds the sky, or the thing in a box, by its colors and edges: GrabCut
+//! Finds the sky, grass, snow, or the thing in a box, by its colors and edges: GrabCut
 //! (Rother, Kolmogorov and Blake, 2004) with the maximum flow of Boykov and
 //! Kolmogorov (2004). No trained model and nothing to download; the same
 //! photo and box always give the same answer.
@@ -19,14 +19,26 @@ type V3 = [f32; 3];
 /// Left, top, right, bottom: 0..1 of the photo.
 pub type Bounds = [f64; 4];
 
+#[derive(Clone, Copy, PartialEq)]
+pub enum What {
+    Sky,
+    Inside(Bounds),
+    Grass,
+    Snow,
+}
+
 /// How sure each cell of a `side` x `side` grid over the whole photo is
 /// (above 0: selected); None: nothing was found.
-pub fn select(src: &Rgb32f, around: Option<Bounds>, side: usize) -> Option<Vec<f32>> {
+pub fn select(src: &Rgb32f, what: What, side: usize) -> Option<Vec<f32>> {
     let (w, h, px) = small(src)?;
+    Some(grid(&cells(&px, w, h, what)?, w, h, side))
+}
+
+fn cells(px: &[V3], w: usize, h: usize, what: What) -> Option<Vec<bool>> {
     let n = w * h;
     let label = |f: &dyn Fn(usize, usize) -> bool| (0..n).map(|i| f(i % w, i / w)).collect::<Vec<bool>>();
-    let (mut fg, may) = match around {
-        Some([l, t, r, b]) => {
+    let (mut fg, may) = match what {
+        What::Inside([l, t, r, b]) => {
             let (l, r) = (l.min(r) * w as f64, l.max(r) * w as f64);
             let (t, b) = (t.min(b) * h as f64, t.max(b) * h as f64);
             let inside = label(&|x, y| {
@@ -40,26 +52,28 @@ pub fn select(src: &Rgb32f, around: Option<Bounds>, side: usize) -> Option<Vec<f
             }
             (inside.clone(), inside)
         }
-        None => {
-            let sky = sky_seed(&px, w, h)?;
+        What::Sky => {
+            let sky = sky_seed(px, w, h)?;
             // The lowest strip is never sky: something has to be the ground.
             (sky, label(&|_, y| y < h - (h / 25).max(1)))
         }
+        What::Grass | What::Snow => return ground(px, w, h, what),
     };
-    let edges = Edges::new(&px, w, h);
+    let sky = what == What::Sky;
+    let edges = Edges::new(px, w, h);
     for round in 0..5 {
-        let (front, back) = (Mix::fit(&px, &fg)?, Mix::fit(&px, &fg.iter().map(|v| !v).collect::<Vec<_>>())?);
+        let (front, back) = (Mix::fit(px, &fg)?, Mix::fit(px, &fg.iter().map(|v| !v).collect::<Vec<_>>())?);
         let mut next = edges.cut(|i| {
             if !may[i] {
                 return (0.0, 1e6);
             }
             let (f, b) = (front.cost(px[i]), back.cost(px[i]));
             // (what it costs to call it background, and to call it selected)
-            (b, if around.is_none() { f + low(i / w, h) } else { f })
+            (b, if sky { f + low(i / w, h) } else { f })
         });
-        if around.is_none() {
+        if sky {
             keep_from_top(&mut next, w, h);
-            close_clouds(&px, &mut next, w, h);
+            close_clouds(px, &mut next, w, h);
         }
         if next.iter().filter(|v| **v).count() < n / 400 {
             return None;
@@ -70,8 +84,108 @@ pub fn select(src: &Rgb32f, around: Option<Bounds>, side: usize) -> Option<Vec<f
             break;
         }
     }
+    if sky {
+        leave_peaks(px, &mut fg, w, h);
+    }
     tidy(&mut fg, w, h);
-    Some(grid(&fg, w, h, side))
+    Some(fg)
+}
+
+/// Grass or snow: what has its color, below the sky.
+fn ground(px: &[V3], w: usize, h: usize, what: What) -> Option<Vec<bool>> {
+    let n = w * h;
+    let sky = cells(px, w, h, What::Sky).unwrap_or_else(|| vec![false; n]);
+    let grass = what == What::Grass;
+    let rough = if grass { roughness(px, w, h) } else { Vec::new() };
+    // Above 0: it can be; the more, the surer.
+    let like = |i: usize| -> f32 {
+        if sky[i] {
+            return -1e3;
+        }
+        if grass { grass_like(px[i]) - high(i / w, h) * (0.4 + rough[i]) } else { snow_like(px[i]) }
+    };
+    let like: Vec<f32> = (0..n).map(like).collect();
+    let mut fg = Edges::new(px, w, h).cut(|i| {
+        let l = (like[i] * 12.0).clamp(-60.0, 60.0);
+        (l.max(0.0), (-l).max(0.0))
+    });
+    let (of, size, _) = pieces(&fg, w, h);
+    for (v, p) in fg.iter_mut().zip(&of) {
+        *v &= size[*p] >= n / 1500;
+    }
+    // A few green or white things are no meadow and no snow.
+    if fg.iter().filter(|v| **v).count() < if grass { n / 100 } else { n / 40 } {
+        return None;
+    }
+    tidy(&mut fg, w, h);
+    Some(fg)
+}
+
+/// Green to yellow green, also in the shade: -2 to 2.
+fn grass_like(c: V3) -> f32 {
+    let chroma = c[1].hypot(c[2]);
+    let hue = c[2].atan2(c[1]).to_degrees();
+    let green = (30.0 - (hue - 125.0).abs()) / 10.0;
+    let strong = (chroma / c[0].max(8.0) - 0.14) / 0.06;
+    green.min(strong).clamp(-2.0, 2.0)
+}
+
+/// Bright and without a color, or a little blue in the shade: -2 to 2.
+fn snow_like(c: V3) -> f32 {
+    let light = (c[0] - 62.0) / 8.0;
+    let plain = (11.0 - c[1].hypot(if c[2] < 0.0 { c[2] * 0.6 } else { c[2] })) / 4.0;
+    light.min(plain).clamp(-2.0, 2.0)
+}
+
+/// 0 to 1 from the lower third up to the middle: green there is a tree more
+/// often than a meadow.
+fn high(y: usize, h: usize) -> f32 {
+    ((0.7 - y as f32 / h as f32) / 0.25).clamp(0.0, 1.0)
+}
+
+/// How much light and dark change around each cell: little on a meadow (0),
+/// much in a tree (to 4).
+fn roughness(px: &[V3], w: usize, h: usize) -> Vec<f32> {
+    const R: usize = 4;
+    (0..w * h)
+        .map(|i| {
+            let (x, y) = (i % w, i / w);
+            let (mut s, mut q, mut n) = (0f32, 0f32, 0f32);
+            for yy in y.saturating_sub(R)..(y + R + 1).min(h) {
+                for c in &px[yy * w + x.saturating_sub(R)..yy * w + (x + R + 1).min(w)] {
+                    s += c[0];
+                    q += c[0] * c[0];
+                    n += 1.0;
+                }
+            }
+            (((q / n - (s / n).powi(2)).max(0.0).sqrt() - 3.0) / 1.5).clamp(0.0, 4.0)
+        })
+        .collect()
+}
+
+/// White mountains in front of a blue sky look like its clouds, but they
+/// stand on the ground: they are taken out of `sky`.
+fn leave_peaks(px: &[V3], sky: &mut [bool], w: usize, h: usize) {
+    let blue = |c: V3| c[2] < -5.0;
+    let (all, blues) = px.iter().zip(sky.iter()).filter(|(_, s)| **s).fold((0, 0), |(a, b), (c, _)| (a + 1, b + usize::from(blue(*c))));
+    if blues * 5 < all * 2 {
+        return;
+    }
+    let white: Vec<bool> = px.iter().zip(sky.iter()).map(|(c, s)| *s && !blue(*c) && snow_like(*c) > 0.0).collect();
+    let (of, size, _) = pieces(&white, w, h);
+    // How many of its columns end on the ground, of all it has.
+    let (mut ends, mut stands) = (vec![0usize; size.len()], vec![0usize; size.len()]);
+    for i in 0..w * (h - 1) {
+        if white[i] && !white[i + w] {
+            ends[of[i]] += 1;
+            stands[of[i]] += usize::from(!sky[i + w]);
+        }
+    }
+    for (i, p) in of.iter().enumerate() {
+        if white[i] && stands[*p] * 6 > ends[*p] {
+            sky[i] = false;
+        }
+    }
 }
 
 /// Sky gets less likely toward the bottom of the photo.
@@ -633,7 +747,7 @@ mod tests {
         let disc = |x: usize, y: usize| (x as f32 - 200.0).powi(2) + (y as f32 - 120.0).powi(2) < 3600.0;
         let noise = |x: usize, y: usize| ((x * 7919 + y * 104_729) % 97) as f32 / 97.0 * 0.05;
         let p = picture(400, 260, |x, y| if disc(x, y) { [0.5 + noise(x, y), 0.1, 0.08] } else { [0.1, 0.25 + noise(y, x), 0.12] });
-        let g = select(&p, Some([0.3, 0.15, 0.72, 0.8]), 256).unwrap();
+        let g = select(&p, What::Inside([0.3, 0.15, 0.72, 0.8]), 256).unwrap();
         let wrong = (0..256 * 256).filter(|i| (g[*i] > 0.0) != disc((i % 256) * 400 / 256, (i / 256) * 260 / 256)).count();
         assert!(wrong < 256 * 256 / 100, "{wrong} wrong");
     }
@@ -644,9 +758,33 @@ mod tests {
         let p = picture(400, 260, |x, y| {
             if (y as f32) < hill(x) { [0.3 + y as f32 / 800.0, 0.45 + y as f32 / 900.0, 0.8] } else { [0.06, 0.1, 0.03] }
         });
-        let g = select(&p, None, 256).unwrap();
+        let g = select(&p, What::Sky, 256).unwrap();
         let wrong = (0..256 * 256).filter(|i| (g[*i] > 0.0) != (((i / 256) as f32 * 260.0 / 256.0) < hill((i % 256) * 400 / 256))).count();
         assert!(wrong < 256 * 256 / 60, "{wrong} wrong");
-        assert!(select(&picture(200, 200, |_, y| [0.05, 0.03 + y as f32 / 9000.0, 0.02]), None, 256).is_none());
+        assert!(select(&picture(200, 200, |_, y| [0.05, 0.03 + y as f32 / 9000.0, 0.02]), What::Sky, 256).is_none());
+    }
+
+    #[test]
+    fn grass_and_snow_below_a_sky_and_none_on_a_road() {
+        let below = |ground: [f32; 3]| {
+            picture(400, 260, move |x, y| {
+                let k = 1.0 + ((x * 7919 + y * 104_729) % 97) as f32 / 970.0;
+                match y {
+                    0..100 => [0.3 + y as f32 / 800.0, 0.45 + y as f32 / 900.0, 0.8],
+                    100..160 => [0.09, 0.08, 0.075],
+                    _ => ground.map(|v| v * k),
+                }
+            })
+        };
+        let green = below([0.10, 0.22, 0.04]);
+        let white = below([0.78, 0.80, 0.84]);
+        for (p, what, other) in [(&green, What::Grass, What::Snow), (&white, What::Snow, What::Grass)] {
+            let g = select(p, what, 256).unwrap();
+            let wrong = (0..256 * 256).filter(|i| (g[*i] > 0.0) != ((i / 256) * 260 / 256 >= 160)).count();
+            assert!(wrong < 256 * 256 / 60, "{wrong} wrong");
+            assert!(select(p, other, 256).is_none());
+        }
+        let road = below([0.12, 0.12, 0.12]);
+        assert!(select(&road, What::Grass, 256).is_none() && select(&road, What::Snow, 256).is_none());
     }
 }

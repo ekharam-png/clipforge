@@ -4512,3 +4512,32 @@ Six faults, all fixed; tests in `photos_page_test.dart` ("files change while the
 - Windows: a project file that is open somewhere else at the moment of saving cannot be replaced;
   the editor then says "Not saved — retry". Seen because the check itself read the file; the editor
   was left as it is.
+
+## Photos: grass, snow and duplicating a thing (Dec 2026)
+
+Asked for by the owner after build 158: "masking, remove object, duplicate
+object, gradient, change sky, snow or grass".
+
+- `AreaKind.grass` and `.snow`: `select.rs`, `ground()`. By color, below the
+  sky; green that is high up AND rough is a tree. Known: some trees come along,
+  a white wall or bright concrete counts as snow; dry yellow grass is not found.
+  `leave_peaks`: white mountains before a blue sky are no longer part of Sky.
+- Duplicate: `PhotoSpot.copy`, LightCraft's Clone (`blend`: Heal). `points` is
+  where the copy is SEEN, `from` the way back to the thing; `movedBy` keeps the
+  thing. All spots read the photo as it was before any spot, so a copy may be
+  made before or after the first one is removed, but a copy cannot be copied by
+  painting: "One more copy" does it. Default "As it is": Blend in pulls colors
+  in where the paint ends on the thing itself.
+- Fixed on the way: sizes of brush and spots are RADII in the engine, but the
+  circle on the screen and Claude's `size` took them for the whole width, so
+  twice as much was changed as shown. Saved edits look as before; the circle now
+  tells the truth and the tools start at half the number.
+- Fixed on the way: the engine puts a dot at each point of a stroke and does not
+  join them; a quick hand left gaps. `_grow` fills them.
+- Painted things stay "Rebuild it" by default: compared on seven real things,
+  covering from another place was worse in most. It must be painted past the edge.
+- Known: sky, grass, snow and subject are found in the photo without its spots, so
+  the hole of a removed thing stays unpicked and a copy on grass is picked with it.
+- Not built: another sky put in from a different photo; a copy cut out exactly
+  along its outline, mirrored, or made larger.
+- For looking: `native/photo_engine/tests/local_look.rs`.

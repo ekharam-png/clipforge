@@ -34,6 +34,7 @@ void main() {
         .withSpots([
       PhotoSpot(const [.5, .5], size: .02, from: (.1, -.05)),
       PhotoSpot(const [.5, .5, .6, .6], size: .02, fill: true),
+      PhotoSpot(const [.5, .5], size: .02, from: (.2, .1), copy: true, blend: true),
     ]);
 
     test('go to text and back', () {
@@ -222,6 +223,46 @@ void main() {
 
     test('nonsense for a found part does no harm', () async {
       await draw(darker(const PhotoArea(id: 1, kind: AreaKind.sky, found: '§x')));
+    });
+
+    test('grass and snow are found by themselves', () async {
+      final plain = await draw(PhotoEdit.none);
+      final grass = await engine.select(file, what: AreaKind.grass);
+      expect(grass, isNotNull);
+      final d = await draw(
+          darker(PhotoArea(id: 1, kind: AreaKind.grass, found: grass)));
+      expect(light(d, .1, .8), lessThan(light(plain, .1, .8) * .8));
+      expect(at(d, .8, .3), at(plain, .8, .3));
+      expect(await engine.select(file, what: AreaKind.snow), isNull);
+    });
+
+    test('a thing is seen twice, also turned, moved and after the first one '
+        'is removed', () async {
+      final plain = await draw(PhotoEdit.none);
+      final red = at(plain, .5, .75);
+      final copy = PhotoSpot(const [.5, .75], size: .12, soft: 20, copy: true)
+          .beside(const PhotoFrame(600, 400));
+      expect(copy.points, [closeTo(.74, .001), closeTo(.75, .001)]);
+      expect(copy.from!.$1, closeTo(-.24, .001));
+      final far = copy.movedBy(-.54, 0);
+      for (final turn in [false, true]) {
+        var e = PhotoEdit.none.withSpots([
+          far, PhotoSpot(const [.5, .75], size: .12, fill: true),
+        ]);
+        if (turn) e = e.turnedRight;
+        final d = await draw(e);
+        List<int> there(double x, double y) {
+          final (a, b) = PhotoMap(e, const PhotoFrame(600, 400)).toShown(x, y);
+          return at(d, a, b);
+        }
+
+        for (final (i, v) in there(.2, .75).indexed) {
+          expect(v, closeTo(red[i], 6), reason: 'the copy, $turn');
+        }
+        expect(there(.5, .75)[0], lessThan(red[0] - 60), reason: 'removed');
+      }
+      expect(at(await draw(PhotoEdit.none.withSpots([far.withBlend(true)])),
+          .5, .75), red);
     });
 
     test('a spot is covered, from a place that can be changed', () async {

@@ -52,7 +52,7 @@ class LocalTool extends ChangeNotifier {
 
   /// The brush works on the chosen part.
   bool painting = false, erase = false;
-  double size = .08, soft = 50;
+  double size = .04, soft = 50;
 
   /// Paint the chosen part red; null: while nothing is done to it.
   bool? red;
@@ -61,7 +61,13 @@ class LocalTool extends ChangeNotifier {
   bool sliding = false;
 
   int? spot;
-  double spotSize = .02;
+
+  /// On the page for spots: things are put in once more, not removed.
+  bool copying = false;
+  double _coverSize = .01, _copySize = .04;
+  double get spotSize => copying ? _copySize : _coverSize;
+  set spotSize(double v) => copying ? _copySize = v : _coverSize = v;
+  double get spotMost => copying ? .25 : .1;
 
   /// The engine is looking for something.
   bool busy = false;
@@ -100,9 +106,9 @@ class LocalTool extends ChangeNotifier {
   void resize(bool larger) => set(() {
         final k = larger ? 1.2 : 1 / 1.2;
         if (page == LocalPage.spots) {
-          spotSize = (spotSize * k).clamp(.003, .2);
+          spotSize = (spotSize * k).clamp(.0015, spotMost);
         } else {
-          size = (size * k).clamp(.005, .5);
+          size = (size * k).clamp(.0025, .25);
         }
       });
 
@@ -112,7 +118,11 @@ class LocalTool extends ChangeNotifier {
         AreaKind.subject => recipe?.how ?? 'Drag a box around it.',
         AreaKind.linear => 'Drag from where it is full to where it ends.',
         AreaKind.radial => 'Drag from the middle outward.',
-        _ when page == LocalPage.spots => 'Click a spot, or paint over it.',
+        _ when page == LocalPage.spots && copying =>
+          'Paint over the thing you want twice, a little past its edge. Then '
+              'drag the copy to its place.',
+        _ when page == LocalPage.spots => 'Click a spot. Paint over a larger '
+            'thing, a little past its edge.',
         _ when painting => recipe?.how ??
             (erase ? 'Paint what to take away.' : 'Paint what to add.'),
         _ => null,
@@ -135,7 +145,7 @@ class LocalWork {
 
   void start(AreaKind kind, [AreaRecipe? recipe]) {
     switch (kind) {
-      case AreaKind.sky:
+      case AreaKind.sky || AreaKind.grass || AreaKind.snow:
         unawaited(_find(kind, null, recipe));
       case AreaKind.brush:
         unawaited(_add(PhotoArea(
@@ -169,16 +179,17 @@ class LocalWork {
     tool.set(() => tool.busy = true);
     String? found;
     try {
-      found = await session.engine.select(session.fileOf(photo), around: around);
+      found = await session.engine.select(session.fileOf(photo),
+          what: kind, around: around);
     } on PhotoEngineError {
       // Said below.
     }
     tool.set(() => tool.busy = false);
     if (!_still || tool.page != LocalPage.areas) return;
     if (found == null) {
-      say(kind == AreaKind.sky
-          ? 'No sky was found in this photo. Paint it with the brush, or use '
-              'a gradient.'
+      say(kind != AreaKind.subject
+          ? 'No ${kind.name} was found in this photo. Paint it with the '
+              'brush, or use a gradient.'
           : 'Nothing stands out in this box. Try a box closer around it, or '
               'use the brush.');
       return;
@@ -201,6 +212,13 @@ class LocalWork {
         final way = await _placeFor(edit.withSpots([...edit.spots, spot]), n);
         await change('Remove a spot',
             (e) => e.withSpots([...e.spots, spot.withFrom(way)]));
+        if (_still) tool.set(() => tool.spot = n);
+      });
+
+  /// Puts what was painted over in once more, beside itself.
+  Future<void> addCopy(PhotoSpot copy) => _queue = _queue.then((_) async {
+        final n = edit.spots.length;
+        await change('Duplicate', (e) => e.withSpots([...e.spots, copy]));
         if (_still) tool.set(() => tool.spot = n);
       });
 
@@ -231,7 +249,8 @@ class LocalWork {
     if (tool.page == LocalPage.spots) {
       final i = tool.spot;
       if (i == null || i >= edit.spots.length) return false;
-      unawaited(change('Keep a spot', (e) => e.withSpots([
+      unawaited(change(
+          edit.spots[i].copy ? 'Take the copy away' : 'Keep a spot', (e) => e.withSpots([
             for (final (n, s) in e.spots.indexed) if (n != i) s,
           ])));
       tool.set(() => tool.spot = null);
@@ -347,7 +366,22 @@ class _LocalOverlayState extends State<LocalOverlay> {
     return null;
   }
 
-  double _spotRadius(PhotoSpot s) => math.max(5, s.size * _long / 2);
+  double _spotRadius(PhotoSpot s) => math.max(5, s.size * _long);
+
+  /// Around the thing that was copied ([source]) or its copy.
+  Rect _copyBox(PhotoSpot s, {bool source = false}) {
+    final (dx, dy) = source ? s.from! : (0.0, 0.0);
+    final all = [
+      for (var k = 0; k < s.points.length; k += 2)
+        _screen(s.points[k] + dx, s.points[k + 1] + dy),
+    ];
+    return all
+        .map((o) => Rect.fromCircle(center: o, radius: _spotRadius(s)))
+        .reduce((a, b) => a.expandToInclude(b));
+  }
+
+  /// The place that was pressed, when a copy is dragged.
+  (double, double)? _grabbed;
 
   bool _begin(Offset at) {
     final tool = _tool, edit = widget.edit;
@@ -356,6 +390,24 @@ class _LocalOverlayState extends State<LocalOverlay> {
       return false;
     }
     _handle = null;
+    if (tool.page == LocalPage.spots && tool.copying) {
+      final all = [
+        for (final (i, s) in edit.spots.indexed)
+          if (s.copy && _copyBox(s).contains(at)) i,
+      ];
+      if (all.isNotEmpty) {
+        // The chosen one, or the one on top.
+        final i = all.contains(tool.spot) ? tool.spot! : all.last;
+        tool.set(() => tool.spot = i);
+        _handle = i;
+        _grabbed = _photo(at);
+        return true;
+      }
+      final (x, y) = _photo(at);
+      _path = [x, y];
+      setState(() {});
+      return true;
+    }
     if (tool.page == LocalPage.spots) {
       if (tool.spot case final i? when i < edit.spots.length) {
         final s = edit.spots[i];
@@ -368,7 +420,7 @@ class _LocalOverlayState extends State<LocalOverlay> {
         }
       }
       for (final (i, s) in edit.spots.indexed) {
-        if ((_screen(s.points[0], s.points[1]) - at).distance <= _spotRadius(s)) {
+        if (!s.copy && (_screen(s.points[0], s.points[1]) - at).distance <= _spotRadius(s)) {
           tool.set(() => tool.spot = i);
           return true;
         }
@@ -416,7 +468,11 @@ class _LocalOverlayState extends State<LocalOverlay> {
         final (x, y) = _photo(at);
         _draft(_done.withSpots([
           for (final (i, o) in _done.spots.indexed)
-            i == h ? s.withFrom((x - s.points[0], y - s.points[1])) : o,
+            i != h
+                ? o
+                : s.copy
+                    ? s.movedBy(x - _grabbed!.$1, y - _grabbed!.$2)
+                    : s.withFrom((x - s.points[0], y - s.points[1])),
         ]));
       } else if (_grow(at, tool.spotSize)) {
         setState(() {});
@@ -437,9 +493,14 @@ class _LocalOverlayState extends State<LocalOverlay> {
     final path = _path;
     if (path == null) return false;
     final last = _screen(path[path.length - 2], path.last);
-    if ((at - last).distance < math.max(2, size * _long / 12)) return false;
-    final (x, y) = _photo(at);
-    path.addAll([x, y]);
+    final way = (at - last).distance;
+    if (way < math.max(2, size * _long / 6)) return false;
+    // The engine draws a dot at each point: a quick hand leaves no gaps.
+    final steps = (way / math.max(2, size * _long / 3)).ceil();
+    for (var i = 1; i <= steps; i++) {
+      final (x, y) = _photo(Offset.lerp(last, at, i / steps)!);
+      path.addAll([x, y]);
+    }
     return true;
   }
 
@@ -455,7 +516,14 @@ class _LocalOverlayState extends State<LocalOverlay> {
     if (from != null && to != null) return _made(from, to);
     if (tool.page == LocalPage.spots) {
       if (handle != null) {
-        await session.commitDraft(work.photo, 'Move the cover');
+        // (only pressed, not dragged: it is chosen)
+        if (session.draft.value != null) {
+          await session.commitDraft(work.photo,
+              tool.copying ? 'Move the copy' : 'Move the cover');
+        }
+      } else if (path != null && tool.copying) {
+        await work.addCopy(PhotoSpot(path,
+            size: tool.spotSize, soft: 30, copy: true).beside(widget.size));
       } else if (path != null) {
         await work.addSpot(PhotoSpot(path,
             size: tool.spotSize, fill: path.length > 2));
@@ -549,7 +617,7 @@ class _LocalOverlayState extends State<LocalOverlay> {
                 painter: _LocalPainter(
                   mouse: _mouse,
                   brush: brush
-                      ? (spots ? tool.spotSize : tool.size) * _long / 2
+                      ? (spots ? tool.spotSize : tool.size) * _long
                       : null,
                   soft: spots ? 0 : tool.soft,
                   erase: tool.erase && !spots,
@@ -558,10 +626,19 @@ class _LocalOverlayState extends State<LocalOverlay> {
                       : _handles(edit.area(tool.area)!),
                   kind: tool.making ?? edit.area(tool.area)?.kind,
                   drag: _from == null ? null : (_from!, _to!),
-                  spots: [
-                    if (spots)
+                  copies: [
+                    if (spots && tool.copying)
                       for (final (i, s) in edit.spots.indexed)
-                        (
+                        if (s.copy)
+                          (_copyBox(s), i == tool.spot
+                              ? _copyBox(s, source: true)
+                              : null),
+                  ],
+                  spots: [
+                    if (spots && !tool.copying)
+                      for (final (i, s) in edit.spots.indexed)
+                        if (!s.copy) (
+                          false,
                           [
                             for (var k = 0; k < s.points.length; k += 2)
                               _screen(s.points[k], s.points[k + 1]),
@@ -575,11 +652,12 @@ class _LocalOverlayState extends State<LocalOverlay> {
                         ),
                     if (spots && _path != null)
                       (
+                        true,
                         [
                           for (var k = 0; k < _path!.length; k += 2)
                             _screen(_path![k], _path![k + 1]),
                         ],
-                        tool.spotSize * _long / 2,
+                        tool.spotSize * _long,
                         true,
                         null,
                       ),
@@ -592,13 +670,13 @@ class _LocalOverlayState extends State<LocalOverlay> {
       });
 }
 
-typedef _SpotMark = (List<Offset> way, double radius, bool chosen, Offset? from);
+typedef _SpotMark = (bool now, List<Offset> way, double radius, bool chosen, Offset? from);
 
 class _LocalPainter extends CustomPainter {
   _LocalPainter(
       {required this.mouse, required this.brush, required this.soft,
       required this.erase, required this.handles, required this.kind,
-      required this.drag, required this.spots})
+      required this.drag, required this.spots, required this.copies})
       : super(repaint: mouse);
   final ValueNotifier<Offset?> mouse;
   final double? brush;
@@ -608,6 +686,9 @@ class _LocalPainter extends CustomPainter {
   final AreaKind? kind;
   final (Offset, Offset)? drag;
   final List<_SpotMark> spots;
+
+  /// Around each copy; for the chosen one also around what it shows.
+  final List<(Rect, Rect?)> copies;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -671,12 +752,29 @@ class _LocalPainter extends CustomPainter {
         ..drawCircle(h, 7, Paint()..color = const Color(0x99000000))
         ..drawCircle(h, 5.5, Paint()..color = Colors.white);
     }
-    for (final (way, r, chosen, from) in spots) {
+    for (final (at, source) in copies) {
+      RRect round(Rect r) => RRect.fromRectAndRadius(r, const Radius.circular(8));
+      if (source != null) {
+        both((p) => canvas
+          ..drawLine(source.center, at.center, p)
+          ..drawRRect(round(source), p));
+        canvas.drawRRect(round(at), Paint()
+          ..style = PaintingStyle.stroke
+          ..color = AppColors.accent
+          ..strokeWidth = 2.5);
+      } else {
+        both((p) => canvas.drawRRect(round(at), p));
+      }
+    }
+    for (final (now, way, r, chosen, from) in spots) {
       if (way.length == 1) {
         both((p) => canvas.drawCircle(way.single, r, p));
       } else {
         final path = Path()..addPolygon(way, false);
-        for (final (w, c) in [(r * 2, const Color(0x55FFFFFF)), (1.5, Colors.white)]) {
+        for (final (w, c) in [
+          // (what is done stays free to be looked at)
+          if (now) (r * 2, const Color(0x55FFFFFF)), (1.5, Colors.white),
+        ]) {
           canvas.drawPath(
               path,
               Paint()
@@ -784,6 +882,8 @@ class LocalPanel extends StatelessWidget {
         child: Wrap(spacing: 6, runSpacing: 6, children: [
           for (final (kind, icon) in const [
             (AreaKind.sky, Icons.cloud_outlined),
+            (AreaKind.grass, Icons.grass),
+            (AreaKind.snow, Icons.ac_unit),
             (AreaKind.subject, Icons.person_outline),
             (AreaKind.brush, Icons.brush_outlined),
             (AreaKind.linear, Icons.gradient),
@@ -892,10 +992,10 @@ class LocalPanel extends StatelessWidget {
         PlainSlider(
           key: const ValueKey('brush-size'),
           label: 'Brush size ([ and ])',
-          value: math.sqrt(tool.size / .5),
-          show: '${(tool.size * 100).toStringAsFixed(tool.size < .1 ? 1 : 0)} %',
+          value: math.sqrt(tool.size / .25),
+          show: '${(tool.size * 200).toStringAsFixed(tool.size < .05 ? 1 : 0)} %',
           onChanged: (v) =>
-              tool.set(() => tool.size = math.max(.005, v * v * .5)),
+              tool.set(() => tool.size = math.max(.0025, v * v * .25)),
         ),
         PlainSlider(
           key: const ValueKey('brush-soft'),
@@ -953,29 +1053,56 @@ class LocalPanel extends StatelessWidget {
   List<Widget> _spots(BuildContext context) {
     final i = tool.spot;
     final spot = i == null || i >= edit.spots.length ? null : edit.spots[i];
+    final gone = edit.spots.where((s) => !s.copy).length;
     return [
-      _title(context, 'Remove spots'),
+      _title(context, 'Remove or duplicate'),
+      Padding(
+        padding: _side,
+        child: Wrap(spacing: 6, children: [
+          for (final (key, label, icon, copying) in const [
+            ('remove', 'Remove', Icons.healing_outlined, false),
+            ('copy', 'Duplicate', Icons.copy_outlined, true),
+          ])
+            ChoiceChip(
+              key: ValueKey('spots-$key'),
+              visualDensity: VisualDensity.compact,
+              avatar: Icon(icon, size: 16),
+              showCheckmark: false,
+              label: Text(label),
+              selected: tool.copying == copying,
+              onSelected: (_) => tool.set(() {
+                tool.spot = null;
+                tool.copying = copying;
+              }),
+            ),
+        ]),
+      ),
       _hint(context),
       PlainSlider(
         key: const ValueKey('spot-size'),
         label: 'Size ([ and ])',
-        value: math.sqrt(tool.spotSize / .2),
-        show: '${(tool.spotSize * 100).toStringAsFixed(1)} %',
+        value: math.sqrt(tool.spotSize / tool.spotMost),
+        show: '${(tool.spotSize * 200).toStringAsFixed(1)} %',
         onChanged: (v) =>
-            tool.set(() => tool.spotSize = math.max(.003, v * v * .2)),
+            tool.set(() =>
+                tool.spotSize = math.max(.0015, v * v * tool.spotMost)),
       ),
       Padding(
         padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
         child: Text(
             key: const ValueKey('spot-count'),
-            switch (edit.spots.length) {
+            switch (tool.copying ? edit.spots.length - gone : gone) {
+              0 when tool.copying => 'No copy yet.',
+              1 when tool.copying => '1 copy.',
+              final n when tool.copying => '$n copies.',
               0 => 'Nothing removed yet.',
               1 => '1 spot removed.',
               final n => '$n spots removed.',
             },
             style: const TextStyle(color: AppColors.textDim, fontSize: 13)),
       ),
-      if (spot != null) ...[
+      if (spot != null && spot.copy) ..._copy(context, i!, spot),
+      if (spot != null && !spot.copy) ...[
         _title(context, 'The chosen spot'),
         Padding(
           padding: _side,
@@ -1013,6 +1140,52 @@ class LocalPanel extends StatelessWidget {
           ),
         ),
       ],
+    ];
+  }
+
+  List<Widget> _copy(BuildContext context, int i, PhotoSpot copy) {
+    final s = work.session;
+    PhotoEdit put(PhotoEdit e, PhotoSpot c) => e.withSpots(
+        [for (final (n, o) in e.spots.indexed) n == i ? c : o]);
+    Widget button(String key, String label, VoidCallback run) => Padding(
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+          child: OutlinedButton(
+              key: ValueKey(key), onPressed: run, child: Text(label)),
+        );
+    return [
+      _title(context, 'The chosen copy'),
+      Padding(
+        padding: _side,
+        child: Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final blend in [false, true])
+            ChoiceChip(
+              key: ValueKey(blend ? 'copy-blend' : 'copy-exact'),
+              visualDensity: VisualDensity.compact,
+              showCheckmark: false,
+              label: Text(blend ? 'Blend in' : 'As it is'),
+              tooltip: blend
+                  ? 'Takes on the light and color of its new place'
+                  : 'The same colors as the first one',
+              selected: copy.blend == blend,
+              onSelected: (_) => work.changeSpot(i,
+                  blend ? 'Blend in' : 'As it is', (c) => c.withBlend(blend)),
+            ),
+        ]),
+      ),
+      PlainSlider(
+        key: const ValueKey('copy-soft'),
+        label: 'Soft edge',
+        value: copy.soft / 100,
+        show: '${copy.soft.round()}',
+        onChanged: (v) => s.draft.value =
+            put(edit, copy.withSoft(v * 100)).withLook(PhotoEngine.look),
+        onDone: () => s.commitDraft(work.photo, 'Soft edge'),
+      ),
+      button('copy-again', 'One more copy', () async {
+        final size = await s.frameOf(s.fileOf(work.photo));
+        if (size != null) unawaited(work.addCopy(copy.beside(size)));
+      }),
+      button('copy-remove', 'Take this copy away', work.remove),
     ];
   }
 }

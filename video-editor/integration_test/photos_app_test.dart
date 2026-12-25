@@ -1010,6 +1010,8 @@ void main() {
     photo('1 field', 'Z_7_2');
     photo('2 table', 'Z_6_3');
     photo('3 road', 'D3100');
+    photo('4 dog', 'D70_');
+    photo('5 mountain', 'E5700');
     final seal = sealOf(shoot);
     final folders = NextFolder()..next = shoot;
     await start(t, photosApp(
@@ -1102,6 +1104,49 @@ void main() {
     await until(t, () => edit().spots.length == 2 && sharp(), 'a rebuilt place');
     time('rebuild a place: ${watch.elapsedMilliseconds} ms');
     await shot(t, '45-spots');
+
+    await press(t, LogicalKeyboardKey.arrowRight);
+    await until(t, sharp, 'the fourth photo');
+    await see('spots-copy');
+    watch.reset();
+    await drag([
+      (.18, .60), (.26, .70), (.20, .78), (.22, .60), (.28, .50), (.36, .50), //
+      (.32, .62), (.39, .66), (.40, .82), (.32, .86), (.32, .70), (.26, .84),
+    ]);
+    await until(t, () => edit().spots.length == 1 && sharp(), 'the copy');
+    time('duplicate: ${watch.elapsedMilliseconds} ms');
+    final c = edit().spots.single.points;
+    await drag([(c[0], c[1]), (c[0] + .12, c[1] + .02)]);
+    await until(t, () => edit().spots.single.points.first != c.first && sharp(), 'the moved copy');
+    await shot(t, '46-duplicate');
+    await see('spots-remove');
+    for (var i = 0; i < 8; i++) {
+      await press(t, LogicalKeyboardKey.bracketRight);
+    }
+    await drag([
+      (.17, .60), (.24, .70), (.21, .76), (.20, .62), (.27, .50), (.36, .49), //
+      (.40, .66), (.40, .82), (.33, .86), (.33, .60), (.26, .62), (.31, .92),
+      (.21, .86), (.18, .76), (.40, .86), (.50, .90),
+    ]);
+    await until(t, () => edit().spots.length == 2 && sharp(), 'the first one gone');
+    await shot(t, '47-moved');
+
+    for (final (kind, name) in [('grass', '48-grass'), ('snow', '49-snow')]) {
+      if (kind == 'snow') await press(t, LogicalKeyboardKey.arrowRight);
+      await press(t, LogicalKeyboardKey.keyM);
+      if (key('area-new-$kind').evaluate().isEmpty) await press(t, LogicalKeyboardKey.keyM);
+      await until(t, sharp, 'the photo');
+      final before = edit().areas.length;
+      watch.reset();
+      await see('area-new-$kind');
+      if (samples.isEmpty) {
+        await wait(t, 1500);
+        continue;
+      }
+      await until(t, () => edit().areas.length > before && sharp(), kind);
+      time('find $kind: ${watch.elapsedMilliseconds} ms');
+      await shot(t, name);
+    }
 
     // Saved as shown, and the originals stay as they were.
     final to = p.join(tmp.path, 'new');

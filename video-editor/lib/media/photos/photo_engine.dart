@@ -13,6 +13,7 @@ import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 
 import '../../core/photos/face_match.dart';
+import '../../core/photos/photo_area.dart';
 import '../../core/photos/photo_edit.dart';
 import '../../core/photos/photo_scan.dart';
 
@@ -99,10 +100,11 @@ class PhotoEngine {
   Future<double?> level(PhotoFile file, PhotoEdit edit) =>
       _ask((file: file.path, stamp: file.stamp, edit: edit));
 
-  /// The thing inside [around] (null: the sky) in [file], for
+  /// The sky, grass or snow in [file], or the thing inside [around], for
   /// PhotoArea.found; null when there is none.
-  Future<String?> select(PhotoFile file, {CropBox? around}) =>
-      _ask((file: file.path, stamp: file.stamp, around: around));
+  Future<String?> select(PhotoFile file,
+          {AreaKind what = AreaKind.sky, CropBox? around}) =>
+      _ask((file: file.path, stamp: file.stamp, what: what, around: around));
 
   /// A good place to cover the spot [index] of [edit] from, as a way from
   /// the spot; not the one it has now.
@@ -322,7 +324,7 @@ class _OpenPhotos {
           final angle = _lib.level(p.photo, json, n);
           return angle.isFinite ? angle : null;
         });
-      case (file: String path, stamp: String stamp, around: CropBox? around):
+      case (file: String path, stamp: String stamp, what: AreaKind what, around: CropBox? around):
         final p = _get(path, stamp, 1600);
         return using((a) {
           Pointer<Double> box = nullptr;
@@ -330,7 +332,16 @@ class _OpenPhotos {
             box = a<Double>(4)..asTypedList(4).setAll(0, around.toJson());
           }
           final out = a<_Bytes>();
-          final ok = _lib.select(p.photo, box, out);
+          final ok = _lib.select(
+              p.photo,
+              switch (what) {
+                _ when around != null => 1,
+                AreaKind.grass => 2,
+                AreaKind.snow => 3,
+                _ => 0,
+              },
+              box,
+              out);
           final text = utf8.decode(_take(out), allowMalformed: true);
           if (ok == 0) throw PhotoEngineError(text);
           return text.isEmpty ? null : text;
@@ -480,8 +491,8 @@ class _Functions {
         level = l.lookupFunction<Double Function(Pointer<Void>, Pointer<Uint8>, Size),
             double Function(Pointer<Void>, Pointer<Uint8>, int)>('pe_level'),
         select = l.lookupFunction<
-            Int32 Function(Pointer<Void>, Pointer<Double>, Pointer<_Bytes>),
-            int Function(Pointer<Void>, Pointer<Double>, Pointer<_Bytes>)>('pe_select'),
+            Int32 Function(Pointer<Void>, Uint32, Pointer<Double>, Pointer<_Bytes>),
+            int Function(Pointer<Void>, int, Pointer<Double>, Pointer<_Bytes>)>('pe_select'),
         cover = l.lookupFunction<
             Int32 Function(Pointer<Void>, Pointer<Uint8>, Size, Uint32, Pointer<Double>),
             int Function(Pointer<Void>, Pointer<Uint8>, int, int, Pointer<Double>)>('pe_cover'),
@@ -502,7 +513,7 @@ class _Functions {
   final int Function(Pointer<Void>, Pointer<Uint8>, int, Pointer<_Draw>, Pointer<_Bytes>) draw;
   final int Function(Pointer<Void>, Pointer<Uint8>, int, int, int, Pointer<_Bytes>) save;
   final double Function(Pointer<Void>, Pointer<Uint8>, int) level;
-  final int Function(Pointer<Void>, Pointer<Double>, Pointer<_Bytes>) select;
+  final int Function(Pointer<Void>, int, Pointer<Double>, Pointer<_Bytes>) select;
   final int Function(Pointer<Void>, Pointer<Uint8>, int, int, Pointer<Double>) cover;
   final Pointer<Void> Function(Pointer<Uint8>, int, Pointer<_Bytes>) openFaces;
   final void Function(Pointer<Void>) closeFaces;
@@ -575,9 +586,9 @@ external int _save(Pointer<Void> photo, Pointer<Uint8> json, int length,
 @Native<Double Function(Pointer<Void>, Pointer<Uint8>, Size)>(symbol: 'pe_level', assetId: _asset)
 external double _level(Pointer<Void> photo, Pointer<Uint8> json, int length);
 
-@Native<Int32 Function(Pointer<Void>, Pointer<Double>, Pointer<_Bytes>)>(
+@Native<Int32 Function(Pointer<Void>, Uint32, Pointer<Double>, Pointer<_Bytes>)>(
     symbol: 'pe_select', assetId: _asset)
-external int _select(Pointer<Void> photo, Pointer<Double> around, Pointer<_Bytes> out);
+external int _select(Pointer<Void> photo, int what, Pointer<Double> around, Pointer<_Bytes> out);
 
 @Native<Int32 Function(Pointer<Void>, Pointer<Uint8>, Size, Uint32, Pointer<Double>)>(
     symbol: 'pe_cover', assetId: _asset)

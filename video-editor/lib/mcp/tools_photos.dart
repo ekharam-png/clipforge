@@ -89,7 +89,8 @@ extension _PhotoTools on ClipForgeTools {
               'Edits one photo or many the same way, as ONE undo step, and '
               'shows you the first one before and after. Light and color '
               '(`adjust`), crop, turning, straightening, parts of the photo '
-              'with sliders of their own (`parts`), spots to remove (`spots`). '
+              'with sliders of their own (`parts`), spots to remove (`spots`), '
+              'things to put in twice (`copies`). '
               'The user sees the same edits on the Photos page and can change '
               'or undo them there. Places are fractions (0..1) from the left '
               'and the top of the picture as look_at_photos shows it. Start '
@@ -116,7 +117,7 @@ extension _PhotoTools on ClipForgeTools {
               'items': {'type': 'object'},
               'description': 'New parts of the photo, each {kind, adjust, '
                   'name?, box?, from?, to?, invert?}. kind "sky" (found by '
-                  'itself), "subject" (what stands out inside `box`, e.g. a '
+                  'itself), "grass", "snow" (also by themselves), "subject" (what stands out inside `box`, e.g. a '
                   'person; draw the box a little larger), "background" '
                   '(everything but the subject in `box`), "circle" (fills '
                   '`box`, soft edge), "gradient" (full at `from` [x, y], '
@@ -132,7 +133,18 @@ extension _PhotoTools on ClipForgeTools {
                   'side of the photo (default 0.02, at most 0.2). `rebuild` '
                   'true: for larger things, built from the surroundings.',
             },
-            'clear_spots': _bool('true: brings all removed spots back first.'),
+            'copies': {
+              'type': 'array',
+              'items': {'type': 'object'},
+              'description': 'Things to put into the photo once more, each '
+                  '{box, to, blend?}: what is in `box` [left, top, right, '
+                  'bottom] is seen again with its middle at `to` [x, y]. What '
+                  'is around the thing comes along, so choose a place that '
+                  'looks alike; `blend` true takes on the light there. To '
+                  'MOVE a thing, also remove it with `spots`.',
+            },
+            'clear_spots': _bool('true: brings all removed spots back and '
+                'takes all copies away first.'),
             'edit_file': _str('For photos with both files: edit the "raw" '
                 '(more in the dark and bright parts) or the "jpeg" (default).',
                 values: const ['raw', 'jpeg']),
@@ -314,7 +326,10 @@ extension _PhotoTools on ClipForgeTools {
                 'adjust': {for (final v in a.values.entries) v.key.name: v.value},
               },
           ],
-        if (e.spots.isNotEmpty) 'spots': e.spots.length,
+        if (e.spots.where((s) => !s.copy).length case final n when n > 0)
+          'spots': n,
+        if (e.spots.where((s) => s.copy).length case final n when n > 0)
+          'copies': n,
       };
 
   Future<ToolResult> _listPhotos(Map<String, dynamic> a, ToolCall call) =>
@@ -460,7 +475,8 @@ extension _PhotoTools on ClipForgeTools {
   Future<PhotoEdit> _partsAndSpots(PhotoDesk desk, DeskPhoto d, PhotoFile file,
       PhotoEdit e, Map<String, dynamic> a, List<String> notes) async {
     final parts = a['parts'] as List? ?? const [], spots = a['spots'] as List? ?? const [];
-    if (parts.isEmpty && spots.isEmpty) return e;
+    final copies = a['copies'] as List? ?? const [];
+    if (parts.isEmpty && spots.isEmpty && copies.isEmpty) return e;
     final size = await desk.frameOf(file);
     final map = PhotoMap(e, size);
     for (final v in parts) {
@@ -472,18 +488,19 @@ extension _PhotoTools on ClipForgeTools {
       final invert = part['invert'] == true;
       PhotoArea? area;
       switch (kind) {
-        case 'sky' || 'subject' || 'background':
-          final box = kind == 'sky'
+        case 'sky' || 'grass' || 'snow' || 'subject' || 'background':
+          final what = AreaKind.values.asNameMap()[kind] ?? AreaKind.subject;
+          final box = what != AreaKind.subject
               ? null
               : PhotoDesk.onPhoto(e, size, _cropBox(part['box'], 'box of a $kind'));
-          final found = await desk.engine.select(file, around: box);
+          final found = await desk.engine.select(file, what: what, around: box);
           if (found == null) {
-            notes.add('${d.photo.title}: ${kind == 'sky' ? 'no sky was found' : 'nothing stands out in that box'}');
+            notes.add('${d.photo.title}: ${box == null ? 'no $kind was found' : 'nothing stands out in that box'}');
             continue;
           }
           area = PhotoArea(
               id: e.nextArea,
-              kind: kind == 'sky' ? AreaKind.sky : AreaKind.subject,
+              kind: what,
               name: name.isEmpty && kind == 'background' ? 'Background' : name,
               found: found,
               inverted: (kind == 'background') != invert,
@@ -514,8 +531,8 @@ extension _PhotoTools on ClipForgeTools {
           area = PhotoArea(id: e.nextArea, kind: AreaKind.linear, name: name,
               shape: [x, y, x2, y2], inverted: invert, values: values);
         default:
-          throw ToolError('kind of a part must be "sky", "subject", '
-              '"background", "circle" or "gradient" (got "$kind").');
+          throw ToolError('kind of a part must be "sky", "grass", "snow", '
+              '"subject", "background", "circle" or "gradient" (got "$kind").');
       }
       e = e.withArea(area);
     }
@@ -527,12 +544,36 @@ extension _PhotoTools on ClipForgeTools {
         throw ToolError('size of a spot must be above 0 and at most 0.2.');
       }
       final (x, y) = map.toPhoto(at[0], at[1]);
-      final spot = PhotoSpot([x, y], size: (wide as num?)?.toDouble() ?? .02, fill: s['rebuild'] == true);
+      final spot = PhotoSpot([x, y], size: ((wide as num?)?.toDouble() ?? .02) / 2, fill: s['rebuild'] == true);
       e = e.withSpots([...e.spots, spot]);
       if (!spot.fill) {
         final way = await desk.engine.cover(file, e.withLook(PhotoEngine.look), e.spots.length - 1);
         e = e.withSpots([...e.spots.take(e.spots.length - 1), spot.withFrom(way)]);
       }
+    }
+    for (final v in copies) {
+      final c = v as Map;
+      final box = PhotoDesk.onPhoto(e, size, _cropBox(c['box'], 'box of a copy'));
+      final to = _numbers(c['to'], 2, 'to of a copy');
+      final (x, y) = map.toPhoto(to[0], to[1]);
+      // One stroke along the longer side, as wide as the shorter one.
+      final long = math.max(size.width, size.height);
+      final w = box.width * size.width, h = box.height * size.height;
+      final r = math.min(w, h) / 2;
+      if (r / long > .5) throw ToolError('The box of a copy is too large.');
+      final dx = (w / 2 - r) / size.width, dy = (h / 2 - r) / size.height;
+      final n = ((math.max(w, h) / 2 - r) / r * 3).ceil();
+      e = e.withSpots([
+        ...e.spots,
+        PhotoSpot([
+          // (dots close to each other)
+          for (var i = -n; i <= n; i++) ...[
+            box.centerX + (n == 0 ? 0 : dx * i / n),
+            box.centerY + (n == 0 ? 0 : dy * i / n),
+          ],
+        ], size: r / long, soft: 30, copy: true, blend: c['blend'] == true)
+            .movedBy(x - box.centerX, y - box.centerY),
+      ]);
     }
     return e;
   }
@@ -542,8 +583,8 @@ extension _PhotoTools on ClipForgeTools {
         final on = _photosOf(desk, a);
         const what = [
           'adjust', 'copy_from', 'crop_shape', 'crop_box', 'turn', 'angle', //
-          'auto_level', 'parts', 'clear_parts', 'spots', 'clear_spots',
-          'edit_file', 'reset',
+          'auto_level', 'parts', 'clear_parts', 'spots', 'copies',
+          'clear_spots', 'edit_file', 'reset',
         ];
         if (!what.any((k) => a[k] != null && a[k] != false)) {
           throw ToolError('Nothing to do: give at least one of ${what.join(', ')}.');

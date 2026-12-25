@@ -86,7 +86,7 @@ struct Area {
     shape: Vec<f64>,
     /// 0..100, for radial.
     soft: f64,
-    /// subject and sky: what `pe_select` found.
+    /// subject, sky, grass and snow: what `pe_select` found.
     found: Option<Arc<str>>,
     strokes: Vec<Stroke>,
     exposure: f64,
@@ -128,6 +128,10 @@ struct Touch {
     from: Option<[f64; 2]>,
     /// Built from the surroundings instead.
     fill: bool,
+    /// Not a removed spot but a copy: what lies `from` away, put here.
+    copy: bool,
+    /// A copy that takes on the light of its new place.
+    blend: bool,
 }
 
 /// The side of the grid a selection is kept in.
@@ -158,7 +162,7 @@ impl Area {
                 feather: self.soft.clamp(0.0, 100.0),
                 invert: false,
             })),
-            ("subject" | "sky", _) => {
+            ("subject" | "sky" | "grass" | "snow", _) => {
                 if let Some(data) = &self.found {
                     let seg = SegMask { side: GRID as u32, data: data.clone(), rect: None, grid: None };
                     components.push(part(MaskOp::Add, MaskShape::Object {
@@ -273,7 +277,11 @@ fn settings(json: &[u8], raw: bool) -> Result<DevelopSettings, String> {
             let at = points(&t.points);
             let first = at.first().copied().unwrap_or(Point::new(0.5, 0.5));
             Spot {
-                mode: if t.fill { SpotMode::Fill } else { SpotMode::Heal },
+                mode: match (t.copy, t.fill) {
+                    (true, _) if !t.blend => SpotMode::Clone,
+                    (false, true) => SpotMode::Fill,
+                    _ => SpotMode::Heal,
+                },
                 size: t.size.clamp(0.0005, 0.5),
                 feather: t.soft.clamp(0.0, 100.0),
                 opacity: 100.0,
@@ -544,16 +552,21 @@ pub unsafe extern "C" fn pe_cover(photo: *const Photo, json: *const u8, len: usi
     .map_or(0, |()| 1)
 }
 
-/// The subject inside `around` (left, top, right, bottom; 0..1), or the sky
-/// when it is null, as text for `Area::found`. An empty text: nothing found.
+/// What `what` says (0: the sky, 1: the thing inside `around`, which is left,
+/// top, right, bottom, 0..1; 2: grass, 3: snow), as text for `Area::found`. An empty text: nothing found.
 ///
 /// # Safety
-/// As for `pe_open`; `around` is null or four numbers.
+/// As for `pe_open`; `around` is four numbers for 1, else it may be null.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn pe_select(photo: *const Photo, around: *const f64, out: *mut PeBytes) -> i32 {
+pub unsafe extern "C" fn pe_select(photo: *const Photo, what: u32, around: *const f64, out: *mut PeBytes) -> i32 {
     guarded(out, || {
-        let around = (!around.is_null()).then(|| unsafe { *around.cast::<[f64; 4]>() });
-        let found = select::select(unsafe { &(*photo).src }, around, GRID);
+        let what = match what {
+            1 if !around.is_null() => select::What::Inside(unsafe { *around.cast::<[f64; 4]>() }),
+            2 => select::What::Grass,
+            3 => select::What::Snow,
+            _ => select::What::Sky,
+        };
+        let found = select::select(unsafe { &(*photo).src }, what, GRID);
         let text = found.map(|l| SegMask::from_logits(GRID, &l).data.as_bytes().to_vec()).unwrap_or_default();
         PeBytes::put(out, text, 0, 0);
         Ok(())

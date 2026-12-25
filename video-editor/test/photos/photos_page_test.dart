@@ -372,14 +372,39 @@ void main() {
     await settle(t);
     expect(spots().last.fill, isTrue);
     expect(find.text('3 spots removed.'), findsOneWidget);
+    // A thing twice: painted, dragged away, once more, blended in.
+    await see(t, 'spots-copy');
+    await drag(t, [(.4, .5), (.44, .5)]);
+    await until(t, () => spots().length == 4, 'the copy');
+    await settle(t);
+    PhotoSpot copy() => spots()[3];
+    expect(copy().copy, isTrue);
+    double shown(PhotoSpot c) => c.points.first + c.from!.$1;
+    expect(shown(copy()), closeTo(.4, .01));
+    final x = copy().points.first + .02, y = copy().points[1];
+    await drag(t, [(x, y), (x + .05, y + .1), (x + .1, y + .2)]);
+    await settle(t);
+    expect(spots(), hasLength(4));
+    expect(copy().points[1], closeTo(.7, .01));
+    expect(shown(copy()), closeTo(.4, .01));
+    await see(t, 'copy-blend');
+    expect(copy().blend, isTrue);
+    await see(t, 'copy-again');
+    await until(t, () => spots().length == 5, 'one more');
+    await settle(t);
+    expect(find.text('2 copies.'), findsOneWidget);
+    await see(t, 'copy-remove');
+    expect(spots(), hasLength(4));
+    await see(t, 'spots-remove');
+    expect(find.text('3 spots removed.'), findsOneWidget);
     // Click the first one: it is chosen, not covered again.
     await drag(t, [(.2, .2)]);
-    expect(spots(), hasLength(3));
+    expect(spots(), hasLength(4));
     await tap(t, 'spot-remove');
-    expect(spots(), hasLength(2));
+    expect(spots(), hasLength(3));
     expect(spots().first.points.first, closeTo(.8, .01));
     await ctrl(t, LogicalKeyboardKey.keyZ);
-    expect(spots(), hasLength(3));
+    expect(spots(), hasLength(4));
     await close(t);
   });
 

@@ -159,6 +159,7 @@ void main() {
         {'kind': 'gradient', 'from': [.5, 0], 'to': [.5, .5], 'adjust': {'exposure': -1}},
       ],
       'spots': [{'x': .25, 'y': .75}],
+      'copies': [{'box': [.1, .1, .3, .2], 'to': [.7, .8], 'blend': true}],
     });
     final e = (await marks(1)).edit;
     final map = PhotoMap(e, const PhotoFrame(2400, 1600));
@@ -168,7 +169,14 @@ void main() {
     expect(cy, closeTo(.5, .001));
     // 0.1 of the shown width across, 0.2 of its height down.
     expect(circle.shape[2] * map.long, closeTo(.1, .001));
-    final spot = e.spots.single;
+    final copy = e.spots.last, k = copy.points.length ~/ 2 ~/ 2 * 2;
+    final (tx, ty) = map.toShown(copy.points[k], copy.points[k + 1]);
+    expect([tx, ty], [closeTo(.7, .001), closeTo(.8, .001)]);
+    final (fx, fy) = map.toShown(copy.points[k] + copy.from!.$1, copy.points[k + 1] + copy.from!.$2);
+    expect([fx, fy], [closeTo(.2, .001), closeTo(.15, .001)]);
+    expect(copy.copy && copy.blend, isTrue);
+    final spot = e.spots.first;
+    expect(spot.size, .01);
     final (sx, sy) = map.toShown(spot.points[0], spot.points[1]);
     expect(sx, closeTo(.25, .001));
     expect(sy, closeTo(.75, .001));
@@ -204,6 +212,7 @@ void main() {
       ({'adjust': {'blur': 5}}, 'only on a part'),
       ({'adjust': {'exposure': 50}}, 'from -5 to 5'),
       ({'crop_box': [0, 0, 2, 1]}, 'from 0 to 1'),
+      ({'copies': [{'box': [.1, .1, .3, .2]}]}, 'to of a copy'),
       ({'parts': [{'kind': 'subject', 'adjust': {'blur': 5}}]}, 'box of a subject'),
       (<String, Object>{}, 'Nothing to do'),
     ]) {
