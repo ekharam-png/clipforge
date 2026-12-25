@@ -35,7 +35,7 @@ Versions so far: 1.0.0, 1.1.0, 1.2.0, 1.3.0, 1.4.0, 1.5.0, 1.6.0, 1.7.0,
 
 ## Photos (being tested, not in a release yet; Windows and Mac)
 
-Turned on in Settings > Photos. Phase 1: choosing the best pictures. Phase 2:
+On by default; Settings > Photos turns it off. Phase 1: choosing the best pictures. Phase 2:
 editing the JPEGs.
 
 | Feature | Since | What it does |

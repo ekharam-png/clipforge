@@ -170,9 +170,9 @@ void main() {
         key: ValueKey(run), root: tmp.path, prefs: settings, bin: bin,
         folders: folders);
 
-    // Off until it is turned on in Settings.
+    // There from the start; Settings can turn it off.
     await start(t, app('first'));
-    expect(key('start-photos'), findsNothing);
+    expect(key('start-photos'), findsOneWidget);
     await t.sendKeyDownEvent(Platform.isMacOS
         ? LogicalKeyboardKey.metaLeft
         : LogicalKeyboardKey.controlLeft);
@@ -183,13 +183,19 @@ void main() {
     await wait(t, 500);
     if (key('settings-photos').evaluate().isEmpty) {
       // A Mac's own menu bar is not part of the test window.
-      await settings.setFlag('photosOn');
+      await settings.setFlag('photosOff');
+      await start(t, app('first, off'));
+      expect(key('start-photos'), findsNothing);
+      await settings.clearFlag('photosOff');
       await start(t, app('first, on'));
     } else {
       await t.ensureVisible(key('settings-photos'));
       await wait(t, 300);
-      await tap(t, key('settings-photos'));
       await shot(t, '01 the setting');
+      await tap(t, key('settings-photos'));
+      expect(await settings.flag('photosOff'), isTrue);
+      await tap(t, key('settings-photos'));
+      expect(await settings.flag('photosOff'), isFalse);
       await t.sendKeyEvent(LogicalKeyboardKey.escape);
       await wait(t, 400);
     }
@@ -411,7 +417,6 @@ void main() {
     final samples = putSamples(shoot);
     final seal = sealOf(shoot);
     final settings = prefs();
-    await settings.setFlag('photosOn');
     final folders = NextFolder()..next = shoot;
     Widget app(String run) => photosApp(
         key: ValueKey(run), root: tmp.path, prefs: settings,
@@ -683,7 +688,7 @@ void main() {
         ..writeAsStringSync('copy $i', mode: FileMode.append);
       bytes += jpeg.length;
     }
-    final settings = prefs()..flags.add('photosOn');
+    final settings = prefs();
     final folders = NextFolder()..next = shoot;
     await start(t, photosApp(
         root: tmp.path, prefs: settings, bin: FolderBin('none'),

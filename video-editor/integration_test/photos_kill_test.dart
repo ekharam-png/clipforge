@@ -25,8 +25,7 @@ void main() {
     final said = File(p.join(root, 'saved.txt'));
     final again = said.existsSync();
     if (!again) putPairs(shoot, 12);
-    final prefs = MemoryAppPrefs.settled(BuildInfo.current.version)
-      ..flags.add('photosOn');
+    final prefs = MemoryAppPrefs.settled(BuildInfo.current.version);
     await t.pumpWidget(photosApp(
         root: root, prefs: prefs, bin: FolderBin(p.join(root, 'bin')),
         folders: NextFolder()..next = shoot));

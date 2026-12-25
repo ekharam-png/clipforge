@@ -600,7 +600,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
     } else if (s.folder == null) {
       middle = _message(
         Icons.photo_library_outlined,
-        'Choose the best pictures of a shoot',
+        'Choose and edit the pictures of a shoot',
         'Open a folder with photos. ClipForge only looks at them: your '
             'photos stay where they are and are never changed.',
         FilledButton.icon(

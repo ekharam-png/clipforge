@@ -2335,10 +2335,11 @@ Lightroom. LightCraft gets a trial before phase 2. Cullimingo (AGPL 3) may
 give ideas, never code. No package was added.
 
 ### How it is switched on
-Settings > Photos > "Photos page (being tested)" (flag `photosOn`, off).
-Then Photos is in the Start row. Windows and Macs only
-(`photosSupportedProvider`). When the owner accepts the phase: make it on by
-default, add it to CHANGELOG.md and raise the version. The version is still
+On by default since phase 2, at the owner's wish (25 Dec 2026); Settings >
+Photos > "Photos page (being tested)" turns it off (flag `photosOff`).
+Photos is in the Start row. Windows and Macs only
+(`photosSupportedProvider`). For a release: add it to CHANGELOG.md and raise
+the version. The version is still
 1.18.0 and CHANGELOG.md is untouched, because nothing is released.
 
 ### Data (`<Documents>/ClipForge/photos/photos.json`, `kPhotoSchemaVersion` 1)

@@ -1610,7 +1610,7 @@ section: Photos
 keywords: photo, photos, picture, pictures, foto, image, raw, nef, nikon, jpeg, jpg, lightroom, cull, culling, choose, select, pick, best, stars, rating, reject, color, label, album, keyword, tag, compare, side by side, shoot, recycle bin, trash
 related: photos-edit, photos-save, photos-marks, photos-rejects, photos-folders
 
-Photos helps you find the best pictures of a shoot. It is on Windows and Macs, and it is being tested: turn it on in **Settings** > **Photos page (being tested)**. **Photos** is then in the **Start** row.
+Photos helps you find the best pictures of a shoot. It is on Windows and Macs, and it is being tested: tap **Photos** in the **Start** row. If you do not need it, turn it off in **Settings** > **Photos page (being tested)**.
 
 1. Tap **Open folder** and choose the folder with your photos.
 2. Go through them with the arrow keys. **Enter** or a double-click shows one large, **Esc** goes back to all of them.

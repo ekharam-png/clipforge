@@ -603,7 +603,7 @@ void main() {
     });
   });
 
-  testWidgets('the Start row has Photos only after it is turned on, and '
+  testWidgets('the Start row has Photos unless it is turned off, and '
       'only on Windows and Macs', (t) async {
     useScreen(t, desktop);
     for (final (on, supported) in [
@@ -612,7 +612,7 @@ void main() {
       (true, true),
     ]) {
       final fakes = Fakes();
-      if (on) fakes.prefs.flags.add('photosOn');
+      if (!on) fakes.prefs.flags.add('photosOff');
       await t.pumpWidget(KeyedSubtree(
         key: UniqueKey(),
         child: fakes.app(ProviderScope(

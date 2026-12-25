@@ -713,7 +713,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   icon: Icons.movie_creation_outlined,
                   title: 'Welcome to ClipForge',
                   detail: 'Your videos will be listed here. Start with one '
-                      'of the three above'
+                      'of the buttons above'
                       '${ref.read(fileDropServiceProvider).supported ? ', or drop a video file on this window' : ''}.',
                   action: TourAnchor(
                     id: TourIds.openProjectFile,
@@ -853,7 +853,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 id: 'photos',
                 icon: Icons.photo_library_outlined,
                 title: 'Photos',
-                detail: 'Choose the best pictures of a shoot',
+                detail: 'Choose and edit the pictures of a shoot',
                 onTap: _busy ? null : _openPhotos,
               ),
           ],
