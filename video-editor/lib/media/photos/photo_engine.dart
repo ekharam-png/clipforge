@@ -48,16 +48,18 @@ class PhotoEngine {
 
   /// Draws [file] with [edit] so that it fits in [width] x [height].
   /// [side]: how much of the file is used, in pixels of its long side (0:
-  /// all of them). [whole]: without crop and straightening.
+  /// all of them). [whole]: without crop and straightening. [show]: the
+  /// number of an area to paint red.
   Future<DrawnPhoto> draw(PhotoFile file, PhotoEdit edit,
           {required int side,
           required int width,
           required int height,
           PictureWindow? window,
-          bool whole = false}) async {
+          bool whole = false,
+          int show = 0}) async {
     final (int w, int h, TransferableTypedData data) = await _ask((
       file: file.path, stamp: file.stamp, edit: edit, side: side, //
-      width: width, height: height, window: window, whole: whole,
+      width: width, height: height, window: window, whole: whole, show: show,
     ));
     return DrawnPhoto(w, h, data.materialize().asUint8List());
   }
@@ -74,6 +76,16 @@ class PhotoEngine {
   /// The angle that makes [file] level; null when nothing in it tells.
   Future<double?> level(PhotoFile file, PhotoEdit edit) =>
       _ask((file: file.path, stamp: file.stamp, edit: edit));
+
+  /// The thing inside [around] (null: the sky) in [file], for
+  /// PhotoArea.found; null when there is none.
+  Future<String?> select(PhotoFile file, {CropBox? around}) =>
+      _ask((file: file.path, stamp: file.stamp, around: around));
+
+  /// A good place to cover the spot [index] of [edit] from, as a way from
+  /// the spot; not the one it has now.
+  Future<(double, double)?> cover(PhotoFile file, PhotoEdit edit, int index) =>
+      _ask((file: file.path, stamp: file.stamp, edit: edit, spot: index));
 
   // The isolate -----------------------------------------------------------------
 
@@ -162,14 +174,15 @@ class _OpenPhotos {
       case (
           file: String path, stamp: String stamp, edit: PhotoEdit edit,
           side: int side, width: int width, height: int height,
-          window: PictureWindow? window, whole: bool whole,
+          window: PictureWindow? window, whole: bool whole, show: int show,
         ):
         final p = _get(path, stamp, side);
         return using((a) {
           final how = a<_Draw>()
             ..ref.width = width
             ..ref.height = height
-            ..ref.whole = whole ? 1 : 0;
+            ..ref.whole = whole ? 1 : 0
+            ..ref.show = show;
           if (window != null) {
             how.ref
               ..windowX = window.x
@@ -207,6 +220,28 @@ class _OpenPhotos {
           final (json, n) = _json(a, edit, p);
           final angle = _level(p.photo, json, n);
           return angle.isFinite ? angle : null;
+        });
+      case (file: String path, stamp: String stamp, around: CropBox? around):
+        final p = _get(path, stamp, 1600);
+        return using((a) {
+          Pointer<Double> box = nullptr;
+          if (around != null) {
+            box = a<Double>(4)..asTypedList(4).setAll(0, around.toJson());
+          }
+          final out = a<_Bytes>();
+          final ok = _select(p.photo, box, out);
+          final text = utf8.decode(_take(out), allowMalformed: true);
+          if (ok == 0) throw PhotoEngineError(text);
+          return text.isEmpty ? null : text;
+        });
+      case (file: String path, stamp: String stamp, edit: PhotoEdit edit, spot: int spot):
+        final p = _get(path, stamp, 1600);
+        return using((a) {
+          final (json, n) = _json(a, edit, p);
+          final way = a<Double>(2);
+          return _cover(p.photo, json, n, spot, way) == 0
+              ? null
+              : (way[0], way[1]);
         });
     }
     throw ArgumentError();
@@ -317,6 +352,8 @@ final class _Draw extends Struct {
   external int windowH;
   @Uint32()
   external int whole;
+  @Uint32()
+  external int show;
 }
 
 @Native<Uint32 Function()>(symbol: 'pe_look', assetId: _asset)
@@ -342,6 +379,15 @@ external int _save(Pointer<Void> photo, Pointer<Uint8> json, int length,
 
 @Native<Double Function(Pointer<Void>, Pointer<Uint8>, Size)>(symbol: 'pe_level', assetId: _asset)
 external double _level(Pointer<Void> photo, Pointer<Uint8> json, int length);
+
+@Native<Int32 Function(Pointer<Void>, Pointer<Double>, Pointer<_Bytes>)>(
+    symbol: 'pe_select', assetId: _asset)
+external int _select(Pointer<Void> photo, Pointer<Double> around, Pointer<_Bytes> out);
+
+@Native<Int32 Function(Pointer<Void>, Pointer<Uint8>, Size, Uint32, Pointer<Double>)>(
+    symbol: 'pe_cover', assetId: _asset)
+external int _cover(Pointer<Void> photo, Pointer<Uint8> json, int length,
+    int spot, Pointer<Double> way);
 
 @Native<Void Function(Pointer<_Bytes>)>(symbol: 'pe_free', assetId: _asset)
 external void _free(Pointer<_Bytes> bytes);

@@ -16,7 +16,7 @@ typedef PictureArea = ({int width, int height, PictureWindow window});
 @immutable
 class DrawingWish {
   const DrawingWish(this.file, this.edit, this.side,
-      {this.live = false, this.whole = false, this.area});
+      {this.live = false, this.whole = false, this.area, this.show = 0});
   final PhotoFile file;
   final PhotoEdit edit;
 
@@ -29,6 +29,9 @@ class DrawingWish {
   /// Without crop and straightening.
   final bool whole;
 
+  /// The number of a part of the photo that is painted red; 0: none.
+  final int show;
+
   /// Zoomed in: the part that is seen, with its own pixels.
   final PictureArea? area;
 
@@ -40,9 +43,10 @@ class DrawingWish {
       other.side == side &&
       other.live == live &&
       other.whole == whole &&
+      other.show == show &&
       other.area == area;
   @override
-  int get hashCode => Object.hash(file.stamp, edit, side, live, whole, area);
+  int get hashCode => Object.hash(file.stamp, edit, side, live, whole, show, area);
 }
 
 /// A finished picture and what it shows.
@@ -56,6 +60,7 @@ class Drawn {
   bool shows(DrawingWish w) =>
       wish.file.stamp == w.file.stamp &&
       wish.whole == w.whole &&
+      wish.show == w.show &&
       wish.edit == w.edit;
 }
 
@@ -143,7 +148,8 @@ class PhotoDrawing extends ChangeNotifier {
         width: area?.width ?? side,
         height: area?.height ?? side,
         window: area?.window,
-        whole: w.whole);
+        whole: w.whole,
+        show: w.show);
     final image = await toImage(drawn);
     done('${drawn.width} x ${drawn.height}');
     if (_disposed || _wish!.file.stamp != w.file.stamp) {

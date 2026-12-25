@@ -4,6 +4,8 @@
 //!
 //! Every call catches panics, so a broken photo cannot take the app down.
 
+mod select;
+
 use std::ffi::c_char;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::ptr;
@@ -11,8 +13,10 @@ use std::sync::Arc;
 
 use craft_metadata::camera_fields;
 use lightcraft_codecs::{ChromaSubsampling, DecodeOptions, EncodeImage, EncodeMeta, NamedSpace, decode, encode_jpeg, icc};
-use lightcraft_develop::{DevelopSettings, ProcessVersion, WbMode};
-use lightcraft_geom::{Orientation, Rect};
+use lightcraft_develop::{BrushStroke, DevelopSettings, LocalAdjustments, Mask, MaskComponent, MaskOp, MaskShape, ProcessVersion, SegMask, Spot, SpotMode, WbMode};
+use lightcraft_geom::{Orientation, Point, Rect};
+use lightcraft_pipeline::mask_space;
+use lightcraft_pipeline::visualize::{MaskView, Overlay};
 use lightcraft_pipeline::{Downscale, PixelWindow, RenderRequest, SourceInfo, StageCache, native_output_size, render, render_cached, upright};
 use lightcraft_raster::Rgb32f;
 use serde::Deserialize;
@@ -49,12 +53,165 @@ struct Edit {
     vibrance: f64,
     saturation: f64,
     clarity: f64,
+    texture: f64,
+    dehaze: f64,
+    /// Parts of the photo with sliders of their own.
+    areas: Vec<Area>,
+    /// Removed spots.
+    spots: Vec<Touch>,
     /// Quarter turns to the right.
     turns: u8,
     /// Degrees, clockwise.
     angle: f64,
     /// Left, top, right, bottom: 0..1 of the turned photo.
     crop: Option<[f64; 4]>,
+}
+
+/// A part of the photo (lib/core/photos/photo_area.dart). Places are 0..1 of
+/// the photo before it is turned or cropped; sizes are parts of its long side.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Area {
+    id: u32,
+    kind: String,
+    off: bool,
+    invert: bool,
+    /// linear: x and y where it is full, then where it ends. radial: middle,
+    /// the two radii, and the angle in degrees.
+    shape: Vec<f64>,
+    /// 0..100, for radial.
+    soft: f64,
+    /// subject and sky: what `pe_select` found.
+    found: Option<Arc<str>>,
+    strokes: Vec<Stroke>,
+    exposure: f64,
+    contrast: f64,
+    highlights: f64,
+    shadows: f64,
+    whites: f64,
+    blacks: f64,
+    temperature: f64,
+    tint: f64,
+    saturation: f64,
+    clarity: f64,
+    texture: f64,
+    dehaze: f64,
+    sharpness: f64,
+    /// Background blur; below 0: blurs what is outside the area.
+    blur: f64,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Stroke {
+    erase: bool,
+    size: f64,
+    soft: f64,
+    flow: Option<f64>,
+    /// x, y, x, y …
+    points: Vec<f64>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Touch {
+    size: f64,
+    soft: f64,
+    points: Vec<f64>,
+    /// Where the new skin or sky comes from, as a way from the spot; None:
+    /// the engine looks for a good place.
+    from: Option<[f64; 2]>,
+    /// Built from the surroundings instead.
+    fill: bool,
+}
+
+/// The side of the grid a selection is kept in.
+const GRID: usize = 512;
+
+fn points(v: &[f64]) -> Vec<Point> {
+    v.as_chunks::<2>().0.iter().filter(|p| p[0].is_finite() && p[1].is_finite()).map(|p| Point::new(p[0], p[1])).collect()
+}
+
+fn limited(v: f64, max: f64) -> f64 {
+    if v.is_finite() { v.clamp(-max, max) } else { 0.0 }
+}
+
+impl Area {
+    fn mask(&self, turn: Orientation) -> Mask {
+        let c = |v: f64| limited(v, 100.0);
+        let part = |op: MaskOp, shape: MaskShape| MaskComponent { name: None, op, invert: false, shape };
+        let mut components = Vec::new();
+        match (self.kind.as_str(), self.shape.as_slice()) {
+            ("linear", [x, y, tx, ty]) => {
+                components.push(part(MaskOp::Add, MaskShape::Linear { start: Point::new(*x, *y), end: Point::new(*tx, *ty) }));
+            }
+            ("radial", [x, y, rx, ry, angle]) => components.push(part(MaskOp::Add, MaskShape::Radial {
+                center: Point::new(*x, *y),
+                rx: *rx,
+                ry: *ry,
+                angle: *angle,
+                feather: self.soft.clamp(0.0, 100.0),
+                invert: false,
+            })),
+            ("subject" | "sky", _) => {
+                if let Some(data) = &self.found {
+                    let seg = SegMask { side: GRID as u32, data: data.clone(), rect: None, grid: None };
+                    components.push(part(MaskOp::Add, MaskShape::Object {
+                        hint: Vec::new(),
+                        exclude: Vec::new(),
+                        seg: Some(seg),
+                        detail: Vec::new(),
+                        edge: 0.0,
+                    }));
+                }
+            }
+            _ => {}
+        }
+        // Strokes add and take away in the order they were painted.
+        for run in self.strokes.chunk_by(|a, b| a.erase == b.erase) {
+            let strokes = run
+                .iter()
+                .map(|s| BrushStroke {
+                    points: points(&s.points),
+                    size: s.size.clamp(0.0005, 1.0),
+                    feather: s.soft.clamp(0.0, 100.0),
+                    flow: s.flow.unwrap_or(100.0).clamp(1.0, 100.0),
+                    ..BrushStroke::default()
+                })
+                .collect();
+            let op = if run[0].erase { MaskOp::Subtract } else { MaskOp::Add };
+            components.push(part(op, MaskShape::Brush { strokes }));
+        }
+        let adjust = LocalAdjustments {
+            exposure: limited(self.exposure, 5.0),
+            contrast: c(self.contrast),
+            highlights: c(self.highlights),
+            shadows: c(self.shadows),
+            whites: c(self.whites),
+            blacks: c(self.blacks),
+            temp: c(self.temperature),
+            tint: c(self.tint),
+            saturation: c(self.saturation),
+            clarity: c(self.clarity),
+            texture: c(self.texture),
+            dehaze: c(self.dehaze),
+            sharpness: c(self.sharpness),
+            lens_blur: c(self.blur).abs(),
+            lens_blur_outside: self.blur < 0.0,
+            ..LocalAdjustments::default()
+        };
+        let mut m = Mask {
+            id: self.id,
+            name: String::new(),
+            visible: !self.off && !components.is_empty(),
+            invert: self.invert,
+            components,
+            adjust,
+            ..Mask::default()
+        };
+        mask_space::turn(&mut m, turn);
+        m
+    }
 }
 
 fn settings(json: &[u8]) -> Result<DevelopSettings, String> {
@@ -73,6 +230,8 @@ fn settings(json: &[u8]) -> Result<DevelopSettings, String> {
     s.color.vibrance = c(e.vibrance, 100.0);
     s.color.saturation = c(e.saturation, 100.0);
     s.effects.clarity = c(e.clarity, 100.0);
+    s.effects.texture = c(e.texture, 100.0);
+    s.effects.dehaze = c(e.dehaze, 100.0);
     let (temp, tint) = (c(e.temperature, 100.0), c(e.tint, 100.0));
     if temp != 0.0 || tint != 0.0 {
         s.wb.mode = WbMode::Custom;
@@ -90,6 +249,31 @@ fn settings(json: &[u8]) -> Result<DevelopSettings, String> {
     if let Some([l, t, r, b]) = e.crop {
         s.crop.geometry.rect = Rect::new(l, t, r, b);
     }
+    s.masks = e.areas.iter().map(|a| a.mask(s.orientation)).collect();
+    s.spots = e
+        .spots
+        .iter()
+        .map(|t| {
+            let way = |p: Point| {
+                let (x, y) = s.orientation.map(p.x, p.y, 1.0, 1.0);
+                Point::new(x, y)
+            };
+            let at = points(&t.points);
+            let first = at.first().copied().unwrap_or(Point::new(0.5, 0.5));
+            Spot {
+                mode: if t.fill { SpotMode::Fill } else { SpotMode::Heal },
+                size: t.size.clamp(0.0005, 0.5),
+                feather: t.soft.clamp(0.0, 100.0),
+                opacity: 100.0,
+                // (a way is turned by turning both of its ends)
+                source_offset: t.from.map(|[dx, dy]| {
+                    let (a, b) = (way(first), way(Point::new(first.x + dx, first.y + dy)));
+                    Point::new(b.x - a.x, b.y - a.y)
+                }),
+                points: at.into_iter().map(way).collect(),
+            }
+        })
+        .collect();
     Ok(s)
 }
 
@@ -119,6 +303,9 @@ fn draw(p: &Photo, json: &[u8], a: &PeDraw) -> Result<lightcraft_raster::Rgba8, 
     let s = settings(json)?;
     let mut r = RenderRequest::fit(a.width.max(1) as usize, a.height.max(1) as usize);
     r.apply_crop = a.whole == 0;
+    if a.show > 0 {
+        r.overlay = Overlay::Mask { id: a.show as u16, view: MaskView::Color, color: [255, 40, 60], opacity: 55 };
+    }
     if a.window_w > 0 && a.window_h > 0 {
         r.window = Some(PixelWindow {
             x: a.window_x as usize,
@@ -169,6 +356,8 @@ pub struct PeDraw {
     window_h: u32,
     /// 1: without the crop and the straightening (while they are chosen).
     whole: u32,
+    /// The id of an area that is shown in red; 0: none.
+    show: u32,
 }
 
 impl PeBytes {
@@ -275,6 +464,47 @@ pub unsafe extern "C" fn pe_level(photo: *const Photo, json: *const c_char, json
         Ok(())
     });
     angle
+}
+
+/// A good place to cover the spot number `spot` from: 1, and the way there in
+/// `way` (two numbers); 0: there is none.
+///
+/// # Safety
+/// As for `pe_level`; `way` has room for two numbers.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pe_cover(photo: *const Photo, json: *const u8, len: usize, spot: u32, way: *mut f64) -> i32 {
+    catch_unwind(AssertUnwindSafe(|| {
+        let s = settings(unsafe { slice(json, len) }).ok()?;
+        let t = s.spots.get(spot as usize)?;
+        let to = {
+            let p = unsafe { &*photo };
+            lightcraft_pipeline::spots::pick_source(&p.src, &p.info, &s, t, t.source_offset)
+        }?;
+        // Back to the photo before it was turned.
+        let back = s.orientation.inverse();
+        let ((ax, ay), (bx, by)) = (back.map(0.0, 0.0, 1.0, 1.0), back.map(to.x, to.y, 1.0, 1.0));
+        unsafe { *way.cast::<[f64; 2]>() = [bx - ax, by - ay] };
+        Some(())
+    }))
+    .ok()
+    .flatten()
+    .map_or(0, |()| 1)
+}
+
+/// The subject inside `around` (left, top, right, bottom; 0..1), or the sky
+/// when it is null, as text for `Area::found`. An empty text: nothing found.
+///
+/// # Safety
+/// As for `pe_open`; `around` is null or four numbers.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pe_select(photo: *const Photo, around: *const f64, out: *mut PeBytes) -> i32 {
+    guarded(out, || {
+        let around = (!around.is_null()).then(|| unsafe { *around.cast::<[f64; 4]>() });
+        let found = select::select(unsafe { &(*photo).src }, around, GRID);
+        let text = found.map(|l| SegMask::from_logits(GRID, &l).data.as_bytes().to_vec()).unwrap_or_default();
+        PeBytes::put(out, text, 0, 0);
+        Ok(())
+    })
 }
 
 /// # Safety

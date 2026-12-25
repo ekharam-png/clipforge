@@ -1,5 +1,5 @@
-// How a photo is edited (Photos, phase 2): light, color, crop and
-// straighten. Only numbers; the photo itself never changes. Pure Dart.
+// How a photo is edited (Photos): light, color, crop and straighten, parts
+// of the photo and removed spots. Only numbers; the photo itself never changes. Pure Dart.
 //
 // The engine (native/photo_engine) draws a photo with these numbers, for
 // the screen and for a new JPEG alike. Room for later phases: a new kind of
@@ -7,6 +7,8 @@
 
 import 'dart:convert';
 import 'dart:math' as math;
+
+import 'photo_area.dart';
 
 /// One slider of the edit view.
 enum PhotoAdjust {
@@ -21,10 +23,17 @@ enum PhotoAdjust {
   blacks('Blacks'),
   temperature('Temperature'),
   tint('Tint'),
-  vibrance('Vibrance');
+  vibrance('Vibrance'),
+  texture('Texture'),
+  dehaze('Dehaze'),
+  // Only for a part of the photo.
+  sharpness('Sharpness'),
+  blur('Blur');
 
   const PhotoAdjust(this.label, {this.max = 100, this.decimals = 0});
   final String label;
+
+  bool get onlyInAreas => this == sharpness || this == blur;
 
   /// Goes from -max to max; 0 does nothing.
   final double max;
@@ -105,7 +114,8 @@ class CropBox {
 
 /// Every edit of one photo. Immutable.
 class PhotoEdit {
-  const PhotoEdit._(this._values, this.look, this.turns, this.angle, this.crop);
+  const PhotoEdit._(this._values, this.look, this.turns, this.angle, this.crop,
+      [this.areas = const [], this.spots = const []]);
 
   /// Nothing edited.
   static const PhotoEdit none = PhotoEdit._({}, 0, 0, 0, null);
@@ -129,20 +139,30 @@ class PhotoEdit {
   /// Null: the whole photo. A straightened photo always has one.
   final CropBox? crop;
 
+  /// Parts of the photo with sliders of their own, in the order they work.
+  final List<PhotoArea> areas;
+
+  /// Removed spots.
+  final List<PhotoSpot> spots;
+
   double value(PhotoAdjust a) => _values[a] ?? 0;
   bool get hasLight => _values.isNotEmpty;
   bool get hasFrame => turns != 0 || angle != 0 || crop != null;
-  bool get isNone => !hasLight && !hasFrame;
+  bool get isNone =>
+      !hasLight && !hasFrame && areas.isEmpty && spots.isEmpty;
 
   PhotoEdit _made(
       {Map<PhotoAdjust, double>? values, int? look, int? turns,
-      double? angle, CropBox? Function()? crop}) {
+      double? angle, CropBox? Function()? crop,
+      List<PhotoArea>? areas, List<PhotoSpot>? spots}) {
     final e = PhotoEdit._(
         values ?? _values,
         look ?? this.look,
         turns ?? this.turns,
         angle ?? this.angle,
-        crop == null ? this.crop : crop()?._tidy);
+        crop == null ? this.crop : crop()?._tidy,
+        areas ?? this.areas,
+        spots ?? this.spots);
     return e.isNone ? none : e;
   }
 
@@ -152,6 +172,21 @@ class PhotoEdit {
     if (tidy != 0) next[a] = tidy;
     return _made(values: next);
   }
+
+  PhotoArea? area(int? id) => 
+      areas.where((a) => a.id == id).firstOrNull;
+
+  /// The number of the next new part.
+  int get nextArea => areas.fold(0, (n, a) => math.max(n, a.id)) + 1;
+
+  /// [a] in the place of the one with its number, or as a new one.
+  PhotoEdit withArea(PhotoArea a) => _made(
+      areas: area(a.id) == null
+          ? [...areas, a]
+          : [for (final b in areas) b.id == a.id ? a : b]);
+  PhotoEdit withoutArea(int id) =>
+      _made(areas: [for (final a in areas) if (a.id != id) a]);
+  PhotoEdit withSpots(List<PhotoSpot> spots) => _made(spots: spots);
 
   /// Marks a first edit with the engine's [now]; an older edit keeps its own.
   PhotoEdit withLook(int now) => isNone || look != 0 ? this : _made(look: now);
@@ -174,7 +209,8 @@ class PhotoEdit {
 
   PhotoEdit get withoutFrame => _made(turns: 0, angle: 0, crop: () => null);
 
-  /// Light and color of [from], this photo's own crop.
+  /// Light and color of [from]; this photo's own crop, parts and spots,
+  /// which belong to what is on this photo.
   PhotoEdit withLightOf(PhotoEdit from) => _made(
       values: from._values, look: from.hasLight ? from.look : look);
 
@@ -217,6 +253,8 @@ class PhotoEdit {
         if (turns != 0) 'turns': turns,
         if (angle != 0) 'angle': angle,
         if (crop != null) 'crop': crop!.toJson(),
+        if (areas.isNotEmpty) 'areas': [for (final a in areas) a.toJson()],
+        if (spots.isNotEmpty) 'spots': [for (final s in spots) s.toJson()],
       };
 
   /// Never throws: what makes no sense is left out.
@@ -229,9 +267,19 @@ class PhotoEdit {
     };
     final angle = number(j['angle']).clamp(-maxAngle, maxAngle);
     final crop = CropBox.fromJson(j['crop']);
+    final areas = <PhotoArea>[];
+    if (j['areas'] case final List all) {
+      for (final a in all) {
+        final area = PhotoArea.fromJson(a);
+        if (area != null && areas.every((b) => b.id != area.id)) areas.add(area);
+      }
+    }
     final e = PhotoEdit._(values, number(j['look']).toInt(),
         number(j['turns']).toInt() % 4, angle,
-        angle != 0 && crop == null ? CropBox.all : crop);
+        angle != 0 && crop == null ? CropBox.all : crop, areas, [
+      if (j['spots'] case final List all)
+        for (final s in all) ?PhotoSpot.fromJson(s),
+    ]);
     return e.isNone ? none : e;
   }
 
@@ -246,11 +294,14 @@ class PhotoEdit {
       other.turns == turns &&
       other.angle == angle &&
       other.crop == crop &&
+      sameList(other.areas, areas) &&
+      sameList(other.spots, spots) &&
       other._values.length == _values.length &&
       _values.entries.every((e) => other._values[e.key] == e.value);
 
   @override
   int get hashCode => Object.hash(look, turns, angle, crop,
+      Object.hashAll(areas), Object.hashAll(spots),
       Object.hashAllUnordered([for (final e in _values.entries) (e.key, e.value)]));
 
   @override

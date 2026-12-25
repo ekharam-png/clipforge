@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:clipforge/core/photos/photo_area.dart';
 import 'package:clipforge/core/photos/photo_edit.dart';
 import 'package:clipforge/core/photos/photo_library.dart';
 import 'package:clipforge/core/photos/photo_scan.dart';
@@ -90,6 +91,7 @@ void main() {
       () async {
     final plain = await draw(PhotoEdit.none);
     for (final a in PhotoAdjust.values) {
+      if (a.onlyInAreas) continue;
       final up = await draw(PhotoEdit.none.withValue(a, a.max * .6));
       final down = await draw(PhotoEdit.none.withValue(a, -a.max * .6));
       expect(difference(up, plain), greaterThan(.05), reason: '${a.label} +');
