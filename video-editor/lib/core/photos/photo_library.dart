@@ -21,8 +21,8 @@ import 'package:path/path.dart' as p;
 import 'photo_edit.dart';
 
 /// The version of the photo data file. A file with a higher number is not
-/// opened (and never written over). 2: edits ([PhotoMarks.edit]).
-const int kPhotoSchemaVersion = 2;
+/// opened (and never written over). 2: edits ([PhotoMarks.edit]). 3: parts and spots in them.
+const int kPhotoSchemaVersion = 3;
 
 /// The labels a new library starts with (the owner's choice).
 const List<String> kFirstLabels = ['Facebook', 'Print', 'Check again'];

@@ -57,6 +57,8 @@ class PhotoPane extends StatefulWidget {
     this.engine,
     this.edit = PhotoEdit.none,
     this.live = false,
+    this.show = 0,
+    this.over,
   });
 
   final PhotoFile file;
@@ -70,6 +72,12 @@ class PhotoPane extends StatefulWidget {
 
   /// [edit] changes all the time (a slider is dragged).
   final bool live;
+
+  /// The number of a part of the photo that is painted red.
+  final int show;
+
+  /// Lies exactly on the picture, and moves and zooms with it.
+  final Widget? over;
 
   /// The picture (not only its small stand-in) is on the screen.
   final void Function(PhotoFile file)? onSharp;
@@ -314,6 +322,7 @@ class PhotoPaneState extends State<PhotoPane> {
                           _image(side, FilterQuality.medium),
                           if (more) _image(0, FilterQuality.medium),
                         ],
+                        ?widget.over,
                       ]),
                     ),
                   ]),
@@ -356,7 +365,7 @@ class PhotoPaneState extends State<PhotoPane> {
     }
     final long = math.max(size.width, size.height).ceil();
     d.want(DrawingWish(widget.file, widget.edit, math.min(side, long),
-        live: widget.live, area: area));
+        live: widget.live, area: area, show: widget.show));
     final p = d.picture;
     if (p == null || p.wish.file.stamp != widget.file.stamp) {
       if (widget.edit.isNone) return [_image(side, FilterQuality.medium)];

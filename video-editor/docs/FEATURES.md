@@ -36,7 +36,7 @@ Versions so far: 1.0.0, 1.1.0, 1.2.0, 1.3.0, 1.4.0, 1.5.0, 1.6.0, 1.7.0,
 ## Photos (being tested, not in a release yet; Windows and Mac)
 
 On by default; Settings > Photos turns it off. Phase 1: choosing the best pictures. Phase 2:
-editing the JPEGs.
+editing the JPEGs. Phase 3: parts of a photo. Phase 4: spots and skin.
 
 | Feature | Since | What it does |
 |---|---|---|
@@ -49,6 +49,10 @@ editing the JPEGs.
 | Rejects to the Recycle Bin | in test | After a question with the number of photos and files; both files, only RAW or only JPEG. Refused where there is no Recycle Bin. |
 | Light and color | in test | Shadows, saturation, clarity; exposure, contrast, highlights, whites, blacks; temperature, tint, vibrance. Live while dragging, with before and after. JPEGs only. |
 | Crop and straighten | in test | Free or fixed shapes, portrait or landscape, a grid, an angle slider, automatic level, quarter turns. |
+| Parts of a photo | in test | Sky, subject in a box, brush, gradient, circle; each with 14 sliders of its own, shown in red, turned around, switched off, corrected with the brush. No trained model, nothing is downloaded. |
+| Ready-made parts | in test | Softer skin, Whiter teeth, Brighter eyes, Blur the background. |
+| Spots | in test | A click covers a spot from a place nearby; a painted stroke rebuilds larger things. |
+| Texture and Dehaze | in test | For the whole photo and for a part. |
 | Edits on many photos | in test | Copy from one, paste on all selected, with or without the crop; one undo step. |
 | Save as new JPEG | in test | Social media (2048 pixels) or full size, one or many, into a folder you choose; no file is ever written over. |
 | A folder that moved | in test | Show where it is now: the marks come back by the content of the photos. |

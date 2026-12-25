@@ -4190,6 +4190,32 @@ Not yet tried by hand: dragging the crop frame, keys, pasting to many, paste
 with the crop, full size, saving several, removing edits, RAW, Compare, the
 Trash, switching Photos off (all have automatic tests).
 
+## Photos, phases 3 and 4: parts, spots and skin (Dec 2026)
+
+- Data: `lib/core/photos/photo_area.dart` (`PhotoArea`, `BrushMark`,
+  `PhotoSpot`, `PhotoMap`), kept in `PhotoEdit.areas` and `.spots`;
+  `kPhotoSchemaVersion` 3. Places are fractions of the photo BEFORE turning,
+  straightening and cropping; sizes are parts of its long side. `PhotoMap`
+  goes between the screen and the photo. The engine turns the places
+  (`mask_space::turn`), so turning a photo keeps every part on its thing.
+- `native/photo_engine/src/select.rs`: our own selection. GrabCut (five
+  colors per side, Boykov-Kolmogorov maximum flow) at 384 pixels; the edge
+  follows the full photo when LightCraft draws it. The sky starts from what
+  is smooth and reached from the top edge. LightCraft's own Sky and Subject
+  need its large downloaded model to be good; without it they are only a
+  guess, so they are not used. What is found is stored as text in
+  `PhotoArea.found`, so it never changes later.
+  Known: white clouds below a clear sky may be left out; the brush adds them.
+- Blur the background = a subject, turned around, with Blur 45.
+- Spots: a click is Heal, its source picked by `pe_cover` and stored; a
+  painted stroke is Fill (built from the surroundings).
+- UI: `lib/ui/photos/photo_local.dart`. `LocalTool` (what is chosen),
+  `LocalWork` (changes), `LocalOverlay` (the mouse; lies on the picture
+  inside `PhotoPane.over`), `LocalPanel`. Keys: M, H, O, [ and ], Delete,
+  Esc, space to move.
+- Choices made: Copy/Paste leaves parts and spots out (they belong to what is
+  on that photo); a stroke is one undo step; Blur goes only to the right.
+
 ## Updating from test build to test build (Dec 2026)
 
 Owner: "and next i want just to upgrade" - no more zip and Applications

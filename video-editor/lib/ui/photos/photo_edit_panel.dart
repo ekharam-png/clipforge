@@ -9,6 +9,7 @@ import '../app_menu.dart' show shortcutText;
 import '../theme.dart';
 import 'photo_bars.dart';
 import 'photo_cropper.dart';
+import 'photo_local.dart';
 import 'photo_session.dart';
 
 /// The sliders at the right of the edited photo, or the crop tools.
@@ -19,6 +20,8 @@ class PhotoEditPanel extends StatelessWidget {
     required this.photo,
     required this.cropping,
     required this.tool,
+    required this.local,
+    required this.onLocal,
     required this.onCropping,
     required this.onSave,
     required this.onSay,
@@ -27,6 +30,10 @@ class PhotoEditPanel extends StatelessWidget {
   final Photo photo;
   final bool cropping;
   final CropTool tool;
+  final LocalWork local;
+
+  /// Opens the parts or the spots; null closes them.
+  final ValueChanged<LocalPage?> onLocal;
   final ValueChanged<bool> onCropping;
   final VoidCallback onSave;
 
@@ -44,6 +51,7 @@ class PhotoEditPanel extends StatelessWidget {
     ('Color', [
       PhotoAdjust.temperature, PhotoAdjust.tint, PhotoAdjust.vibrance, //
     ]),
+    ('Detail', [PhotoAdjust.texture, PhotoAdjust.dehaze]),
   ];
 
   @override
@@ -77,7 +85,12 @@ class PhotoEditPanel extends StatelessWidget {
                           tool: tool,
                           onClose: () => onCropping(false),
                           onSay: onSay)
-                      : _sliders(context, edit);
+                      : local.tool.page != null
+                          ? LocalPanel(
+                              work: local,
+                              edit: edit,
+                              onClose: () => onLocal(null))
+                          : _sliders(context, edit);
                 },
               ),
       ),
@@ -96,6 +109,37 @@ class PhotoEditPanel extends StatelessWidget {
           icon: const Icon(Icons.crop_rotate, size: 18),
           label: const Text('Crop and straighten (R)'),
         ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+        child: Row(children: [
+          for (final (page, name, icon, n) in [
+            (LocalPage.areas, 'Parts (M)', Icons.format_paint_outlined,
+                edit.areas.length),
+            (LocalPage.spots, 'Spots (H)', Icons.healing_outlined,
+                edit.spots.length),
+          ]) ...[
+            if (page == LocalPage.spots) const SizedBox(width: 6),
+            Expanded(
+              child: Tooltip(
+                message: page == LocalPage.areas
+                    ? 'Edit only a part: the sky, a person, what you paint'
+                    : 'Remove spots and small things',
+                child: OutlinedButton.icon(
+                  key: ValueKey('edit-${page.name}'),
+                  style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8)),
+                  onPressed: () => onLocal(page),
+                  icon: Badge(
+                      isLabelVisible: n > 0,
+                      label: Text('$n'),
+                      child: Icon(icon, size: 18)),
+                  label: Text(name),
+                ),
+              ),
+            ),
+          ],
+        ]),
       ),
       Expanded(
         // Not a lazy list: a number that is typed must stay when it scrolls.
@@ -117,15 +161,7 @@ class PhotoEditPanel extends StatelessWidget {
                   value: edit.value(a),
                   max: a.max,
                   show: a.show,
-                  colors: switch (a) {
-                    PhotoAdjust.temperature => const [
-                        Color(0xFF4F8DF7), Color(0xFF777B85), Color(0xFFF2C14E),
-                      ],
-                    PhotoAdjust.tint => const [
-                        Color(0xFF52B95A), Color(0xFF777B85), Color(0xFFD25BC4),
-                      ],
-                    _ => null,
-                  },
+                  colors: adjustColors(a),
                   onDrag: (v) => s.draft.value = (s.draft.value ?? done)
                       .withValue(a, v)
                       .withLook(PhotoEngine.look),
@@ -199,6 +235,17 @@ Future<void> pasteEdits(PhotoSession s, ValueChanged<String> say,
       '${n < all ? ' ${photoCount(all - n)} with only a RAW file left out.' : ''}');
 }
 
+/// The colors a slider leads to.
+List<Color>? adjustColors(PhotoAdjust a) => switch (a) {
+      PhotoAdjust.temperature => const [
+          Color(0xFF4F8DF7), Color(0xFF777B85), Color(0xFFF2C14E), //
+        ],
+      PhotoAdjust.tint => const [
+          Color(0xFF52B95A), Color(0xFF777B85), Color(0xFFD25BC4), //
+        ],
+      _ => null,
+    };
+
 /// A slider with 0 in the middle, its name and its number. A drag is told
 /// while it goes on ([onDrag]) and when it ends ([onDone]).
 class AdjustSlider extends StatelessWidget {
@@ -212,9 +259,13 @@ class AdjustSlider extends StatelessWidget {
     required this.onDone,
     required this.onSet,
     this.colors,
+    this.from,
   });
   final String label;
   final double value, max;
+
+  /// Where it starts; null: -[max].
+  final double? from;
   final String Function(double) show;
   final ValueChanged<double> onDrag;
   final VoidCallback onDone;
@@ -248,7 +299,7 @@ class AdjustSlider extends StatelessWidget {
             child: SliderTheme(
               data: SliderTheme.of(context).copyWith(
                 trackHeight: 3,
-                trackShape: _FromMiddle(colors),
+                trackShape: from == null ? _FromMiddle(colors) : null,
                 thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
                 overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
               ),
@@ -258,8 +309,8 @@ class AdjustSlider extends StatelessWidget {
                   // The arrow keys stay with the photos.
                   child: ExcludeFocus(
                     child: Slider(
-                      value: value.clamp(-max, max),
-                      min: -max,
+                      value: value.clamp(from ?? -max, max),
+                      min: from ?? -max,
                       max: max,
                       semanticFormatterCallback: show,
                       onChanged: onDrag,

@@ -16,6 +16,7 @@ import '../theme.dart';
 import 'photo_bars.dart';
 import 'photo_cropper.dart';
 import 'photo_edit_panel.dart';
+import 'photo_local.dart';
 import 'photo_grid.dart';
 import 'photo_pane.dart';
 import 'photo_pictures.dart';
@@ -55,6 +56,8 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
   /// The edit view: the crop is open, or the photo is shown unedited.
   bool _cropping = false, _before = false;
   final CropTool _tool = CropTool();
+  final LocalTool _local = LocalTool();
+  String? _localFor;
   String? _edited;
   Timer? _ahead;
   String? _aheadFor;
@@ -111,7 +114,15 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
   void _changed() {
     if (!mounted) return;
     setState(() {
-      if (session?.view != PhotoView.edit) _cropping = _before = false;
+      if (session?.view != PhotoView.edit) {
+        _cropping = _before = false;
+        _local.page = null;
+      }
+      // What was chosen belongs to the photo before.
+      if (_localFor != session?.current?.id) {
+        _localFor = session?.current?.id;
+        _local.forget();
+      }
     });
     // A drag that another photo came in between of is dropped.
     final now = session?.view == PhotoView.edit ? session?.current?.id : null;
@@ -130,6 +141,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
     _zoom.dispose();
     _zoomRight.dispose();
     _tool.dispose();
+    _local.dispose();
     PaintingBinding.instance.imageCache
       ..maximumSizeBytes = _memoryBefore
       ..clear();
@@ -238,6 +250,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
     final shift = keys.isShiftPressed;
     final physical = e.physicalKey, logical = e.logicalKey;
     final grid = s.view == PhotoView.grid;
+    final local = editing && _local.page != null && s.current != null;
 
     // Holding an arrow key goes on; holding any other key does it once.
     final by = switch (logical) {
@@ -290,6 +303,25 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
       editing ? s.showOne() : s.showEdit();
     } else if (physical == PhysicalKeyboardKey.keyR && editing) {
       _crop(!_cropping);
+    } else if (physical == PhysicalKeyboardKey.keyM && editing) {
+      _openLocal(_local.page == LocalPage.areas ? null : LocalPage.areas);
+    } else if (physical == PhysicalKeyboardKey.keyH && editing) {
+      _openLocal(_local.page == LocalPage.spots ? null : LocalPage.spots);
+    } else if (local && physical == PhysicalKeyboardKey.bracketLeft) {
+      _local.resize(false);
+    } else if (local && physical == PhysicalKeyboardKey.bracketRight) {
+      _local.resize(true);
+    } else if (local && physical == PhysicalKeyboardKey.keyO) {
+      final a = s.marksOf(s.current!).edit.area(_local.area);
+      if (a != null) {
+        _local.set(() => _local.red = !(_local.red ?? a.values.isEmpty));
+      }
+    } else if (local &&
+        (logical == LogicalKeyboardKey.delete ||
+            logical == LogicalKeyboardKey.backspace)) {
+      LocalWork(s, s.current!, _local, _say).remove();
+    } else if (local && logical == LogicalKeyboardKey.space) {
+      // Held: the mouse moves the photo.
     } else if (physical == PhysicalKeyboardKey.keyB && editing) {
       if (!_cropping) setState(() => _before = !_before);
     } else if (physical == PhysicalKeyboardKey.keyR && !grid) {
@@ -300,7 +332,9 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
         logical == LogicalKeyboardKey.numpadEnter) {
       _cropping && editing
           ? _crop(false)
-          : grid
+          : local
+              ? _openLocal(null)
+              : grid
               ? s.showOne()
               : s.showGrid();
     } else if (logical == LogicalKeyboardKey.tab &&
@@ -309,7 +343,9 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
     } else if (logical == LogicalKeyboardKey.escape) {
       _cropping && editing
           ? _crop(false)
-          : grid
+          : local
+              ? _escapeLocal()
+              : grid
               ? unawaited(_leave())
               : s.showGrid();
     } else if (logical == LogicalKeyboardKey.f5) {
@@ -320,11 +356,33 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
     return KeyEventResult.handled;
   }
 
+  /// First lets go of what is chosen, then closes the tool.
+  void _escapeLocal() {
+    if (_local.making != null || _local.area != null || _local.spot != null) {
+      _local.set(_local.forget);
+    } else {
+      _openLocal(null);
+    }
+  }
+
+  void _openLocal(LocalPage? page) {
+    if (page != null &&
+        (session?.current?.jpeg == null || !PhotoEngine.available)) {
+      return;
+    }
+    setState(() {
+      _cropping = _before = false;
+      _local.open(page);
+    });
+    _focus.requestFocus();
+  }
+
   void _crop(bool on) {
     if (on && (session?.current?.jpeg == null || !PhotoEngine.available)) return;
     setState(() {
       _cropping = on;
       _before = false;
+      _local.open(null);
       _tool.lock = null;
     });
     _zoom.fit();
@@ -712,8 +770,13 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
                             ),
                     );
                   }
+                  final work = LocalWork(s, photo, _local, _say);
                   return Stack(fit: StackFit.expand, children: [
-                    PhotoPane(
+                    FutureBuilder(
+                      future: _frames[file.stamp] ??= s.frameOf(file),
+                      builder: (context, size) => ListenableBuilder(
+                        listenable: _local,
+                        builder: (context, _) => PhotoPane(
                       file: file,
                       reader: s.reader,
                       thumbs: s.thumbs,
@@ -722,6 +785,18 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
                       engine: s.engine,
                       edit: _before ? PhotoEdit.none : edit,
                       live: draft != null,
+                      show: !_before && _local.shownRed(edit)
+                          ? _local.area!
+                          : 0,
+                      over: _before || _local.page == null || size.data == null
+                          ? null
+                          : LocalOverlay(
+                              key: ValueKey('local ${file.stamp}'),
+                              work: work,
+                              size: size.data!,
+                              edit: edit),
+                        ),
+                      ),
                     ),
                     if (_before)
                       const Align(
@@ -742,6 +817,8 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
           photo: photo,
           cropping: _cropping && can,
           tool: _tool,
+          local: LocalWork(s, photo, _local, _say),
+          onLocal: _openLocal,
           onCropping: _crop,
           onSave: _save,
           onSay: _say,

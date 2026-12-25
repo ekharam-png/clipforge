@@ -106,6 +106,7 @@ void main() {
       // Labels that are kept next to the data they belong to.
       for (final f in [
         'lib/core/photos/photo_edit.dart',
+        'lib/core/photos/photo_area.dart',
         'lib/media/photos/photo_save.dart',
       ]) {
         ui.write(File(f).readAsStringSync());

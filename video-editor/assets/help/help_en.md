@@ -1640,7 +1640,7 @@ For a RAW file you see the picture that the camera put inside it. When that pict
 title: Photos: light, color and crop
 section: Photos
 keywords: edit, editing, light, exposure, contrast, shadows, highlights, whites, blacks, clarity, saturation, vibrance, white balance, temperature, tint, color, colour, crop, straighten, level, rotate, turn, horizon, square, instagram, copy edits, paste edits, sync, preset, lightroom, develop, before, reset
-related: photos, photos-save, photos-marks
+related: photos, photos-parts, photos-save, photos-marks
 
 Press E on a photo, or choose **Edits** > **Edit** at the bottom. The sliders are at the right, the three used most at the top. Your original file never changes, and Ctrl+Z undoes every step, also after ClipForge was closed. For now only JPEG photos can be edited.
 
@@ -1663,6 +1663,39 @@ Press R. Drag the corners or sides, or move the photo inside the frame. Choose a
 3. Press Ctrl+V. This gives them the light and color. Each keeps its own crop.
 
 Ctrl+Shift+V also gives them the crop. It is one step for undo, however many photos there are.
+
+=== photos-parts
+title: Photos: only a part of the picture, spots and skin
+section: Photos
+keywords: mask, masking, local, sky, darken sky, subject, person, background, blur background, bokeh, brush, paint, gradient, circle, radial, selection, select, spot, spots, blemish, pimple, dust, heal, clone, retouch, remove object, skin, smooth, teeth, whiten, eyes, portrait
+related: photos-edit, photos-save
+
+Press E on a photo to edit it. **Parts (M)** changes only a part of the picture, for example the sky and not the people. **Spots (H)** removes small things.
+
+## A part of the picture
+
+1. Press **Parts (M)** and choose how to pick the part:
+   - **Sky** finds the sky by itself.
+   - **Subject**: drag a box around a person or a thing, and ClipForge finds its outline.
+   - **Brush**: paint over the part.
+   - **Gradient**: drag from where the change is full to where it ends. Good for a bright horizon.
+   - **Circle**: drag from the middle outward.
+2. The part is shown in red. Move a slider below it: the red goes away and you see the change. **Show it in red (O)** brings it back.
+3. Is the edge not right? Press **Paint more** or **Erase** and paint on the photo. The keys [ and ] make the brush smaller and larger.
+
+**All but this part** turns it around: everything else changes instead. The eye in the list switches a part off, the bin takes it away. A gradient and a circle can be moved by their white points.
+
+ClipForge finds sky and subjects by their colors and edges, on your computer. A subject with the same colors as what is behind it needs help with the brush.
+
+## Ready-made
+
+**Softer skin**, **Whiter teeth** and **Brighter eyes** give you a brush with its sliders already set: paint, then change the sliders to your taste. With **Blur the background** you drag a box around what stays sharp.
+
+## Spots
+
+Press **Spots (H)** and click a spot: it is covered with a place nearby. Paint over larger things: they are rebuilt from what is around them. Click a removed spot to choose it; then **Try another place**, drag its second circle to choose the place yourself, or press **Bring this spot back**.
+
+With the wheel you zoom in; hold the space bar and drag to move the photo. Parts and spots belong to one photo: Copy and Paste leave them out.
 
 === photos-save
 title: Photos: saving edited photos as new JPEGs

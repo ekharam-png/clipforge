@@ -660,6 +660,128 @@ void main() {
     await start(t, const SizedBox());
   }, timeout: const Timeout(Duration(minutes: 8)));
 
+  testWidgets('parts and spots', (t) async {
+    // The camera's own JPEGs out of the samples; without samples a drawing.
+    final shoot = p.join(tmp.path, 'Field');
+    final samples = photoSamples();
+    void photo(String title, String sample) {
+      final raw = samples
+          .where((f) => p.basename(f.path).startsWith(sample))
+          .firstOrNull;
+      put(shoot, '$title.JPG',
+          raw == null ? jpegPhoto(title) : jpegOfSample(raw)!);
+    }
+
+    photo('1 field', 'Z_7_2');
+    photo('2 table', 'Z_6_3');
+    photo('3 road', 'D3100');
+    final seal = sealOf(shoot);
+    final folders = NextFolder()..next = shoot;
+    await start(t, photosApp(
+        key: const ValueKey('parts'), root: tmp.path, prefs: prefs(),
+        bin: FolderBin(p.join(tmp.path, 'bin')), folders: folders));
+    await tap(t, key('start-photos'));
+    await until(t, () => key('photos-open-folder').evaluate().isNotEmpty, 'the Photos page');
+    await tap(t, key('photos-open-folder'));
+    await until(t, () => gridFilled(t), 'the small pictures');
+    final s = session(t);
+    PhotoEdit edit() => s.marksOf(s.current!).edit;
+    bool sharp() =>
+        s.draft.value == null && drawnIn(t, s.current!.jpeg!) == edit();
+    Future<void> drag(List<(double, double)> way) async {
+      final box = t.getRect(key('photo-local'));
+      Offset at((double, double) p) =>
+          box.topLeft + Offset(box.width * p.$1, box.height * p.$2);
+      final hand = await t.startGesture(at(way.first), kind: PointerDeviceKind.mouse);
+      for (var i = 1; i < way.length; i++) {
+        for (var k = 1; k <= 12; k++) {
+          await hand.moveTo(Offset.lerp(at(way[i - 1]), at(way[i]), k / 12)!);
+          await wait(t, 8);
+        }
+      }
+      await hand.up();
+      await wait(t, 100);
+    }
+
+    Future<void> see(String k) async {
+      await t.ensureVisible(key(k));
+      await tap(t, key(k));
+    }
+
+    Future<void> set(String title, String slider, String to) async {
+      await t.ensureVisible(key('$title-$slider'));
+      await t.enterText(
+          find.descendant(of: key('$title-$slider'), matching: find.byType(TextField)), to);
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await wait(t, 200);
+    }
+
+    await press(t, LogicalKeyboardKey.keyE);
+    await until(t, sharp, 'the photo');
+    await press(t, LogicalKeyboardKey.keyM);
+    final watch = Stopwatch()..start();
+    await see('area-new-sky');
+    if (samples.isEmpty) {
+      // The drawing has no sky; the rest of the way is the same.
+      await wait(t, 1500);
+      if (edit().areas.isEmpty) await see('area-new-linear');
+      if (edit().areas.isEmpty) await drag([(.5, .1), (.5, .5)]);
+    }
+    await until(t, () => edit().areas.length == 1, 'the sky');
+    time('find the sky: ${watch.elapsedMilliseconds} ms');
+    await until(t, sharp, 'the sky in red');
+    await shot(t, '40-sky-red');
+    await set('area-adjust', 'exposure', '-1');
+    await set('area-adjust', 'dehaze', '35');
+    await until(t, sharp, 'a darker sky');
+    await shot(t, '41-sky-darker');
+
+    await press(t, LogicalKeyboardKey.arrowRight);
+    await until(t, sharp, 'the second photo');
+    await see('recipe-background');
+    await drag(samples.isEmpty
+        ? [(.3, .3), (.7, .7)]
+        : [(.55, .38), (.88, .85)]);
+    await until(t, () => edit().areas.isNotEmpty || find.byType(SnackBar).evaluate().isNotEmpty, 'the subject');
+    if (samples.isNotEmpty) expect(edit().areas, hasLength(1));
+    await until(t, sharp, 'the blurred background');
+    await shot(t, '42-background-blurred');
+    await see('area-new-brush');
+    await drag([(.2, .2), (.5, .2), (.5, .4)]);
+    await until(t, sharp, 'the brush in red');
+    await shot(t, '43-brush');
+    await see('area-new-radial');
+    await drag([(.3, .5), (.45, .7)]);
+    await until(t, sharp, 'the circle');
+    await shot(t, '44-circle');
+
+    await press(t, LogicalKeyboardKey.arrowRight);
+    await press(t, LogicalKeyboardKey.keyH);
+    await until(t, sharp, 'the third photo');
+    watch.reset();
+    await drag([(.3, .885)]);
+    await until(t, () => edit().spots.length == 1 && sharp(), 'a covered spot');
+    time('cover a spot: ${watch.elapsedMilliseconds} ms');
+    watch.reset();
+    await drag([(.57, .92), (.63, .85)]);
+    await until(t, () => edit().spots.length == 2 && sharp(), 'a rebuilt place');
+    time('rebuild a place: ${watch.elapsedMilliseconds} ms');
+    await shot(t, '45-spots');
+
+    // Saved as shown, and the originals stay as they were.
+    final to = p.join(tmp.path, 'new');
+    Directory(to).createSync();
+    for (final photo in s.photos) {
+      watch.reset();
+      final jpeg = await s.engine.jpeg(photo.jpeg!, s.marksOf(photo).edit, side: 0, quality: 92);
+      time('save ${photo.title} in full: ${watch.elapsedMilliseconds} ms, ${jpeg.length ~/ 1000} KB');
+      File(p.join(out.path, 'saved ${photo.title}.jpg')).writeAsBytesSync(jpeg);
+    }
+    expect(sealOf(shoot), seal);
+    expect(t.takeException(), isNull);
+    await press(t, LogicalKeyboardKey.escape);
+  }, timeout: const Timeout(Duration(minutes: 10)));
+
   testWidgets('speed with many photos', (t) async {
     final many = int.parse(env('PHOTOS_MANY', '400'));
     final shoot = p.join(tmp.path, 'big shoot');

@@ -2,9 +2,12 @@
 // moved. The whole app with real pictures is integration_test/photos_app_test.
 
 import 'dart:io';
+import 'dart:ui' as ui;
 
+import 'package:clipforge/core/photos/photo_area.dart';
 import 'package:clipforge/core/photos/photo_edit.dart';
 import 'package:clipforge/core/photos/photo_library.dart';
+import 'package:clipforge/media/photos/photo_engine.dart';
 import 'package:clipforge/ui/home/home_screen.dart';
 import 'package:clipforge/ui/photos/photo_bars.dart';
 import 'package:clipforge/ui/photos/photo_pane.dart';
@@ -21,6 +24,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import '../ui/fakes.dart';
+import 'photo_engine_test.dart' show photoFile;
 import 'photo_support.dart';
 
 class _Folders extends FakePublishService {
@@ -124,6 +128,13 @@ void main() {
     await settle(t);
   }
 
+  /// The same after scrolling to it.
+  Future<void> see(WidgetTester t, String k) async {
+    await t.ensureVisible(key(k));
+    await t.pump();
+    await tap(t, k);
+  }
+
   Future<void> press(WidgetTester t, LogicalKeyboardKey k,
       {PhysicalKeyboardKey? at}) async {
     await t.sendKeyEvent(k, physicalKey: at);
@@ -184,6 +195,203 @@ void main() {
     await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await settle(t);
   }
+
+  /// Draws with the mouse over the photo, from one place to others
+  /// (fractions of the picture on the screen).
+  Future<void> drag(WidgetTester t, List<(double, double)> way) async {
+    final box = t.getRect(key('photo-local'));
+    Offset at((double, double) p) =>
+        box.topLeft + Offset(box.width * p.$1, box.height * p.$2);
+    final hand =
+        await t.startGesture(at(way.first), kind: PointerDeviceKind.mouse);
+    await t.pump();
+    for (var i = 1; i < way.length; i++) {
+      for (var k = 1; k <= 4; k++) {
+        await hand.moveTo(Offset.lerp(at(way[i - 1]), at(way[i]), k / 4)!);
+        await t.pump();
+      }
+    }
+    await hand.up();
+    await settle(t);
+    await hand.removePointer();
+  }
+
+  /// A scene: sky above, field below, a red disc in it.
+  Future<List<int>> scene(WidgetTester t) async => (await t.runAsync(() async {
+        final r = ui.PictureRecorder();
+        final c = ui.Canvas(r);
+        void box(double top, double bottom, int color) => c.drawRect(
+            ui.Rect.fromLTRB(0, top, 1200, bottom),
+            ui.Paint()..color = ui.Color(color));
+        box(0, 400, 0xFF6FA0E0);
+        box(400, 800, 0xFF306020);
+        c.drawCircle(const ui.Offset(600, 600), 120,
+            ui.Paint()..color = const ui.Color(0xFFC03020));
+        final image = await r.endRecording().toImage(1200, 800);
+        final data = await image.toByteData(format: ui.ImageByteFormat.png);
+        final png = photoFile(
+            put(p.join(tmp.path, 'png'), 'scene.png', data!.buffer.asUint8List()));
+        final engine = PhotoEngine();
+        final jpeg =
+            await engine.jpeg(png, PhotoEdit.none, side: 0, quality: 95);
+        await engine.close();
+        return jpeg;
+      }))!;
+
+  testWidgets('parts: sky, subject, brush, gradient and circle, each with '
+      'its own sliders', (t) async {
+    put(shoot, 'A.JPG', await scene(t));
+    put(shoot, 'B.JPG', await scene(t));
+    final seal = sealOf(shoot);
+    final s = await open(t);
+    await press(t, LogicalKeyboardKey.keyE);
+    await until(t, () => key('photo-edited').evaluate().isNotEmpty, 'a picture');
+    await press(t, LogicalKeyboardKey.keyM);
+    await until(t, () => key('photo-local').evaluate().isNotEmpty, 'the tool');
+    List<PhotoArea> areas() => editOf(s, 0).areas;
+
+    await tap(t, 'area-new-sky');
+    await until(t, () => areas().length == 1, 'the sky');
+    await settle(t);
+    expect(areas().single.kind, AreaKind.sky);
+    expect(find.text('Sky'), findsNWidgets(2));
+    await pull(t, 'area-adjust-exposure', -40);
+    expect(areas().single.value(PhotoAdjust.exposure), lessThan(-.5));
+    expect(editOf(s, 0).value(PhotoAdjust.exposure), 0);
+    expect(s.marker.undoName, startsWith('Sky: Exposure -'));
+
+    // A box around the disc.
+    await see(t, 'area-new-subject');
+    await drag(t, [(.35, .55), (.65, .95)]);
+    await until(t, () => areas().length == 2, 'the subject');
+    expect(areas().last.found, isNotEmpty);
+
+    // The brush: one stroke is one step; erasing is another.
+    await see(t, 'area-new-brush');
+    await until(t, () => areas().length == 3, 'the brush');
+    await settle(t);
+    await drag(t, [(.2, .2), (.4, .2), (.4, .3)]);
+    final stroke = areas().last.strokes.single;
+    expect(stroke.points.length, greaterThan(6));
+    expect(stroke.points.take(2), [closeTo(.2, .01), closeTo(.2, .01)]);
+    await press(t, LogicalKeyboardKey.bracketRight);
+    await tap(t, 'brush-erase');
+    await drag(t, [(.3, .2)]);
+    expect(areas().last.strokes.last.erase, isTrue);
+    expect(areas().last.strokes.last.size, greaterThan(stroke.size));
+    await ctrl(t, LogicalKeyboardKey.keyZ);
+    expect(areas().last.strokes, [stroke]);
+
+    // A gradient and a circle, drawn and then moved by a handle.
+    await see(t, 'area-new-linear');
+    await drag(t, [(.5, .2), (.5, .6)]);
+    expect(areas().last.shape,
+        [for (final v in [.5, .2, .5, .6]) closeTo(v, .01)]);
+    await drag(t, [(.5, .6), (.6, .8)]);
+    expect(areas().last.shape,
+        [for (final v in [.5, .2, .6, .8]) closeTo(v, .01)]);
+    await see(t, 'area-new-radial');
+    await drag(t, [(.5, .5), (.6, .7)]);
+    // (radii in long sides: the photo is 3:2)
+    expect(areas().last.shape,
+        [for (final v in [.5, .5, .1, .2 / 1.5]) closeTo(v, .01), anything]);
+    await drag(t, [(.5, .5), (.3, .4)]);
+    expect(areas().last.shape.take(2), [closeTo(.3, .01), closeTo(.4, .01)]);
+    expect(areas(), hasLength(5));
+
+    // All but this, off, and away again.
+    await t.ensureVisible(key('area-invert'));
+    await tap(t, 'area-invert');
+    expect(areas().last.inverted, isTrue);
+    await see(t, 'area-eye-5');
+    expect(areas().last.off, isTrue);
+    await press(t, LogicalKeyboardKey.delete);
+    expect(areas(), hasLength(4));
+    await ctrl(t, LogicalKeyboardKey.keyZ);
+    expect(areas(), hasLength(5));
+
+    // The next photo has none; the tool stays open.
+    await press(t, LogicalKeyboardKey.arrowRight);
+    expect(key('area-1'), findsNothing);
+    expect(key('area-new-sky'), findsOneWidget);
+    await press(t, LogicalKeyboardKey.escape);
+    expect(key('edit-sliders'), findsOneWidget);
+    expect(s.view, PhotoView.edit);
+    expect(sealOf(shoot), seal);
+    await close(t);
+  });
+
+  testWidgets('parts on a turned and cropped photo lie where they were drawn',
+      (t) async {
+    put(shoot, 'A.JPG', await scene(t));
+    final s = await open(t);
+    await go(t, () => s.edit([s.photos.first], 'Turn', (e) => e.turnedRight
+        .withFrame(angle: 0, crop: const CropBox(0, 0, .5, .5))));
+    await press(t, LogicalKeyboardKey.keyE);
+    await until(t, () => key('photo-edited').evaluate().isNotEmpty, 'a picture');
+    await press(t, LogicalKeyboardKey.keyM);
+    await until(t, () => key('photo-local').evaluate().isNotEmpty, 'the tool');
+    await tap(t, 'area-new-linear');
+    await drag(t, [(0, 0), (1, 1)]);
+    // Top left of the turned photo: bottom left of the photo.
+    expect(editOf(s, 0).areas.single.shape,
+        [for (final v in [0, 1, .5, .5]) closeTo(v, .01)]);
+    await close(t);
+  });
+
+  testWidgets('spots: a click covers one, a stroke rebuilds, both can be '
+      'brought back', (t) async {
+    put(shoot, 'A.JPG', await scene(t));
+    final s = await open(t);
+    await press(t, LogicalKeyboardKey.keyE);
+    await until(t, () => key('photo-edited').evaluate().isNotEmpty, 'a picture');
+    await press(t, LogicalKeyboardKey.keyH);
+    await until(t, () => key('photo-local').evaluate().isNotEmpty, 'the tool');
+    List<PhotoSpot> spots() => editOf(s, 0).spots;
+    await drag(t, [(.2, .2)]);
+    await drag(t, [(.8, .3)]);
+    await until(t, () => spots().length == 2, 'two spots');
+    await settle(t);
+    expect(spots().first.points, [closeTo(.2, .01), closeTo(.2, .01)]);
+    expect(spots().last.from, isNotNull);
+    final from = spots().last.from;
+    await tap(t, 'spot-other');
+    await until(t, () => spots().last.from != from, 'another place');
+    await drag(t, [(.4, .7), (.6, .7)]);
+    await until(t, () => spots().length == 3, 'the stroke');
+    await settle(t);
+    expect(spots().last.fill, isTrue);
+    expect(find.text('3 spots removed.'), findsOneWidget);
+    // Click the first one: it is chosen, not covered again.
+    await drag(t, [(.2, .2)]);
+    expect(spots(), hasLength(3));
+    await tap(t, 'spot-remove');
+    expect(spots(), hasLength(2));
+    expect(spots().first.points.first, closeTo(.8, .01));
+    await ctrl(t, LogicalKeyboardKey.keyZ);
+    expect(spots(), hasLength(3));
+    await close(t);
+  });
+
+  testWidgets('a ready-made one brings its sliders and says what to do',
+      (t) async {
+    put(shoot, 'A.JPG', await scene(t));
+    final s = await open(t);
+    await press(t, LogicalKeyboardKey.keyE);
+    await until(t, () => key('photo-edited').evaluate().isNotEmpty, 'a picture');
+    await press(t, LogicalKeyboardKey.keyM);
+    await tap(t, 'recipe-teeth');
+    expect(find.text('Paint over the teeth.'), findsOneWidget);
+    expect(editOf(s, 0).areas.single.label, 'Whiter teeth');
+    expect(editOf(s, 0).areas.single.value(PhotoAdjust.saturation), -45);
+    await tap(t, 'recipe-background');
+    expect(find.text('Drag a box around what stays sharp.'), findsOneWidget);
+    await drag(t, [(.35, .55), (.65, .95)]);
+    await until(t, () => editOf(s, 0).areas.length == 2, 'the subject');
+    expect(editOf(s, 0).areas.last.inverted, isTrue);
+    expect(editOf(s, 0).areas.last.value(PhotoAdjust.blur), 45);
+    await close(t);
+  });
 
   testWidgets('editing: a drag is one undo step, a double-click puts it '
       'back, a number can be typed', (t) async {
