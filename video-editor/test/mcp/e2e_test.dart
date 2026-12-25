@@ -16,9 +16,13 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:clipforge/core/claude/helper_install.dart';
 import 'package:clipforge/mcp/mcp_protocol.dart';
+import 'package:clipforge/core/photos/photo_library.dart';
+import 'package:clipforge/core/photos/photo_marker.dart';
+import 'package:clipforge/core/photos/photo_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
+import '../photos/photo_support.dart' show jpegPhoto, put, sealOf;
 import 'support.dart';
 
 /// A running server process and a minimal MCP client for it.
@@ -74,7 +78,7 @@ class ServerProcess {
   static const _noDetail = {
     'get_status', 'list_projects', 'get_project', 'export_srt', 'export_video', //
     'get_export_status', 'cancel_export', 'list_sound_tracks',
-    'get_guide', 'self_test',
+    'get_guide', 'self_test', 'look_at_photos', 'edit_photos',
   };
 
   Future<Reply> call(String tool, [Map<String, dynamic> arguments = const {}, Object? progressToken]) async {
@@ -168,6 +172,40 @@ void main() {
       tmp.deleteSync(recursive: true);
     } catch (_) {}
   });
+
+  test('the shipped program draws photos with the engine next to it, and '
+      'says so when it has none', () async {
+    if (!compiled) return;
+    final engine = [
+      for (final f in ['build/native_assets/linux/libphoto_engine.so', 'build/linux/x64/debug/bundle/lib/libphoto_engine.so'])
+        if (File(p.join(root, f)).existsSync()) p.join(root, f),
+    ].firstOrNull;
+    final base = p.join(tmp.path, 'photo-tools');
+    final shoot = p.join(base, 'shoot'), data = p.join(base, 'ClipForge', 'photos');
+    final photo = put(shoot, 'a.jpg', jpegPhoto('a')).path;
+    final seal = sealOf(shoot);
+    final store = PhotoStore(data);
+    final m = PhotoMarker((await store.load()).data)..openedFolder(PhotoFolder(shoot));
+    await store.save(m.data);
+    final without = await ServerProcess.start(
+        command, ['--projects-dir', p.join(base, 'ClipForge', 'projects')], workingDirectory: workDir);
+    await without.initialize();
+    final no = await without.call('look_at_photos', {'paths': [photo]});
+    expect(no.isError, isTrue);
+    expect(no.text, contains('Start ClipForge once'));
+    await without.close();
+    if (engine == null) return markTestSkipped('no photo engine was built');
+    final s = await ServerProcess.start(
+        command, ['--projects-dir', p.join(base, 'ClipForge', 'projects')],
+        workingDirectory: workDir, environment: {'CLIPFORGE_PHOTO_ENGINE': engine});
+    await s.initialize();
+    final r = await s.ok('edit_photos', {'paths': [photo], 'adjust': {'exposure': 1}});
+    expect(r.pictures.length, 2);
+    expect(r.pictures[0].$2, isNot(r.pictures[1].$2));
+    expect(await s.close(), 0);
+    s.expectOnlyProtocolOnStdout();
+    expect(sealOf(shoot), seal);
+  }, skip: dart == null || !Platform.isLinux ? 'needs dart, on Linux' : false, timeout: const Timeout(Duration(minutes: 2)));
 
   Future<ServerProcess> start(String projects,
           {List<String> extra = const [], Map<String, String>? env, String? exe}) =>
@@ -296,7 +334,7 @@ void main() {
 
     expect((await s.request('ping'))['result'], isEmpty);
     final tools = (((await s.request('tools/list'))['result'] as Map)['tools'] as List).cast<Map>();
-    expect(tools.length, 74);
+    expect(tools.length, 80);
     expect(tools.map((t) => t['name']), containsAll(['get_status', 'add_media', 'remove_silences', 'export_video']));
 
     final status = await s.ok('get_status');

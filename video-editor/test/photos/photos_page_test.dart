@@ -4,17 +4,21 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:clipforge/core/model/project.dart';
 import 'package:clipforge/core/photos/photo_area.dart';
 import 'package:clipforge/core/photos/photo_edit.dart';
 import 'package:clipforge/core/photos/photo_library.dart';
+import 'package:clipforge/core/storage/file_project_store.dart';
 import 'package:clipforge/media/photos/photo_engine.dart';
 import 'package:clipforge/ui/home/home_screen.dart';
 import 'package:clipforge/ui/photos/photo_bars.dart';
 import 'package:clipforge/ui/photos/photo_pane.dart';
 import 'package:clipforge/ui/photos/photo_pictures.dart';
 import 'package:clipforge/ui/photos/photo_session.dart';
+import 'package:clipforge/ui/photos/photo_to_video.dart';
 import 'package:clipforge/ui/photos/photos_screen.dart';
 import 'package:clipforge/ui/publish_service.dart';
+import 'package:clipforge/ui/services.dart';
 import 'package:clipforge/ui/theme.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -604,6 +608,91 @@ void main() {
     expect(sealOf(shoot), seal);
     expect(s.marker.canUndo, isFalse);
     await close(t);
+  });
+
+  testWidgets('put in a video: copies with the edits go into a new project '
+      'or one that is there, and the start page gets them', (t) async {
+    putPairs(shoot, 2);
+    final seal = sealOf(shoot);
+    final store = FileProjectStore(p.join(tmp.path, 'projects'));
+    await t.runAsync(() => store.create('Holiday'));
+    PhotosForVideo? got;
+    Future<PhotoSession> page() async {
+      got = null;
+      t.view
+        ..physicalSize = const Size(1280, 800)
+        ..devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(ProviderScope(
+        key: UniqueKey(),
+        overrides: [
+          photosSupportedProvider.overrideWithValue(true),
+          photoDataDirProvider.overrideWithValue(() async => p.join(tmp.path, 'marks')),
+          photoCacheDirProvider.overrideWithValue(() async => p.join(tmp.path, 'small')),
+          recycleBinProvider.overrideWithValue(bin),
+          publishServiceProvider.overrideWithValue(folders),
+          projectStoreProvider.overrideWith((ref) => store),
+        ],
+        child: MaterialApp(
+          theme: buildAppTheme(),
+          home: Builder(
+            builder: (context) => TextButton(
+              key: const ValueKey('go'),
+              onPressed: () async => got = await Navigator.of(context).push(
+                  MaterialPageRoute<PhotosForVideo>(
+                      builder: (_) => const PhotosScreen())),
+              child: const Text('go'),
+            ),
+          ),
+        ),
+      ));
+      await t.tap(key('go'));
+      await until(t, () =>
+          find.byType(PhotosScreen).evaluate().isNotEmpty &&
+          t.state<PhotosScreenState>(find.byType(PhotosScreen)).session != null,
+          'the page');
+      final s = session(t);
+      await go(t, () => s.openFolder(shoot));
+      await until(t, () => s.photos.isNotEmpty, 'the photos');
+      await go(t, () => s.allDone);
+      await t.pump(const Duration(milliseconds: 400));
+      return s;
+    }
+
+    var s = await page();
+    s.selectAll();
+    await go(t, () => s.edit([s.photos.first], 'Crop', (e) => e.withFrame(
+        angle: 0, crop: const CropBox(0, 0, .5, 1))));
+    await tap(t, 'mark-edits');
+    await tap(t, 'edits-video');
+    await until(t, () => key('video-question').evaluate().isNotEmpty, 'the question');
+    expect(find.text('At the end of "Holiday"'), findsOneWidget);
+    await tap(t, 'video-shape-portrait9x16');
+    await tap(t, 'video-go');
+    await until(t, () => got != null, 'the copies');
+    final made = (await t.runAsync(() => store.load(got!.projectId)))!;
+    expect(made.aspect, CanvasAspect.portrait9x16);
+    expect([for (final f in got!.drop.files) f.name],
+        ['DSC_0001-video.jpg', 'DSC_0002-video.jpg']);
+    for (final f in got!.drop.files) {
+      expect(p.dirname(f.path), p.join(store.rootPath, made.id, 'photos'));
+      expect(File(f.path).existsSync(), isTrue);
+    }
+
+    s = await page();
+    await tap(t, 'mark-edits');
+    await tap(t, 'edits-video');
+    await until(t, () => key('video-question').evaluate().isNotEmpty, 'the question');
+    await t.tap(find.text('At the end of "Holiday"'));
+    await t.pump();
+    expect(key('video-shape-portrait9x16'), findsNothing);
+    await tap(t, 'video-go');
+    await until(t, () => got != null, 'the copy');
+    expect((await t.runAsync(() => store.load(got!.projectId)))!.name, 'Holiday');
+    expect((await t.runAsync(store.list))!.length, 2);
+    expect(sealOf(shoot), seal);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 5));
   });
 
   testWidgets('keys work with a Russian and a Hebrew keyboard', (t) async {

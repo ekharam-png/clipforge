@@ -70,7 +70,7 @@ void main() {
       'split', 'remove', 'move', 'import', 'export', 'update', 'separate',
       'reattach', 'copy', 'apply', 'freeze', 'fit', 'relink', 'cancel', 'align',
       'find', 'captions', 'make', 'restore', 'self', 'replace', 'suggest',
-      'edit',
+      'edit', 'look', 'mark', 'undo', 'save',
     };
     final verbFirst = {
       for (final t in toolNames)
@@ -82,7 +82,9 @@ void main() {
     // Arguments that also start with one of those verbs.
     const arguments = {
       'fit_music', 'export_job', 'match_first_clip', 'remove_fillers_strength', //
-      'replace_existing', 'replace_existing_captions',
+      'replace_existing', 'replace_existing_captions', 'copy_from',
+      'look_from_photo',
+      'edit_file', 'add_labels', 'add_albums', 'add_keywords',
     };
     final texts = {
       for (final e in kGuideSections.entries) 'guide section ${e.key}': e.value,

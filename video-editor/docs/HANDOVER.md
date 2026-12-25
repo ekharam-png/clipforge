@@ -4392,3 +4392,38 @@ LightCraft's `engine` crate is used: it brings a library, downloads and a UI.
   D1X's old form. `PhotoSession.cannotEdit` has the reason; the photo is shown as the camera made
   it and small pictures fall back to that too. Edits may still be pasted on such files (telling them
   apart needs the whole file); saving lists them with the reason.
+
+## Claude and photos (Dec 2026, 80 tools)
+
+`lib/mcp/tools_photos.dart` on `lib/media/photos/photo_desk.dart` (the photo library without a screen).
+
+- **Same data as the page.** Marks and edits go through `PhotoMarker` / `PhotoStore`, so one call is
+  one undo step, shared with the page's Ctrl+Z. `undo_photo_change` takes `expected` because the last
+  step can be the user's own.
+- **Lock.** Changes take the page's own lock (`AppProjectLock` on the photos folder) for the time of
+  the call and are refused while the page is open. Looking and saving only read.
+- **Only folders opened on the Photos page.** Claude cannot look into other folders.
+- **Pictures** are MCP `image` blocks (`ToolResult.pictures`), each after a text that names it; the
+  sizes keep one answer well below 1 MB. This is the one way a photo leaves the computer: through
+  the user's own Claude, when they ask it to look. The help says so.
+- **The engine in the helper.** The helper is one file without native assets, so it opens the photo
+  engine by path (`PhotoEngine.useLibrary`): the file next to it, or `CLIPFORGE_PHOTO_ENGINE`. The app
+  copies its own engine there when it puts the helper in place (`installClaudeHelper(photoEngine:)`).
+  A copy, because on Windows a loaded DLL inside the app's folder would block an update. A helper
+  from the bare `.mcpb` without the app says what to do.
+- Places in the tools are fractions of the picture as shown; `PhotoMap` turns them into places on
+  the photo.
+
+## Photos and video together (Dec 2026)
+
+- **Put in a video** (`lib/ui/photos/photo_to_video.dart`): copies at `PhotoSize.video` (3840 at most)
+  in `<project>/photos`; the Photos page closes with a `PhotosForVideo` and the start page opens the
+  project with them as an `initialDrop`, so they go in like dropped files (one undo step). Stopped:
+  copies and a new project are removed again. `save_photos` with `project_id` does the same.
+- **Like photo** (`lib/core/photos/look_match.dart`): the photo is drawn without and with its light
+  edits, and the four color settings of a clip are fitted to the difference (least squares over some
+  5000 points, with clipping). Chosen over a color table (LUT) because the clip stays an ordinary one:
+  the same in preview, export and on every device, and the user can change it with the sliders. On
+  four NEFs with shadows +45, saturation +15, clarity -15 the average distance to the edited photo
+  falls from 3.7-6.0 to 1.1-2.4 of 255. If that is not enough one day: ffmpeg's `lut3d` for the
+  export and a shader for the preview.

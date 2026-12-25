@@ -46,7 +46,8 @@ it always matches the version of ClipForge that is installed. This is the
 
 ## What you can and cannot know
 
-**You cannot see the picture.** Since ClipForge 1.11 you CAN know what is
+**You cannot see the picture of a video.** (Photos on the Photos page you
+can see: `look_at_photos`.) Since ClipForge 1.11 you CAN know what is
 said: `transcribe` turns the speech into text with times, and
 `get_transcript` / `find_in_transcript` let you read and search it.
 Captions that are already on the timeline (from a subtitle file, say) are
@@ -276,6 +277,7 @@ sets every track that is not speech and shows all / some / none.
 | "clean up my podcast", "cut the pauses" | Podcast clean-up |
 | "add music under the talking" | Podcast with music |
 | "the voice is on a separate file", "Zoom recording", "sync the microphone" | Podcast with a separate microphone / Zoom recording |
+| "edit / choose / fix my photos", "make the photo brighter" | Edit photos |
 | "make a video from these holiday clips / photos" | Family montage |
 | "slow motion of the goal", "highlight" | Sport highlight |
 | "make it upright / for TikTok / Reels" | Vertical version |
@@ -619,11 +621,41 @@ false`. Music keeps its place: say so when the project has music.
   `["all"]`.
 - Start one clip from black: `fade_in_ms` on that clip
   (`set_clip_properties`).
+
+## Edit photos
+
+1. `list_photos` for the folder, then `look_at_photos` for the ones they
+   mean. No folder there? They open it once on the Photos page.
+2. Say in one sentence what you would change and why. Their taste counts:
+   look at a photo they edited themselves (`edit` in `list_photos`) and
+   start from that.
+3. `edit_photos` on ONE photo first, mild values (10 to 40). Look at before
+   and after: skin still natural, bright parts still with detail, horizon
+   straight. Correct once or twice, not endlessly.
+4. They like it: the same for the others with `copy_from` (light and color
+   only), all in one call. Look at two or three of them: other light may
+   need other values.
+5. A crop, `parts` and `spots` belong to one photo; do them one by one.
+   Never cut off heads, hands or feet.
+6. Not right? `undo_photo_change` with the name of your step.
+7. `save_photos` only when they ask for files; ask where to.
+
+Choosing for them: propose the best few with a reason and mark them with
+`mark_photos` (a label like "Claude's picks"), so that they decide. Set
+`rejected` only when they ask for it.
+
+## Photos in a video
+
+`save_photos` with `project_id` makes copies with the edits and puts them
+at the end of the video (`photo_duration_ms`, usual 3000 to 4000).
+`move_clip` puts them in place. To give the video clips the mood of an edited
+photo: `set_clip_properties` with `look_from_photo` (as close as the clip's
+four color sliders come), dry run first.
 ''',
   'tools': r'''
 # ClipForge tools
 
-All 74 tools of the `clipforge` MCP server (ClipForge 1.17). A test in the
+All 80 tools of the `clipforge` MCP server (ClipForge 1.18). A test in the
 ClipForge repository fails when a tool is missing from this file.
 
 General rules:
@@ -947,6 +979,23 @@ Rules that are easy to get wrong:
   times (`partNow`). Everything after it moved; music did not.
 - Use `get_speech_map` (or `get_transcript`) to find the times: a speaker's
   turn, a pause, a sentence. Say times to the owner as m:ss.
+
+## Photos
+
+The Photos page of ClipForge: choosing and editing photos (JPEG and Nikon
+RAW). These tools use the same marks and edits as the page, so the owner
+sees and can undo everything there. A photo file is never changed, moved or
+deleted, and no tool could. Only folders the owner opened on the Photos page
+can be used. The page must be closed for changes, not for looking.
+
+| Tool | What it does | Arguments worth knowing |
+|---|---|---|
+| `list_photos` | Without `folder`: the folders opened on the Photos page. With it: the photos, their stars, color, labels, albums, keywords and edits. | `folder`, `inside`, `min_stars`, `color`, `label`, `album`, `keyword`, `edited`, `rejected`, `offset` / `limit` |
+| `look_at_photos` | Shows YOU small copies of up to 6 photos as edited now. They become part of the conversation: only photos the owner asked about. | `paths`, `before`, `side` |
+| `edit_photos` | Edits one photo or many the same way as one undo step, and shows the first before and after. | `adjust` (sliders, absolute), `crop_shape` / `crop_box`, `turn`, `angle`, `auto_level`, `parts` (sky, subject, background, circle, gradient), `spots`, `copy_from`, `edit_file` ("raw" / "jpeg"), `reset` |
+| `mark_photos` | Stars, color, rejected or not, labels, albums, keywords, as one undo step. | `stars`, `color`, `rejected`, `add_labels`, `add_albums`, `add_keywords`; the same with "remove" |
+| `undo_photo_change` | Takes back the last step on the Photos page, or brings it back. The last step can be the owner's own: pass `expected`. | `expected`, `redo` |
+| `save_photos` | New JPEG files with the edits, never over a file and never among the originals; or straight into a video project. | `to_folder`, `size` ("social" 2048 pixels, "full"), `project_id`, `photo_duration_ms` |
 ''',
   'troubleshooting': r'''
 # When something does not work

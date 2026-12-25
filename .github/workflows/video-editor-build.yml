@@ -486,6 +486,8 @@ jobs:
             if (-not (Test-Path "$assets\$file")) { throw "$file is missing from the app bundle" }
           }
           if (-not (Test-Path "$release\photo_engine.dll")) { throw "the photo engine is missing from the app" }
+          python docs\tools\check_photo_tools.py build\mcp\clipforge-mcp.exe "$release\photo_engine.dll" test\photos\fixtures\drawn_big.jpg
+          if ($LASTEXITCODE -ne 0) { throw "Claude's photo tools do not work with this build" }
           # The version file the update scripts compare (windows/CMakeLists.txt).
           $versionFile = "$release\data\clipforge-version.json"
           if (-not (Test-Path $versionFile)) { throw "data\clipforge-version.json is missing from the app folder" }
@@ -804,6 +806,7 @@ jobs:
           engine="$app/Contents/Frameworks/photo_engine.framework/photo_engine"
           test -f "$engine" || { echo "::error::the photo engine is not inside the app"; exit 1; }
           lipo "$engine" -verify_arch arm64 x86_64 || { echo "::error::the photo engine is not for both kinds of Mac"; exit 1; }
+          python3 docs/tools/check_photo_tools.py build/mcp/clipforge-mcp "$engine" test/photos/fixtures/drawn_big.jpg
           codesign --verify --deep --verbose "$app" || echo "::warning::codesign --verify reported a problem for the app bundle"
           ditto "$app" "dist/stage/$(basename "$app")"
           cp docs/claude-setup.html "dist/stage/Connect Claude to ClipForge.html"

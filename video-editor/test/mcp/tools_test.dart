@@ -54,6 +54,9 @@ void main() {
         // 1.17: a part of the timeline, quiet parts, only when speaking.
         'edit_part', 'list_quiet_parts', 'remove_quiet_part',
         'set_only_when_speaking',
+        // 1.18: the Photos page.
+        'list_photos', 'look_at_photos', 'edit_photos', 'mark_photos',
+        'undo_photo_change', 'save_photos',
         // 1.14: shorts, publishing notes, kits, markers.
         'suggest_shorts', 'get_publishing_notes', 'set_publishing_notes',
         'make_chapters', 'export_kit', 'add_marker', 'list_markers',
@@ -83,6 +86,8 @@ void main() {
           'get_status', 'list_projects', 'create_project', 'get_export_status', //
           'cancel_export', 'get_transcribe_status', 'cancel_transcribe',
           'get_guide', 'self_test',
+          'list_photos', 'look_at_photos', 'edit_photos', 'mark_photos',
+          'undo_photo_change', 'save_photos',
         }
             .contains(name)) {
           expect(props.containsKey('project_id'), isTrue, reason: name);

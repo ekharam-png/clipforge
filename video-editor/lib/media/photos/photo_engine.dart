@@ -39,12 +39,21 @@ class PhotoEngine {
   /// engine, so nothing can be edited.
   static final int look = () {
     try {
-      return _look();
+      return _lib.look();
     } catch (_) {
       return 0;
     }
   }();
   static bool get available => look != 0;
+
+  /// The Claude helper is not the app: it finds the engine as a file.
+  /// Before anything else is asked.
+  static void useLibrary(String path) {
+    _lib = _Functions.of(DynamicLibrary.open(path));
+    _library = path;
+  }
+
+  static String? _library;
 
   /// Draws [file] with [edit] so that it fits in [width] x [height].
   /// [side]: how much of the file is used, in pixels of its long side (0:
@@ -126,7 +135,7 @@ class PhotoEngine {
 
   Future<SendPort> _start() async {
     final ready = ReceivePort();
-    _isolate = await Isolate.spawn(_main, ready.sendPort,
+    _isolate = await Isolate.spawn(_main, (ready.sendPort, _library),
         debugName: 'photo engine', onExit: _exit.sendPort);
     final port = await ready.first as SendPort;
     if (_closed) port.send(null);
@@ -148,7 +157,9 @@ class PhotoEngine {
     _exit.close();
   }
 
-  static void _main(SendPort ready) {
+  static void _main((SendPort, String?) start) {
+    final (ready, library) = start;
+    if (library != null) useLibrary(library);
     final inbox = ReceivePort();
     ready.send(inbox.sendPort);
     final open = _OpenPhotos();
@@ -182,7 +193,7 @@ class _OpenPhotos {
         return _Open.data(path, (data, n) => using((a) {
               final size = a<Uint32>(2);
               final out = a<_Bytes>();
-              if (_rawSize(data, n, size, out) == 0) {
+              if (_lib.rawSize(data, n, size, out) == 0) {
                 throw PhotoEngineError(utf8.decode(_take(out), allowMalformed: true));
               }
               return (size[0], size[1]);
@@ -208,7 +219,7 @@ class _OpenPhotos {
           }
           final (json, n) = _json(a, edit, p);
           final out = a<_Bytes>();
-          final ok = _draw(p.photo, json, n, how, out);
+          final ok = _lib.draw(p.photo, json, n, how, out);
           final data = _take(out);
           if (ok == 0) throw PhotoEngineError(utf8.decode(data, allowMalformed: true));
           return (out.ref.width, out.ref.height,
@@ -222,7 +233,7 @@ class _OpenPhotos {
           return using((a) {
             final (json, n) = _json(a, edit, p);
             final out = a<_Bytes>();
-            final ok = _save(p.photo, json, n, side, quality, out);
+            final ok = _lib.save(p.photo, json, n, side, quality, out);
             final data = _take(out);
             if (ok == 0) throw PhotoEngineError(utf8.decode(data, allowMalformed: true));
             return TransferableTypedData.fromList([data]);
@@ -234,7 +245,7 @@ class _OpenPhotos {
         final p = _get(path, stamp, 1600);
         return using((a) {
           final (json, n) = _json(a, edit, p);
-          final angle = _level(p.photo, json, n);
+          final angle = _lib.level(p.photo, json, n);
           return angle.isFinite ? angle : null;
         });
       case (file: String path, stamp: String stamp, around: CropBox? around):
@@ -245,7 +256,7 @@ class _OpenPhotos {
             box = a<Double>(4)..asTypedList(4).setAll(0, around.toJson());
           }
           final out = a<_Bytes>();
-          final ok = _select(p.photo, box, out);
+          final ok = _lib.select(p.photo, box, out);
           final text = utf8.decode(_take(out), allowMalformed: true);
           if (ok == 0) throw PhotoEngineError(text);
           return text.isEmpty ? null : text;
@@ -255,7 +266,7 @@ class _OpenPhotos {
         return using((a) {
           final (json, n) = _json(a, edit, p);
           final way = a<Double>(2);
-          return _cover(p.photo, json, n, spot, way) == 0
+          return _lib.cover(p.photo, json, n, spot, way) == 0
               ? null
               : (way[0], way[1]);
         });
@@ -308,7 +319,7 @@ class _Open {
 
   /// Of the file, the right way up.
   final PhotoFrame size;
-  void close() => _close(photo);
+  void close() => _lib.close(photo);
 
   /// Gives [use] the bytes of a file, as the engine takes them.
   static T data<T>(String path, T Function(Pointer<Uint8> data, int length) use) {
@@ -326,7 +337,7 @@ class _Open {
   static _Open read(String path, int side) => data(path, (data, n) => using((a) {
         final size = a<Uint32>(2);
         final out = a<_Bytes>();
-        final photo = _openPhoto(data, n, side, size, out);
+        final photo = _lib.openPhoto(data, n, side, size, out);
         if (photo == nullptr) {
           throw PhotoEngineError(utf8.decode(_take(out), allowMalformed: true));
         }
@@ -338,11 +349,56 @@ class _Open {
 Uint8List _take(Pointer<_Bytes> b) {
   if (b.ref.data == nullptr) return Uint8List(0);
   final copy = Uint8List.fromList(b.ref.data.asTypedList(b.ref.length));
-  _free(b);
+  _lib.free(b);
   return copy;
 }
 
 // The C interface (native/photo_engine/src/lib.rs) ------------------------------
+
+/// The functions of the engine; every isolate has its own.
+_Functions _lib = const _Functions(_look, _rawSize, _openPhoto, _close, _draw,
+    _save, _level, _select, _cover, _free);
+
+class _Functions {
+  const _Functions(this.look, this.rawSize, this.openPhoto, this.close,
+      this.draw, this.save, this.level, this.select, this.cover, this.free);
+
+  _Functions.of(DynamicLibrary l)
+      : look = l.lookupFunction<Uint32 Function(), int Function()>('pe_look'),
+        rawSize = l.lookupFunction<
+            Int32 Function(Pointer<Uint8>, Size, Pointer<Uint32>, Pointer<_Bytes>),
+            int Function(Pointer<Uint8>, int, Pointer<Uint32>, Pointer<_Bytes>)>('pe_raw_size'),
+        openPhoto = l.lookupFunction<
+            Pointer<Void> Function(Pointer<Uint8>, Size, Uint32, Pointer<Uint32>, Pointer<_Bytes>),
+            Pointer<Void> Function(Pointer<Uint8>, int, int, Pointer<Uint32>, Pointer<_Bytes>)>('pe_open'),
+        close = l.lookupFunction<Void Function(Pointer<Void>), void Function(Pointer<Void>)>('pe_close'),
+        draw = l.lookupFunction<
+            Int32 Function(Pointer<Void>, Pointer<Uint8>, Size, Pointer<_Draw>, Pointer<_Bytes>),
+            int Function(Pointer<Void>, Pointer<Uint8>, int, Pointer<_Draw>, Pointer<_Bytes>)>('pe_draw'),
+        save = l.lookupFunction<
+            Int32 Function(Pointer<Void>, Pointer<Uint8>, Size, Uint32, Uint8, Pointer<_Bytes>),
+            int Function(Pointer<Void>, Pointer<Uint8>, int, int, int, Pointer<_Bytes>)>('pe_save'),
+        level = l.lookupFunction<Double Function(Pointer<Void>, Pointer<Uint8>, Size),
+            double Function(Pointer<Void>, Pointer<Uint8>, int)>('pe_level'),
+        select = l.lookupFunction<
+            Int32 Function(Pointer<Void>, Pointer<Double>, Pointer<_Bytes>),
+            int Function(Pointer<Void>, Pointer<Double>, Pointer<_Bytes>)>('pe_select'),
+        cover = l.lookupFunction<
+            Int32 Function(Pointer<Void>, Pointer<Uint8>, Size, Uint32, Pointer<Double>),
+            int Function(Pointer<Void>, Pointer<Uint8>, int, int, Pointer<Double>)>('pe_cover'),
+        free = l.lookupFunction<Void Function(Pointer<_Bytes>), void Function(Pointer<_Bytes>)>('pe_free');
+
+  final int Function() look;
+  final int Function(Pointer<Uint8>, int, Pointer<Uint32>, Pointer<_Bytes>) rawSize;
+  final Pointer<Void> Function(Pointer<Uint8>, int, int, Pointer<Uint32>, Pointer<_Bytes>) openPhoto;
+  final void Function(Pointer<Void>) close;
+  final int Function(Pointer<Void>, Pointer<Uint8>, int, Pointer<_Draw>, Pointer<_Bytes>) draw;
+  final int Function(Pointer<Void>, Pointer<Uint8>, int, int, int, Pointer<_Bytes>) save;
+  final double Function(Pointer<Void>, Pointer<Uint8>, int) level;
+  final int Function(Pointer<Void>, Pointer<Double>, Pointer<_Bytes>) select;
+  final int Function(Pointer<Void>, Pointer<Uint8>, int, int, Pointer<Double>) cover;
+  final void Function(Pointer<_Bytes>) free;
+}
 
 const _asset = 'package:clipforge/photo_engine';
 

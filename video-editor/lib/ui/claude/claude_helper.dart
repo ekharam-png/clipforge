@@ -132,6 +132,7 @@ class ClaudeHelperService {
         'build': int.tryParse(build.buildNumber ?? '') ?? 0,
         'os': os,
         'display': build.describe(),
+        'photoEngine': photoEngineInApp(os, Platform.resolvedExecutable),
       });
       _problem = null;
     } catch (e) {
@@ -164,6 +165,7 @@ Future<void> _installHelper(Map<String, Object> job) async {
     build: job['build']! as int,
     os: job['os']! as String,
     display: job['display']! as String,
+    photoEngine: job['photoEngine']! as String,
   );
 }
 

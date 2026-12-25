@@ -12,11 +12,14 @@ import '../../core/photos/photo_library.dart' show isInFolder;
 import '../../core/photos/photo_scan.dart';
 import 'photo_engine.dart';
 
-/// The two sizes a photo can be saved in.
+/// The sizes a photo can be saved in; the first two are offered.
 enum PhotoSize {
   /// What Facebook shows at most; Instagram makes it smaller by itself.
   social('Social media', 'social', side: 2048, quality: 88),
-  full('Full size', 'edited', side: 0, quality: 95);
+  full('Full size', 'edited', side: 0, quality: 95),
+
+  /// For a video made here: 4K at most, with room to zoom in.
+  video('For a video', 'video', side: 3840, quality: 95);
 
   const PhotoSize(this.label, this.ending,
       {required this.side, required this.quality});

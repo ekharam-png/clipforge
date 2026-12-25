@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:clipforge/core/model/project.dart';
+import 'package:clipforge/core/photos/look_match.dart';
 import 'package:clipforge/media/media_api.dart';
 import 'package:clipforge/ui/editor/clip_actions.dart';
 import 'package:clipforge/ui/editor/clip_panels.dart';
+import 'package:clipforge/ui/photos/copied_look.dart';
 import 'package:clipforge/ui/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -97,6 +99,32 @@ void main() {
       expect(clip.saturation, lessThan(0));
       expect(clip.zoom, greaterThan(1));
       expect(clip.fit, FitMode.fill);
+    });
+
+    testWidgets('the look of a copied photo, one undo step, on a $label screen',
+        (tester) async {
+      final fakes = await openEditor(tester, size);
+      await tester.tap(block('clip-a'));
+      await tester.pumpAndSettle();
+      await openClipTool(tester, size, 'Look');
+      final like = find.byKey(const ValueKey('look-like-photo'));
+      expect(like, findsNothing);
+      copiedLook.value =
+          const CopiedLook('DSC_0001', ClipLook(.1, -.2, .3, .4));
+      addTearDown(() => copiedLook.value = null);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(like);
+      await tester.tap(like);
+      await tester.pumpAndSettle();
+      await closeSheet(tester, size);
+      await undo(tester);
+      expect(undoEnabled(tester), isFalse);
+      await tester.tap(find.byTooltip('Redo'));
+      await tester.pumpAndSettle();
+      await back(tester);
+      final clip = saved(fakes).clips.first;
+      expect([clip.brightness, clip.contrast, clip.saturation, clip.warmth],
+          [.1, -.2, .3, .4]);
     });
 
     testWidgets('reset look is one undo step on a $label screen',

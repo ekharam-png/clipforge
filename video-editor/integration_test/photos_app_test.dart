@@ -17,8 +17,12 @@ import 'package:clipforge/core/photos/photo_edit.dart';
 import 'package:clipforge/core/photos/photo_library.dart';
 import 'package:clipforge/core/photos/photo_scan.dart';
 import 'package:clipforge/media/photos/photo_info.dart';
+import 'package:clipforge/core/model/project.dart';
+import 'package:clipforge/core/storage/project_store.dart';
 import 'package:clipforge/ui/app_prefs.dart';
 import 'package:clipforge/core/build_info.dart';
+import 'package:clipforge/ui/editor/editor_screen.dart';
+import 'package:clipforge/ui/photos/copied_look.dart';
 import 'package:clipforge/ui/photos/photo_grid.dart';
 import 'package:clipforge/ui/photos/photo_pane.dart';
 import 'package:clipforge/ui/photos/photo_session.dart';
@@ -29,6 +33,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:media_kit/media_kit.dart';
 import 'package:path/path.dart' as p;
 
 import '../test/photos/photo_samples.dart';
@@ -37,6 +42,7 @@ import 'photos_support.dart';
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  MediaKit.ensureInitialized();
   binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
   final shotKey = GlobalKey();
   late Directory tmp;
@@ -714,6 +720,56 @@ void main() {
     await until(t, () => gridFilled(t), 'the small pictures as edited');
     await wait(t, 1500);
     await shot(t, '53-raw-grid');
+    expect(sealOf(shoot), seal);
+    expect(t.takeException(), isNull);
+  }, timeout: const Timeout(Duration(minutes: 5)));
+
+  testWidgets('photos into a video, and the look of one on a clip', (t) async {
+    final shoot = p.join(tmp.path, 'Trip');
+    putPairs(shoot, 2);
+    final samples = photoSamples();
+    var putCount = 0;
+    for (final f in samples.where((f) => RegExp('D5600|Z_8_|Z_6_').hasMatch(f.path))) {
+      put(shoot, p.basename(f.path), f.readAsBytesSync());
+      putCount++;
+    }
+    final seal = sealOf(shoot);
+    final folders = NextFolder()..next = shoot;
+    await start(t, photosApp(
+        key: const ValueKey('video'), root: tmp.path, prefs: prefs(),
+        bin: FolderBin(p.join(tmp.path, 'bin')), folders: folders));
+    await tap(t, key('start-photos'));
+    await until(t, () => key('photos-open-folder').evaluate().isNotEmpty, 'the Photos page');
+    await tap(t, key('photos-open-folder'));
+    await until(t, () => gridFilled(t), 'the small pictures');
+    final s = session(t);
+    await s.edit([s.photos.first], 'Light', (e) => e
+        .withValue(PhotoAdjust.temperature, 50)
+        .withValue(PhotoAdjust.saturation, 40));
+    expect(await s.copyEdits(), isTrue);
+    s.selectAll();
+    await wait(t, 300);
+    await tap(t, key('mark-edits'));
+    await tap(t, key('edits-video'));
+    await until(t, () => key('video-question').evaluate().isNotEmpty, 'the question');
+    await shot(t, '60-into-a-video');
+    await tap(t, key('video-go'));
+    await until(t, () => find.byType(EditorScreen).evaluate().isNotEmpty, 'the editor', seconds: 90);
+    // On the timeline, and saved.
+    Future<List<Clip>> clips() async {
+      final store = ProjectStore.atPath(p.join(tmp.path, 'projects'));
+      return (await store.load((await store.list()).single.id)).clips;
+    }
+    for (var i = 0; (await clips()).length < 2 + putCount; i++) {
+      if (i > 60) fail('the photos are not in the video');
+      await wait(t, 500);
+    }
+    expect((await clips()).every((c) => c.type == ClipType.photo), isTrue);
+    await wait(t, 1500);
+    await shot(t, '61-photos-in-the-video');
+    await tap(t, find.text('DSC_0002-video.jpg'));
+    await shot(t, '62-a-photo-clip');
+    expect(copiedLook.value, isNotNull);
     expect(sealOf(shoot), seal);
     expect(t.takeException(), isNull);
   }, timeout: const Timeout(Duration(minutes: 5)));

@@ -56,6 +56,9 @@ editing. Phase 3: parts of a photo. Phase 4: spots and skin. Phase 6: editing RA
 | Texture and Dehaze | in test | For the whole photo and for a part. |
 | Edits on many photos | in test | Copy from one, paste on all selected, with or without the crop; one undo step. |
 | Save as new JPEG | in test | Social media (2048 pixels) or full size, one or many, into a folder you choose; no file is ever written over. |
+| Photos in a video | in test | Edits > Put in a video…: copies with the edits go into a new or existing video project, which opens. |
+| The look of a photo on a video clip | in test | Copy the edits of a photo, then Look > Like photo …: brightness, contrast, saturation and warmth are set as close to it as they come. |
+| Claude: photos | in test | list_photos, look_at_photos (small copies), edit_photos, mark_photos, undo_photo_change, save_photos. Only folders opened on the Photos page; not while that page is open. |
 | A folder that moved | in test | Show where it is now: the marks come back by the content of the photos. |
 
 ## Folding side panel, Start row, fixes from a Mac test (1.18.0)

@@ -316,7 +316,7 @@ void main() {
       expect([for (final f in Directory(to).listSync()) p.basename(f.path)],
           unorderedEquals([
             for (final n in ['1', '2'])
-              for (final e in ['social', 'edited'])
+              for (final e in ['social', 'edited', 'video'])
                 for (final x in ['', ' (2)']) 'DSC_000$n-$e$x.jpg',
           ]));
       PhotoInfo info(String name) =>

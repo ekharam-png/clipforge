@@ -1718,6 +1718,46 @@ Then choose a folder. ClipForge makes new files there and never writes over a fi
 
 The new files keep the date and the camera, but not the place where the photo was taken. Of a photo with a RAW and a JPEG file, the one you edit is saved.
 
+=== photos-video
+title: Photos and video together
+section: Photos
+keywords: slideshow, slide show, photo in video, photos to video, movie from photos, same look, color look, match color, grade, like photo, put in a video, reel
+related: photos-save, photos-edit, photos
+
+## Photos in a video
+
+1. Select the photos on the Photos page.
+2. Choose **Edits** > **Put in a video…** at the bottom.
+3. Choose **A new video** and its shape, or one of your videos, and press **Put in the video**.
+
+ClipForge makes copies with your edits in the folder of the video and opens it: the photos are at the end, 3 seconds each. Music, titles, transitions and moving photos around work as always. Your originals stay as they are. If you change the edits of a photo later, put it in again: the copy in the video does not follow.
+
+## The look of a photo on a video
+
+1. Edit a photo until you like its light and color, and press Ctrl+C on the Photos page.
+2. Open the video, select a clip and open **Look**.
+3. Press **Like photo** with the name of the photo.
+
+ClipForge sets brightness, contrast, saturation and warmth so that the clip changes as the photo did. That comes close, but not exactly: a video clip has no sliders for only the shadows or only the bright parts. You can move the sliders afterwards, or give the look to every clip with **Apply to all clips**.
+
+=== photos-claude
+title: Photos: let Claude look and edit
+section: Photos
+keywords: claude, ai, assistant, mcp, chat, automatic, edit for me, look at my photos, pick the best, privacy, sent
+related: photos, photos-edit, connect-claude
+
+When Claude is connected (**Help** > **Connect to Claude…**), you can ask it in your own words, for example "Look at the photos with 4 stars and make the dark ones brighter".
+
+1. Open the folder on the Photos page once. Claude can use only folders you opened there.
+2. Go back to the start page of ClipForge: Claude changes nothing while the Photos page is open.
+3. Ask Claude. It shows you what it changed, and you see the same edits on the Photos page.
+
+Claude can give stars, colors, labels, albums and keywords, move the sliders, crop, change the sky or the background, remove spots, and save new JPEGs. Ctrl+Z on the Photos page takes back what it did. It cannot change, move or delete your photo files.
+
+## What Claude gets to see
+
+ClipForge itself sends nothing. But when Claude looks at a photo, it gets a small copy (at most 1600 pixels), like a picture you put into a chat with it, and that copy goes to Claude's service. Do not ask it to look at photos that should stay on your computer.
+
 === photos-marks
 title: Photos: stars, colors, labels, albums and keywords
 section: Photos

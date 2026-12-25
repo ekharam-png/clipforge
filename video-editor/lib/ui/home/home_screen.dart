@@ -23,6 +23,7 @@ import '../help/whats_new.dart' show kChangelogAsset, kWhatsNewId;
 import '../help/what_moved.dart';
 import '../app_settings.dart';
 import '../photos/photo_session.dart' show photosSupportedProvider;
+import '../photos/photo_to_video.dart';
 import '../photos/photos_screen.dart';
 import '../settings/settings_screen.dart';
 import '../help/tour_sample.dart';
@@ -395,8 +396,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         if (mounted) await _open(project.id, drop: drop, start: start);
       });
 
-  Future<void> _openPhotos() => Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const PhotosScreen()));
+  /// Comes back with a video when photos were put in one.
+  Future<void> _openPhotos() async {
+    final video = await Navigator.of(context).push(
+        MaterialPageRoute<PhotosForVideo>(builder: (_) => const PhotosScreen()));
+    if (video != null && mounted) await _open(video.projectId, drop: video.drop);
+  }
 
   /// "Make a short" on the Start row: which video is it from? Then that
   /// project opens with "Make a short from here".

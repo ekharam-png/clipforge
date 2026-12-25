@@ -6,11 +6,14 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
 import '../core/build_info.dart';
+import '../core/claude/helper_install.dart' show photoEngineName;
 import '../core/links.dart';
 import '../core/editor/edit_labels.dart' show describeEdit, publishingChange;
 import '../core/editor/project_editor.dart';
@@ -18,6 +21,11 @@ import '../core/model/picture_layout.dart';
 import '../core/model/project.dart';
 import '../core/model/title_layout.dart';
 import '../core/music/openverse.dart' show creditsText;
+import '../core/photos/look_match.dart';
+import '../core/photos/photo_area.dart';
+import '../core/photos/photo_edit.dart';
+import '../core/photos/photo_library.dart';
+import '../core/photos/photo_scan.dart';
 import '../core/publish/chapters.dart';
 import '../core/publish/shorts.dart';
 import '../core/storage/project_lock.dart';
@@ -36,6 +44,10 @@ import '../media/destinations.dart';
 import '../media/export_kit.dart';
 import '../media/jump_check.dart';
 import '../media/media_api.dart';
+import '../media/photos/photo_desk.dart';
+import '../media/photos/photo_engine.dart';
+import '../media/photos/photo_look.dart';
+import '../media/photos/photo_save.dart';
 import '../media/sound_align.dart';
 import '../media/sound_peaks_job.dart';
 import '../media/speech_map.dart';
@@ -50,6 +62,7 @@ import 'report.dart';
 import 'summary.dart';
 import 'transcribe_jobs.dart';
 
+part 'tools_photos.dart';
 part 'tools_publish.dart';
 part 'tools_selftest.dart';
 part 'tools_speech.dart';
@@ -136,6 +149,10 @@ const String kServerInstructions =
     'are trimmed, cut, moved or sped up they move along, and one whose '
     'footage is removed completely is removed too. Music does NOT move; '
     'check it with get_project after cutting.\n'
+    'PHOTOS (the Photos page: choosing and editing photos): list_photos, '
+    'look_at_photos (shows you small copies), edit_photos, mark_photos, '
+    'undo_photo_change, save_photos (new files, or into a video). A photo '
+    'file is never changed.\n'
     'SPEECH: transcribe turns what is said into text with word times '
     '(a background job like exports: poll get_transcribe_status). Then '
     'get_transcript reads it (compact; page long talks), find_in_transcript '
@@ -1835,6 +1852,9 @@ class ClipForgeTools {
             values: kLookFilterNames.keys.toList()),
         'warmth': _num('Colour temperature, -1 (cooler, bluer) .. 1 (warmer, '
             'more orange); 0 = unchanged.', min: -1, max: 1),
+        'look_from_photo': _str('Path of a photo edited on the Photos page: '
+            'sets brightness, contrast, saturation and warmth as close to '
+            'its light and color as they can come.'),
         'fade_in_ms': _int(
             'Fade this clip in from black (its picture and its own sound) '
             'over this many ms, 0..10000 (0 = off). On the first clip this '
@@ -2697,6 +2717,7 @@ class ClipForgeTools {
     ..._speechToolDefs,
     ..._textToolDefs,
     ..._partToolDefs,
+    ..._photoToolDefs,
     ..._publishToolDefs,
     ..._selfToolDefs,
   ];
@@ -3129,6 +3150,17 @@ class ClipForgeTools {
   }
 
   Future<ToolResult> _setClipProperties(Map<String, dynamic> a, ToolCall call) async {
+    final photo = a['look_from_photo'];
+    if (photo is String) {
+      final look = await _photoLook(photo);
+      a = {
+        ...a,
+        'brightness': look.brightness,
+        'contrast': look.contrast,
+        'saturation': look.saturation,
+        'warmth': look.warmth,
+      }..remove('look_from_photo');
+    }
     const settings = [
       'speed', 'volume', 'muted', 'fit', 'denoise', 'voice_focus',
       'audio_track', 'audio_channel', 'brightness', 'contrast',

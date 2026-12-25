@@ -21,10 +21,11 @@ class PhotoMarkBar extends StatelessWidget {
       required this.session,
       required this.onEdit,
       required this.onSave,
+      required this.onVideo,
       required this.onSay,
       this.trailing = const []});
   final PhotoSession session;
-  final VoidCallback onEdit, onSave;
+  final VoidCallback onEdit, onSave, onVideo;
   final ValueChanged<String> onSay;
   final List<Widget> trailing;
 
@@ -105,7 +106,7 @@ class PhotoMarkBar extends StatelessWidget {
               label: const Text('Keywords…'),
             ),
             _EditsMenu(
-                session: s, onEdit: onEdit, onSave: onSave, onSay: onSay),
+                session: s, onEdit: onEdit, onSave: onSave, onVideo: onVideo, onSay: onSay),
             ...trailing,
           ],
         ),
@@ -120,9 +121,10 @@ class _EditsMenu extends StatelessWidget {
       {required this.session,
       required this.onEdit,
       required this.onSave,
+      required this.onVideo,
       required this.onSay});
   final PhotoSession session;
-  final VoidCallback onEdit, onSave;
+  final VoidCallback onEdit, onSave, onVideo;
   final ValueChanged<String> onSay;
 
   @override
@@ -167,6 +169,7 @@ class _EditsMenu extends StatelessWidget {
         item('remove', Icons.layers_clear_outlined, 'Remove the edits$some',
             null, edited ? s.removeEdits : null),
         item('save', Icons.save_alt, 'Save as new JPEG…', 'Ctrl+S', onSave),
+        item('video', Icons.movie_outlined, 'Put in a video…', null, onVideo),
       ],
       builder: (context, menu, _) => TextButton.icon(
         key: const ValueKey('mark-edits'),

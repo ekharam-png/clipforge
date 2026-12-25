@@ -12,6 +12,7 @@ import '../../core/photos/photo_scan.dart';
 import '../../media/photos/photo_engine.dart';
 import '../help/help_screen.dart';
 import '../publish_service.dart';
+import '../services.dart';
 import '../theme.dart';
 import 'photo_bars.dart';
 import 'photo_cropper.dart';
@@ -23,6 +24,7 @@ import 'photo_pictures.dart';
 import 'photo_rejects_dialog.dart';
 import 'photo_save_dialog.dart';
 import 'photo_session.dart';
+import 'photo_to_video.dart';
 
 /// Memory for decoded pictures while the Photos page is open (the app's
 /// usual 100 MB hold only one or two large photos).
@@ -398,6 +400,23 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
     _focus.requestFocus();
   }
 
+  /// The start page then opens the video.
+  Future<void> _toVideo() async {
+    final s = session;
+    if (s == null) return;
+    PhotosForVideo? video;
+    try {
+      final store = await ref.read(projectStoreProvider.future);
+      if (!mounted) return;
+      video = await photosToVideo(
+          context, s, store, ref.read(publishServiceProvider));
+    } catch (e) {
+      _say('The photos could not be put in a video ($e).');
+    }
+    if (video == null) return _focus.requestFocus();
+    if (await _readyToLeave() && mounted) Navigator.of(context).pop(video);
+  }
+
   void _toggleZoom() {
     if (_cropping && session?.view == PhotoView.edit) return;
     final z = _together || !(session?.rightActive ?? false) ? _zoom : _zoomRight;
@@ -490,6 +509,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
                       session: s,
                       onEdit: s.showEdit,
                       onSave: _save,
+          onVideo: _toVideo,
                       onSay: _say,
                       // Over a large picture they are at the top: a second row
                       // here for some photos would make the picture jump.

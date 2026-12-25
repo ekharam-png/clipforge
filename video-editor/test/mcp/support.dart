@@ -34,7 +34,17 @@ class Reply {
   Reply(this.result);
   final Map<String, dynamic> result;
   bool get isError => result['isError'] == true;
-  String get text => ((result['content'] as List).single as Map)['text'] as String;
+  String get text => ((result['content'] as List).first as Map)['text'] as String;
+  /// What the pictures show, and the pictures.
+  List<(String, List<int>)> get pictures {
+    final c = (result['content'] as List).cast<Map>();
+    return [
+      for (var i = 1; i < c.length; i++)
+        if (c[i]['type'] == 'image')
+          ('${c[i - 1]['text']}', base64Decode('${c[i]['data']}')),
+    ];
+  }
+
   Map<String, dynamic> get data =>
       (result['structuredContent'] as Map?)?.cast<String, dynamic>() ?? const {};
   Map<String, dynamic> get project =>

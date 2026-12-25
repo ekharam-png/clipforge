@@ -44,11 +44,11 @@ Future<void> saveAsJpeg(
   final result = await showDialog<SavedPhotos>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => _Saving(session: s, photos: photos, dir: dir!, size: size));
+      builder: (_) => SavingPhotos(session: s, photos: photos, dir: dir!, size: size));
   if (result == null || !context.mounted) return;
   await showDialog<void>(
       context: context,
-      builder: (_) => _Result(result: result, of: photos.length, system: system));
+      builder: (_) => SavedPhotosNote(result: result, of: photos.length, system: system));
 }
 
 Future<void> _tell(BuildContext context, String title, String text) =>
@@ -159,9 +159,10 @@ class _AmongOriginals extends StatelessWidget {
       );
 }
 
-class _Saving extends StatefulWidget {
-  const _Saving(
-      {required this.session,
+class SavingPhotos extends StatefulWidget {
+  const SavingPhotos(
+      {super.key,
+      required this.session,
       required this.photos,
       required this.dir,
       required this.size});
@@ -170,10 +171,10 @@ class _Saving extends StatefulWidget {
   final String dir;
   final PhotoSize size;
   @override
-  State<_Saving> createState() => _SavingState();
+  State<SavingPhotos> createState() => _SavingPhotosState();
 }
 
-class _SavingState extends State<_Saving> {
+class _SavingPhotosState extends State<SavingPhotos> {
   int _done = 0;
   String _name = '';
   bool _stop = false;
@@ -247,8 +248,9 @@ class _SavingState extends State<_Saving> {
   }
 }
 
-class _Result extends StatelessWidget {
-  const _Result({required this.result, required this.of, required this.system});
+class SavedPhotosNote extends StatelessWidget {
+  const SavedPhotosNote(
+      {super.key, required this.result, required this.of, required this.system});
   final SavedPhotos result;
   final int of;
   final PublishService system;

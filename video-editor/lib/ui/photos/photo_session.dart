@@ -20,8 +20,10 @@ import '../../core/storage/project_lock.dart';
 import '../../media/photos/photo_cache.dart';
 import '../../media/photos/photo_engine.dart';
 import '../../media/photos/photo_info.dart';
+import '../../media/photos/photo_look.dart';
 import '../../media/photos/photo_reader.dart';
 import '../../media/photos/recycle_bin.dart';
+import 'copied_look.dart';
 import 'photo_pictures.dart';
 
 /// The Photos page is for Windows and Macs. (Tests on Linux say yes.)
@@ -422,8 +424,27 @@ class PhotoSession extends ChangeNotifier {
     copied = marksOf(photo).edit;
     _copiedFrom = null;
     notifyListeners();
+    unawaited(_copyLook(photo, copied!));
     _copiedFrom = await frameOf(fileOf(photo));
     return true;
+  }
+
+  /// For the clips of a video. With an engine of its own: it goes on when
+  /// the page is closed.
+  Future<void> _copyLook(Photo photo, PhotoEdit edit) async {
+    copiedLook.value = null;
+    if (!edit.hasLight || !PhotoEngine.available) return;
+    final engine = PhotoEngine();
+    try {
+      final look = await lookOfPhoto(engine, fileOf(photo), edit);
+      if (identical(copied, edit) && !look.isNone) {
+        copiedLook.value = CopiedLook(photo.title, look);
+      }
+    } on PhotoEngineError {
+      // No look to offer.
+    } finally {
+      await engine.close();
+    }
   }
 
   /// Gives the copied light and color to the photos of [targets]; with
