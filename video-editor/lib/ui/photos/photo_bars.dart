@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'photo_edit_panel.dart' show copyEdits, pasteEdits;
 import 'photo_grid.dart';
+import 'photo_people_window.dart';
 import 'photo_session.dart';
 
 /// "1 photo", "3 photos".
@@ -518,6 +519,9 @@ class PhotoFilterBar extends StatelessWidget {
           for (final id in f.albums)
             chosen('Album: ${nameOf(m.albums, id)}',
                 f.copyWith(albums: _flip(f.albums, id))),
+          for (final id in f.people)
+            chosen('Person: ${nameOf(m.people, id)}',
+                f.copyWith(people: _flip(f.people, id))),
           for (final id in f.labels)
             chosen('Label: ${nameOf(m.labels, id)}',
                 f.copyWith(labels: _flip(f.labels, id))),
@@ -564,7 +568,7 @@ class PhotoSidebar extends StatelessWidget {
     final count = <String, int>{};
     for (final photo in s.photos) {
       final marks = s.marksOf(photo);
-      for (final id in marks.albums.followedBy(marks.labels)) {
+      for (final id in marks.albums.followedBy(marks.labels).followedBy(marks.people)) {
         count[id] = (count[id] ?? 0) + 1;
       }
       for (final k in marks.keywords) {
@@ -636,6 +640,37 @@ class PhotoSidebar extends StatelessWidget {
                   style: TextStyle(color: AppColors.textDim, fontSize: 12)),
             ),
           tags(m.albums, album: true),
+          _Heading('People',
+              tip: 'Find faces and name them',
+              icon: Icons.face_outlined,
+              onAdd: () => showPeople(context, s)),
+          if (m.people.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  key: const ValueKey('photos-people'),
+                  onPressed: () => showPeople(context, s),
+                  child: const Text('Find faces…'),
+                ),
+              ),
+            ),
+          for (final t in m.people)
+            _Line(
+              key: ValueKey('person ${t.name}'),
+              icon: Icons.person_outline,
+              text: t.name,
+              count: count[t.id] ?? 0,
+              on: f.people.contains(t.id),
+              onTap: () =>
+                  s.setFilter(f.copyWith(people: _flip(f.people, t.id))),
+              menu: {
+                'Show the faces…': () => showPeople(context, s, person: t.id),
+                'Rename…': () => renamePerson(context, s, t),
+                'Delete the person': () => deletePerson(s, t.id),
+              },
+            ),
           _Heading('Labels',
               tip: 'New label', onAdd: () => newTag(context, s, album: false)),
           tags(m.labels, album: false),
@@ -698,7 +733,8 @@ String folderName(String path) {
 }
 
 class _Heading extends StatelessWidget {
-  const _Heading(this.text, {this.tip, this.onAdd});
+  const _Heading(this.text, {this.tip, this.onAdd, this.icon = Icons.add});
+  final IconData icon;
   final String text;
   final String? tip;
   final VoidCallback? onAdd;
@@ -712,7 +748,7 @@ class _Heading extends StatelessWidget {
           if (onAdd != null)
             IconButton(
                 tooltip: tip,
-                icon: Icon(Icons.add, size: 18, semanticLabel: tip),
+                icon: Icon(icon, size: 18, semanticLabel: tip),
                 onPressed: onAdd),
         ]),
       );

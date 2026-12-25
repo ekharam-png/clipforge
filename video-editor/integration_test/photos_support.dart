@@ -44,6 +44,7 @@ Widget photosApp({
   required AppPrefs prefs,
   required RecycleBin bin,
   NextFolder? folders,
+  DocumentService? documents,
   Key? key,
 }) =>
     ProviderScope(
@@ -58,7 +59,11 @@ Widget photosApp({
             .overrideWithValue(() async => p.join(root, 'marks')),
         photoCacheDirProvider
             .overrideWithValue(() async => p.join(root, 'small')),
+        photoFacesDirProvider
+            .overrideWithValue(() async => p.join(root, 'faces')),
         recycleBinProvider.overrideWithValue(bin),
+        if (documents != null)
+          documentServiceProvider.overrideWithValue(documents),
         publishServiceProvider.overrideWithValue(folders ?? NextFolder()),
         updateFetcherProvider.overrideWithValue(
             () async => throw UpdateException('not in this run', kind: 'offline')),

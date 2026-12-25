@@ -60,6 +60,7 @@ editing. Phase 3: parts of a photo. Phase 4: spots and skin. Phase 6: editing RA
 | The look of a photo on a video clip | in test | Copy the edits of a photo, then Look > Like photo …: brightness, contrast, saturation and warmth are set as close to it as they come. |
 | Claude: photos | in test | list_photos, look_at_photos (small copies), edit_photos, mark_photos, undo_photo_change, save_photos. Only folders opened on the Photos page; not while that page is open. |
 | HDR | in test | Edits > HDR: 2 to 9 photos of one scene, darker and brighter, become one new JPEG; from the RAW files when all have one. Lined up; what moves comes from one of them. |
+| People: faces and names | in test | Finds faces in a folder, only when asked; a person is named once, then other faces are offered to confirm. Filter by person, rename, delete, forget all. All on the computer. Needs the SFace file, which the user downloads once: it does not come with the app. |
 | A folder that moved | in test | Show where it is now: the marks come back by the content of the photos. |
 
 ## Folding side panel, Start row, fixes from a Mac test (1.18.0)

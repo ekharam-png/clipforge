@@ -17,6 +17,7 @@ import '../../core/photos/photo_rejects.dart';
 import '../../core/photos/photo_scan.dart';
 import '../../core/photos/photo_store.dart';
 import '../../core/storage/project_lock.dart';
+import '../../media/photos/face_index.dart';
 import '../../media/photos/photo_cache.dart';
 import '../../media/photos/photo_engine.dart';
 import '../../media/photos/photo_info.dart';
@@ -24,6 +25,7 @@ import '../../media/photos/photo_look.dart';
 import '../../media/photos/photo_reader.dart';
 import '../../media/photos/recycle_bin.dart';
 import 'copied_look.dart';
+import 'photo_people.dart';
 import 'photo_pictures.dart';
 
 /// The Photos page is for Windows and Macs. (Tests on Linux say yes.)
@@ -40,14 +42,20 @@ final photoCacheDirProvider = Provider<Future<String> Function()>((ref) =>
     () async =>
         p.join((await getApplicationSupportDirectory()).path, 'photo-cache'));
 
+/// Where it is noted what faces look like: on this computer only.
+final photoFacesDirProvider = Provider<Future<String> Function()>((ref) =>
+    () async =>
+        p.join((await getApplicationSupportDirectory()).path, 'photo-faces'));
+
 final recycleBinProvider = Provider<RecycleBin>((ref) => systemRecycleBin());
 
 enum PhotoView { grid, one, compare, edit }
 
 /// Everything the open Photos page knows and does.
 class PhotoSession extends ChangeNotifier {
-  PhotoSession._(this.store, this.marker, this.cache, this.bin,
+  PhotoSession._(this.store, this.marker, this.cache, this.bin, String facesDir,
       this._lock, {this.note}) {
+    people = PhotoPeople(this, FaceIndex(facesDir));
     saver = PhotoSaver(marker, store, onState: notifyListeners);
     marker.addListener(_onMarks);
     BackgroundWork.instance.add(_background);
@@ -59,6 +67,7 @@ class PhotoSession extends ChangeNotifier {
   static Future<PhotoSession> open({
     required String dataDir,
     required String cacheDir,
+    required String facesDir,
     required RecycleBin bin,
   }) async {
     await Directory(dataDir).create(recursive: true);
@@ -73,6 +82,7 @@ class PhotoSession extends ChangeNotifier {
       PhotoMarker(loaded.data),
       PhotoCache(cacheDir),
       bin,
+      facesDir,
       AppProjectLock(dataDir)..acquire(),
       note: loaded.damagedFile == null && !loaded.recovered
           ? null
@@ -91,6 +101,7 @@ class PhotoSession extends ChangeNotifier {
   final AppProjectLock _lock;
   late final PhotoSaver saver;
   final PhotoReader reader = PhotoReader();
+  late final PhotoPeople people;
 
   /// Draws the photo on the screen; the small pictures have one of their
   /// own, so that a slider never waits for them.
@@ -101,14 +112,16 @@ class PhotoSession extends ChangeNotifier {
 
   late final BackgroundTask _background = BackgroundTask(
     'small pictures of photos',
-    busy: () => thumbs.busy || reader.busy,
+    busy: () => thumbs.busy || reader.busy || people.searching,
     pause: () {
       reader.pause();
       thumbs.pause();
+      people.pause();
     },
     resume: () {
       reader.resume();
       thumbs.resume();
+      people.resume();
     },
   );
 
@@ -247,6 +260,7 @@ class PhotoSession extends ChangeNotifier {
     if (_disposed || round != _round) return;
     _reading = false;
     _match();
+    unawaited(people.sort());
     await checkFolders();
     if (_disposed || round != _round) return;
     _lookForLostFolder();
@@ -348,6 +362,34 @@ class PhotoSession extends ChangeNotifier {
     unawaited(_read(on).then((_) {
       if (!_disposed) _place(on);
     }));
+  }
+
+  /// Says who faces are, or with [no] who not, as one undo step.
+  Future<PhotoTag?> nameFaces(List<SeenFace> faces, String name,
+      {bool no = false}) {
+    PhotoTag? person;
+    final done = _marking.then((_) async {
+      final places = <String, List<List<double>>>{};
+      for (final f in faces) {
+        final id = marker.ensureRecord(f.photo, known: _of[f.photo.id]);
+        _of[f.photo.id] = id;
+        (places[id] ??= []).add(f.face.at);
+      }
+      person = marker.nameFaces(places, name, no: no);
+      _place([for (final f in faces) f.photo]);
+    });
+    _marking = done;
+    return done.then((_) => person);
+  }
+
+  /// Forgets everybody, also in the undo steps and in the file of the time
+  /// before.
+  Future<void> forgetPeople() async {
+    await _marking;
+    marker.forgetPeople();
+    setFilter(filter.copyWith(people: const {}));
+    await saver.flush();
+    if (saver.lastError == null) await store.dropPrevious();
   }
 
   Future<void> _read(List<Photo> some) async {
@@ -508,6 +550,7 @@ class PhotoSession extends ChangeNotifier {
   void _onMarks() {
     if (_disposed) return;
     _refilter();
+    unawaited(people.sort());
     notifyListeners();
   }
 
@@ -724,6 +767,7 @@ class PhotoSession extends ChangeNotifier {
     marker.removeListener(_onMarks);
     BackgroundWork.instance.remove(_background);
     saver.dispose();
+    people.dispose();
     thumbs.clear();
     reader.close();
     unawaited(engine.close());

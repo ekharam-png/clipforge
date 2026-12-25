@@ -2342,7 +2342,7 @@ Photos is in the Start row. Windows and Macs only
 the version. The version is still
 1.18.0 and CHANGELOG.md is untouched, because nothing is released.
 
-### Data (`<Documents>/ClipForge/photos/photos.json`, `kPhotoSchemaVersion` 1)
+### Data (`<Documents>/ClipForge/photos/photos.json`, `kPhotoSchemaVersion` 4)
 - One record per PHOTO, not per file: its folder, its name without the
   ending (lower case), its files (`FileMark`: name, size, changed time, a
   fingerprint of the content, when it was taken) and `PhotoMarks` (stars,
@@ -4446,3 +4446,28 @@ LightCraft's `engine` crate is used: it brings a library, downloads and a UI.
   brighter photos are made out of one file. NOT tried: a real bracket from a camera, hand-held, with
   things that move.
 
+## Photos, phase 5: faces and names (Dec 2026)
+
+- Finding: `native/photo_engine/src/faces.rs` on LightCraft's `crates/faces` (new packages: ndarray,
+  matrixmultiply and small ones under them, all MIT or Apache-2.0). Two models:
+  - YuNet finds faces. MIT, 230 KB, in `native/photo_engine/models`, built into the engine. The
+    photo is searched whole and then in squares, at 1920 pixels; faces under 26 pixels are left out.
+  - SFace tells people apart. 37 MB, labelled Apache-2.0, but nobody says which photos it was
+    trained on, and LightCraft's own notes advise against passing it on. So it is NOT in the
+    repository and NOT in the app: the user downloads it in the browser and shows it to ClipForge
+    (`FaceIndex.useModel`, SHA-256 pinned). Whether to ship it is the owner's decision; then put it in
+    the bundle and let `FaceIndex.model` point there. The tests fetch it (`tool/photos/get_face_model.py`).
+- `lib/media/photos/face_index.dart`: what faces look like, one line for each photo, by the photo's
+  content (`FileMark.print`), so a moved folder is not searched again. In the application support
+  folder (`photo-faces`), not in Documents. No name, picture or path in it.
+- Names: `PhotoMarks.faces` (`FaceName`: place in the photo, person, or "not this person") and
+  `PhotoLibraryData.people`, schema 4. So undo, filters and saving work as for labels. The names of
+  undo steps never say who, because `undo_photo_change` tells Claude the name of a step. No Claude
+  tool gives out names.
+- `lib/core/photos/face_match.dart`: offers from 0.45 alike, 0.05 ahead of the next person. Measured
+  on 64 photos of public test data (300 pairs, not in the repository): strangers 0.37 at most, the
+  same person 0.58 at least. NOT tried: a real shoot, children, brothers and sisters.
+- Deleting a person is one undo step; "Forget all" also cleans the undo steps, the file of the time
+  before and the face list, and cannot be undone. A `photos-damaged-*.json` that was put aside
+  before is not touched.
+- Speed here: 0.3 s for each photo, one after the other, in an engine of its own.

@@ -29,7 +29,7 @@ void main(List<String> args) => build(args, (input, output) async {
       if (target == null) return;
 
       final crate = input.packageRoot.resolve('native/$_name/');
-      for (final f in ['Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'hdr_merge/Cargo.toml']) {
+      for (final f in ['Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'hdr_merge/Cargo.toml', 'models/face_detection_yunet_2023mar.onnx']) {
         output.dependencies.add(crate.resolve(f));
       }
       for (final dir in ['src/', 'hdr_merge/src/']) {

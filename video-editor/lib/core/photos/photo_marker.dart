@@ -24,6 +24,7 @@ class PhotoMarker {
     }
     _labels = data.labels;
     _albums = data.albums;
+    _people = data.people;
     _folders = data.folders;
     _undo.addAll(data.undo);
     _redo.addAll(data.redo);
@@ -31,7 +32,7 @@ class PhotoMarker {
 
   final String Function() _newId;
   final Map<String, PhotoRecord> _records = {};
-  late List<PhotoTag> _labels, _albums;
+  late List<PhotoTag> _labels, _albums, _people;
   late List<PhotoFolder> _folders;
   final List<PhotoStep> _undo = [], _redo = [];
   final List<void Function()> _listeners = [];
@@ -53,6 +54,7 @@ class PhotoMarker {
   PhotoRecord? record(String id) => _records[id];
   List<PhotoTag> get labels => _labels;
   List<PhotoTag> get albums => _albums;
+  List<PhotoTag> get people => _people;
   List<PhotoFolder> get folders => _folders;
 
   /// Every keyword in use, sorted.
@@ -72,6 +74,7 @@ class PhotoMarker {
       ],
       labels: _labels,
       albums: _albums,
+      people: _people,
       folders: _folders,
       undo: [..._undo],
       redo: [..._redo],
@@ -90,7 +93,7 @@ class PhotoMarker {
     if (_undo.isEmpty) return const {};
     final s = _undo.removeLast();
     _redo.add(s);
-    _apply(s.before, s.labelsBefore, s.albumsBefore);
+    _apply(s.before, s.labelsBefore, s.albumsBefore, s.peopleBefore);
     return s.before.keys.toSet();
   }
 
@@ -98,18 +101,19 @@ class PhotoMarker {
     if (_redo.isEmpty) return const {};
     final s = _redo.removeLast();
     _undo.add(s);
-    _apply(s.after, s.labelsAfter, s.albumsAfter);
+    _apply(s.after, s.labelsAfter, s.albumsAfter, s.peopleAfter);
     return s.after.keys.toSet();
   }
 
   void _apply(Map<String, PhotoMarks> marks, List<PhotoTag>? labels,
-      List<PhotoTag>? albums) {
+      List<PhotoTag>? albums, List<PhotoTag>? people) {
     for (final e in marks.entries) {
       final r = _records[e.key];
       if (r != null) _records[e.key] = r.withMarks(e.value);
     }
     if (labels != null) _labels = labels;
     if (albums != null) _albums = albums;
+    if (people != null) _people = people;
     _changed();
   }
 
@@ -126,7 +130,7 @@ class PhotoMarker {
       keep++;
     }
     _undo.removeRange(0, _undo.length - keep);
-    _apply(s.after, s.labelsAfter, s.albumsAfter);
+    _apply(s.after, s.labelsAfter, s.albumsAfter, s.peopleAfter);
   }
 
   // Marks ---------------------------------------------------------------------
@@ -231,6 +235,103 @@ class PhotoMarker {
     _tags('Removed ${album ? 'album' : 'label'} "${tag.name}"',
         [for (final t in list) if (t.id != id) t],
         album: album, before: before, after: after);
+  }
+
+  // People ---------------------------------------------------------------------
+  //
+  // The names of these steps never say who: Claude can read the name of the
+  // last step (undo_photo_change), and names stay on this computer.
+
+  /// Notes for faces of records who they are ([no]: who not), as one step.
+  /// A [name] nobody has yet makes a new person; one that is there already
+  /// means that one. Returns the person; null when the name is empty.
+  PhotoTag? nameFaces(Map<String, List<List<double>>> faces, String name,
+      {bool no = false}) {
+    final clean = _clean(name);
+    if (clean.isEmpty) return null;
+    final there = _named(_people, clean);
+    final person = there ?? PhotoTag(_newId(), clean);
+    final before = <String, PhotoMarks>{}, after = <String, PhotoMarks>{};
+    for (final MapEntry(key: id, value: places) in faces.entries) {
+      final now = _records[id]?.marks;
+      if (now == null) continue;
+      before[id] = now;
+      after[id] = now.withFaces([
+        for (final f in now.faces)
+          // Who a face is replaces what was said before; who it is not is
+          // added to it.
+          if (!places.any(f.isAt) || (no && f.person != person.id)) f,
+        for (final at in places) FaceName(at, person.id, no: no),
+      ]);
+    }
+    if (after.isEmpty) return null;
+    final n = faces.values.fold(0, (n, f) => n + f.length);
+    _step(PhotoStep(
+        name: '${no ? 'Not this person' : 'Name'} on ${n == 1 ? '1 face' : '$n faces'}',
+        before: before,
+        after: after,
+        peopleBefore: there == null ? _people : null,
+        peopleAfter: there == null ? [..._people, person] : null));
+    return person;
+  }
+
+  /// False when the name is empty or somebody else's.
+  bool renamePerson(String id, String name) {
+    final clean = _clean(name);
+    final other = _named(_people, clean);
+    if (clean.isEmpty || (other != null && other.id != id)) return false;
+    _step(PhotoStep(name: 'Rename a person', peopleBefore: _people, peopleAfter: [
+      for (final t in _people) t.id == id ? PhotoTag(id, clean) : t,
+    ]));
+    return true;
+  }
+
+  /// Takes a person off the list and off every photo.
+  void removePerson(String id) {
+    final before = <String, PhotoMarks>{}, after = <String, PhotoMarks>{};
+    for (final r in _records.values) {
+      if (!r.marks.faces.any((f) => f.person == id)) continue;
+      before[r.id] = r.marks;
+      after[r.id] = r.marks
+          .withFaces([for (final f in r.marks.faces) if (f.person != id) f]);
+    }
+    _step(PhotoStep(
+        name: 'Delete a person',
+        before: before,
+        after: after,
+        peopleBefore: _people,
+        peopleAfter: [for (final t in _people) if (t.id != id) t]));
+  }
+
+  /// Forgets every person, also in the undo steps: this cannot be undone.
+  void forgetPeople() {
+    PhotoMarks bare(PhotoMarks m) => m.withFaces(const []);
+    for (final r in [..._records.values]) {
+      if (r.marks.faces.isNotEmpty) _records[r.id] = r.withMarks(bare(r.marks));
+    }
+    _people = const [];
+    for (final list in [_undo, _redo]) {
+      final kept = [
+        for (final s in list)
+          if (s.peopleBefore == null)
+            PhotoStep(
+                name: s.name,
+                before: s.before.map((k, m) => MapEntry(k, bare(m))),
+                after: s.after.map((k, m) => MapEntry(k, bare(m))),
+                labelsBefore: s.labelsBefore,
+                labelsAfter: s.labelsAfter,
+                albumsBefore: s.albumsBefore,
+                albumsAfter: s.albumsAfter),
+      ];
+      list
+        ..clear()
+        // Steps that were only about faces change nothing any more.
+        ..addAll(kept.where((s) =>
+            s.labelsBefore != null ||
+            s.albumsBefore != null ||
+            s.before.keys.any((k) => s.before[k] != s.after[k])));
+    }
+    _changed();
   }
 
   // Where photos are (no undo steps) --------------------------------------------

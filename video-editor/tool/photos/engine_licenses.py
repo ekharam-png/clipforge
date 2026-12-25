@@ -89,7 +89,9 @@ def main():
     if bad:
         sys.exit("does not go with GPL 3, or not known here:\n" + "\n".join(bad))
     OUT.write_text(LINE.join("\n".join(names) + "\n\n" + t
-                             for t, names in by_text.items()) + "\n", "utf-8")
+                             for t, names in by_text.items()) + LINE +
+                   "YuNet face detection model (OpenCV Zoo)\n\n" +
+                   (CRATE / "models" / "LICENSE").read_text("utf-8").strip() + "\n", "utf-8")
     print(f"{len(all_packages)} packages, {len(by_text)} texts, {OUT.stat().st_size // 1024} KB")
 
 

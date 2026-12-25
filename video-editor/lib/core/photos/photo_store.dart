@@ -108,6 +108,11 @@ class PhotoStore {
         big ? await _encodeInBackground(data) : _encode(data));
   }
 
+  /// Removes the file of the time before: something in it has to go.
+  Future<void> dropPrevious() async {
+    if (await _previous.exists()) await _previous.delete();
+  }
+
   Future<void> _write(File target, List<int> bytes) async {
     final tmp = File('${target.path}.${pid}_${_counter++}.tmp');
     try {

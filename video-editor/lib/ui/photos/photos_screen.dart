@@ -91,6 +91,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
       final s = await PhotoSession.open(
         dataDir: await ref.read(photoDataDirProvider)(),
         cacheDir: await ref.read(photoCacheDirProvider)(),
+        facesDir: await ref.read(photoFacesDirProvider)(),
         bin: ref.read(recycleBinProvider),
       );
       if (!mounted) {

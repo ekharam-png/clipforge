@@ -1738,6 +1738,40 @@ You get one new JPEG with "-HDR" in its name. Your originals stay as they are. W
 - All of them must have the same size and the same way up, and all be RAW or all be JPEG.
 - With many very large photos the new one gets somewhat smaller than they are, so that the computer's memory is enough.
 
+=== photos-people
+title: People: faces and names
+section: Photos
+keywords: face, faces, people, person, name, names, who, recognize, recognise, face recognition, find person, family, client, onnx, privacy, forget
+related: photos, photos-marks, photos-folders
+
+ClipForge can find the faces in a folder and remember who they are. You name a person once; then it shows you the other faces that look like them, and you say yes or no. It never names anybody by itself.
+
+## The first time
+
+ClipForge needs one more file to tell people apart. It does not come with the app, because its makers do not say which photos they made it from.
+
+1. Open a folder with photos and press **Find faces…** under **People** at the left.
+2. The window shows an address. Open it in your browser and download the file (37 MB).
+3. Press **Choose the file…** and show it to ClipForge. It checks that it is the right one and starts to look.
+
+## Naming
+
+1. Press **Who is this?** next to a face, type the name and press **Save**.
+2. ClipForge asks **Is this** that person? and shows the faces it means. Click the ones that are somebody else, then press **Yes**.
+
+- The person is now in the list at the left. A click there shows only their photos.
+- A wrong face: click it under the person's name, and it is taken away.
+- **Rename…** and **Delete the person** are in the same window and in the menu next to the name. Undo brings a deleted person back.
+- In another folder press **Look for faces** again. People you named before are offered there too.
+
+Small faces far away, faces from the side and faces with sunglasses are often not found or not known. Children change, and brothers and sisters look alike: look before you press **Yes**.
+
+## Where faces and names are kept
+
+- What the faces look like is kept as numbers in ClipForge's own folder on this computer, without names and without pictures. The names are with your other marks in the Documents folder. If you let iCloud or OneDrive copy your Documents folder, it copies the names too.
+- Nothing is written into your photos, and ClipForge sends none of it anywhere. Claude cannot see the names either.
+- **Forget all faces and names…** in the menu at the top of the window removes everything, in all folders. Undo cannot bring that back.
+
 === photos-video
 title: Photos and video together
 section: Photos

@@ -23,6 +23,7 @@ class PhotoFilter {
     this.labels = const {},
     this.keywords = const {},
     this.albums = const {},
+    this.people = const {},
     this.rejected = RejectFilter.all,
     this.files = const {},
   });
@@ -33,7 +34,7 @@ class PhotoFilter {
   /// Only photos without stars (then [minStars] does not count).
   final bool unrated;
   final Set<PhotoColor> colors;
-  final Set<String> labels, keywords, albums;
+  final Set<String> labels, keywords, albums, people;
   final RejectFilter rejected;
   final Set<PhotoFiles> files;
 
@@ -44,6 +45,7 @@ class PhotoFilter {
       labels.isEmpty &&
       keywords.isEmpty &&
       albums.isEmpty &&
+      people.isEmpty &&
       rejected == RejectFilter.all &&
       files.isEmpty;
 
@@ -54,6 +56,7 @@ class PhotoFilter {
     Set<String>? labels,
     Set<String>? keywords,
     Set<String>? albums,
+    Set<String>? people,
     RejectFilter? rejected,
     Set<PhotoFiles>? files,
   }) =>
@@ -64,6 +67,7 @@ class PhotoFilter {
         labels: labels ?? this.labels,
         keywords: keywords ?? this.keywords,
         albums: albums ?? this.albums,
+        people: people ?? this.people,
         rejected: rejected ?? this.rejected,
         files: files ?? this.files,
       );
@@ -74,6 +78,7 @@ class PhotoFilter {
     if (labels.isNotEmpty && !m.labels.any(labels.contains)) return false;
     if (keywords.isNotEmpty && !m.keywords.any(keywords.contains)) return false;
     if (albums.isNotEmpty && !m.albums.any(albums.contains)) return false;
+    if (people.isNotEmpty && !m.people.any(people.contains)) return false;
     if (rejected == RejectFilter.hide && m.rejected) return false;
     if (rejected == RejectFilter.only && !m.rejected) return false;
     return files.isEmpty || files.contains(filesOf(photo));

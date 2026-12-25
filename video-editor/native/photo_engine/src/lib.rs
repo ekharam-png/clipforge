@@ -4,6 +4,7 @@
 //!
 //! Every call catches panics, so a broken photo cannot take the app down.
 
+mod faces;
 mod hdr;
 mod raw;
 mod select;
@@ -555,6 +556,45 @@ pub unsafe extern "C" fn pe_select(photo: *const Photo, around: *const f64, out:
         let found = select::select(unsafe { &(*photo).src }, around, GRID);
         let text = found.map(|l| SegMask::from_logits(GRID, &l).data.as_bytes().to_vec()).unwrap_or_default();
         PeBytes::put(out, text, 0, 0);
+        Ok(())
+    })
+}
+
+/// Gets ready to look for faces, with the model file at `path` (UTF-8) that
+/// tells people apart: the one file this library opens itself. Null when it
+/// cannot be used; `out` then says why.
+///
+/// # Safety
+/// `path` holds `len` bytes; `out` is a `PeBytes`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pe_faces_open(path: *const u8, len: usize, out: *mut PeBytes) -> *mut faces::Faces {
+    let mut faces = ptr::null_mut();
+    guarded(out, || {
+        let path = std::str::from_utf8(unsafe { slice(path, len) }).map_err(|e| e.to_string())?;
+        faces = Box::into_raw(Box::new(faces::Faces::open(path.as_ref())?));
+        Ok(())
+    });
+    faces
+}
+
+/// # Safety
+/// `faces` came from `pe_faces_open` and is not used again.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pe_faces_close(faces: *mut faces::Faces) {
+    if !faces.is_null() {
+        drop(unsafe { Box::from_raw(faces) });
+    }
+}
+
+/// The faces in a JPEG, as JSON (`faces::Found`).
+///
+/// # Safety
+/// As for `pe_open`; `faces` came from `pe_faces_open`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pe_faces(faces: *const faces::Faces, data: *const u8, len: usize, out: *mut PeBytes) -> i32 {
+    guarded(out, || {
+        let found = unsafe { (*faces).find(slice(data, len))? };
+        PeBytes::put(out, serde_json::to_vec(&found).map_err(|e| e.to_string())?, 0, 0);
         Ok(())
     })
 }

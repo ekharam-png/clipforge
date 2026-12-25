@@ -15,6 +15,7 @@
 // fields then raise [kPhotoSchemaVersion].
 
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:path/path.dart' as p;
 
@@ -22,8 +23,9 @@ import 'photo_scan.dart';
 import 'photo_edit.dart';
 
 /// The version of the photo data file. A file with a higher number is not
-/// opened (and never written over). 2: edits ([PhotoMarks.edit]). 3: parts and spots in them.
-const int kPhotoSchemaVersion = 3;
+/// opened (and never written over). 2: edits ([PhotoMarks.edit]). 3: parts and spots in
+/// them. 4: people ([PhotoMarks.faces]).
+const int kPhotoSchemaVersion = 4;
 
 /// The labels a new library starts with (the owner's choice).
 const List<String> kFirstLabels = ['Facebook', 'Print', 'Check again'];
@@ -83,6 +85,49 @@ class FileMark {
   int get hashCode => Object.hash(name, size, modifiedMs, print, taken);
 }
 
+/// What the user said about one face in a photo: who it is, or who not.
+/// What the face looks like is not here (media/photos/face_index.dart).
+class FaceName {
+  const FaceName(this.at, this.person, {this.no = false});
+
+  /// Left, top, right, bottom: 0..1 of the photo the right way up.
+  final List<double> at;
+
+  /// Id of a [PhotoTag] in the library's people.
+  final String person;
+
+  /// "This is not them."
+  final bool no;
+
+  /// True when [other] is the same place in the photo: more than half of
+  /// both together is in both.
+  bool isAt(List<double> other) {
+    final w = math.min(at[2], other[2]) - math.max(at[0], other[0]);
+    final h = math.min(at[3], other[3]) - math.max(at[1], other[1]);
+    if (w <= 0 || h <= 0) return false;
+    double area(List<double> b) => (b[2] - b[0]) * (b[3] - b[1]);
+    return w * h * 2 > area(at) + area(other) - w * h;
+  }
+
+  Map<String, Object?> toJson() =>
+      {'at': at, 'person': person, if (no) 'no': true};
+
+  static FaceName fromJson(Map<String, Object?> j) => FaceName(
+      [for (final v in j['at'] as List) (v as num).toDouble()],
+      j['person'] as String,
+      no: j['no'] == true);
+
+  @override
+  bool operator ==(Object other) =>
+      other is FaceName &&
+      other.person == person &&
+      other.no == no &&
+      other.at.join(' ') == at.join(' ');
+
+  @override
+  int get hashCode => Object.hash(person, no, at.first);
+}
+
 /// What the user decided about one photo. Immutable.
 class PhotoMarks {
   const PhotoMarks({
@@ -94,6 +139,7 @@ class PhotoMarks {
     this.keywords = const {},
     this.editPick,
     this.edit = PhotoEdit.none,
+    this.faces = const [],
   });
 
   static const PhotoMarks none = PhotoMarks();
@@ -122,6 +168,11 @@ class PhotoMarks {
   /// How the JPEG is shown and saved; the file itself never changes.
   final PhotoEdit edit;
 
+  final List<FaceName> faces;
+
+  /// Ids of the people in the photo.
+  Set<String> get people => {for (final f in faces) if (!f.no) f.person};
+
   bool get isEmpty =>
       stars == 0 &&
       color == null &&
@@ -130,6 +181,7 @@ class PhotoMarks {
       albums.isEmpty &&
       keywords.isEmpty &&
       editPick == null &&
+      faces.isEmpty &&
       edit.isNone;
 
   PhotoMarks withStars(int v) => _copy(stars: v.clamp(0, 5));
@@ -139,11 +191,14 @@ class PhotoMarks {
   PhotoMarks withKeywords(Set<String> v) => _copy(keywords: v);
   PhotoMarks withColor(PhotoColor? v) => PhotoMarks(
       stars: stars, color: v, rejected: rejected, labels: labels,
-      albums: albums, keywords: keywords, editPick: editPick, edit: edit);
+      albums: albums, keywords: keywords, editPick: editPick, edit: edit,
+      faces: faces);
   PhotoMarks withEditPick(PhotoKind? v) => PhotoMarks(
       stars: stars, color: color, rejected: rejected, labels: labels,
-      albums: albums, keywords: keywords, editPick: v, edit: edit);
+      albums: albums, keywords: keywords, editPick: v, edit: edit,
+      faces: faces);
   PhotoMarks withEdit(PhotoEdit v) => _copy(edit: v);
+  PhotoMarks withFaces(List<FaceName> v) => _copy(faces: v);
 
   PhotoMarks _copy({
     int? stars,
@@ -152,6 +207,7 @@ class PhotoMarks {
     Set<String>? albums,
     Set<String>? keywords,
     PhotoEdit? edit,
+    List<FaceName>? faces,
   }) =>
       PhotoMarks(
         stars: stars ?? this.stars,
@@ -162,6 +218,7 @@ class PhotoMarks {
         keywords: keywords ?? this.keywords,
         editPick: editPick,
         edit: edit ?? this.edit,
+        faces: faces ?? this.faces,
       );
 
   /// Only what is set.
@@ -174,6 +231,7 @@ class PhotoMarks {
         if (keywords.isNotEmpty) 'keywords': keywords.toList(),
         if (editPick != null) 'editPick': editPick!.name,
         if (!edit.isNone) 'edit': edit.toJson(),
+        if (faces.isNotEmpty) 'faces': [for (final f in faces) f.toJson()],
       };
 
   static PhotoMarks fromJson(Map<String, Object?> j) => PhotoMarks(
@@ -185,6 +243,9 @@ class PhotoMarks {
         keywords: _strings(j['keywords']),
         editPick: PhotoKind.values.asNameMap()[j['editPick']],
         edit: PhotoEdit.fromJson(j['edit']),
+        faces: j['faces'] is List
+            ? [for (final f in j['faces'] as List) FaceName.fromJson((f as Map).cast())]
+            : const [],
       );
 
   static Set<String> _strings(Object? list) =>
@@ -201,6 +262,8 @@ class PhotoMarks {
       other.rejected == rejected &&
       other.editPick == editPick &&
       other.edit == edit &&
+      other.faces.length == faces.length &&
+      faces.every(other.faces.contains) &&
       _same(other.labels, labels) &&
       _same(other.albums, albums) &&
       _same(other.keywords, keywords);
@@ -208,7 +271,7 @@ class PhotoMarks {
   @override
   int get hashCode => Object.hash(
       stars, color, rejected, editPick, labels.length, albums.length,
-      keywords.length, edit);
+      keywords.length, edit, faces.length);
 }
 
 /// One photo the library knows: a RAW file, a JPEG file, or both. Immutable.
@@ -259,7 +322,7 @@ class PhotoRecord {
       );
 }
 
-/// A label or an album: a name that can change, and an id that does not.
+/// A label, an album or a person: a name that can change, and an id that does not.
 class PhotoTag {
   const PhotoTag(this.id, this.name);
   final String id;
@@ -295,6 +358,8 @@ class PhotoStep {
     this.labelsAfter,
     this.albumsBefore,
     this.albumsAfter,
+    this.peopleBefore,
+    this.peopleAfter,
   });
 
   /// "4 stars on 3 photos".
@@ -304,7 +369,8 @@ class PhotoStep {
   final Map<String, PhotoMarks> before, after;
 
   /// Null: not changed by this step.
-  final List<PhotoTag>? labelsBefore, labelsAfter, albumsBefore, albumsAfter;
+  final List<PhotoTag>? labelsBefore, labelsAfter, albumsBefore, albumsAfter,
+      peopleBefore, peopleAfter;
 
   static Map<String, Object?> _marks(Map<String, PhotoMarks> m) =>
       {for (final e in m.entries) e.key: e.value.toJson()};
@@ -322,6 +388,8 @@ class PhotoStep {
         if (labelsAfter != null) 'labelsAfter': tagsToJson(labelsAfter!),
         if (albumsBefore != null) 'albumsBefore': tagsToJson(albumsBefore!),
         if (albumsAfter != null) 'albumsAfter': tagsToJson(albumsAfter!),
+        if (peopleBefore != null) 'peopleBefore': tagsToJson(peopleBefore!),
+        if (peopleAfter != null) 'peopleAfter': tagsToJson(peopleAfter!),
       };
 
   static PhotoStep fromJson(Map<String, Object?> j) => PhotoStep(
@@ -332,6 +400,8 @@ class PhotoStep {
         labelsAfter: tagsFromJson(j['labelsAfter']),
         albumsBefore: tagsFromJson(j['albumsBefore']),
         albumsAfter: tagsFromJson(j['albumsAfter']),
+        peopleBefore: tagsFromJson(j['peopleBefore']),
+        peopleAfter: tagsFromJson(j['peopleAfter']),
       );
 }
 
@@ -348,6 +418,7 @@ class PhotoLibraryData {
     this.records = const [],
     this.labels = const [],
     this.albums = const [],
+    this.people = const [],
     this.folders = const [],
     this.undo = const [],
     this.redo = const [],
@@ -360,7 +431,7 @@ class PhotoLibraryData {
       ]);
 
   final List<PhotoRecord> records;
-  final List<PhotoTag> labels, albums;
+  final List<PhotoTag> labels, albums, people;
 
   /// Newest first.
   final List<PhotoFolder> folders;
@@ -370,6 +441,7 @@ class PhotoLibraryData {
         'photoSchemaVersion': kPhotoSchemaVersion,
         'labels': tagsToJson(labels),
         'albums': tagsToJson(albums),
+        if (people.isNotEmpty) 'people': tagsToJson(people),
         'folders': [for (final f in folders) f.toJson()],
         'photos': [for (final r in records) r.toJson()],
         'undo': [for (final s in undo) s.toJson()],
@@ -389,6 +461,7 @@ class PhotoLibraryData {
       return PhotoLibraryData(
         labels: tagsFromJson(j['labels']) ?? const [],
         albums: tagsFromJson(j['albums']) ?? const [],
+        people: tagsFromJson(j['people']) ?? const [],
         folders: all('folders', PhotoFolder.fromJson),
         records: all('photos', PhotoRecord.fromJson),
         undo: all('undo', PhotoStep.fromJson),

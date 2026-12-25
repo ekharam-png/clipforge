@@ -12,6 +12,7 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
+import '../../core/photos/face_match.dart';
 import '../../core/photos/photo_edit.dart';
 import '../../core/photos/photo_scan.dart';
 
@@ -108,6 +109,19 @@ class PhotoEngine {
   Future<(double, double)?> cover(PhotoFile file, PhotoEdit edit, int index) =>
       _ask((file: file.path, stamp: file.stamp, edit: edit, spot: index));
 
+  /// The faces in [jpeg], and what tells each from others. [model]: the file
+  /// that does that (face_index.dart); it is opened once and kept.
+  Future<List<FoundFace>> faces(Uint8List jpeg, {required String model}) async {
+    final String json = await _ask(
+        (faces: TransferableTypedData.fromList([jpeg]), model: model));
+    return [
+      for (final f in jsonDecode(json) as List)
+        FoundFace(
+            [for (final v in f['at'] as List) (v as num).toDouble()],
+            FoundFace.pack([for (final v in f['who'] as List) (v as num).toDouble()])),
+    ];
+  }
+
   /// The size of a RAW [file] the right way up, as it is edited. Throws
   /// with the reason when this kind of RAW cannot be edited.
   Future<PhotoFrame> rawFrame(PhotoFile file) async {
@@ -177,7 +191,9 @@ class PhotoEngine {
     final open = _OpenPhotos();
     inbox.listen((m) {
       if (m == null) {
-        open.clear();
+        open
+          ..clear()
+          ..closeFaces();
         inbox.close();
         return;
       }
@@ -199,8 +215,40 @@ class PhotoEngine {
 class _OpenPhotos {
   final Map<(String, int), _Open> _open = {};
 
+  /// Ready to look for faces, with this model.
+  Pointer<Void> _faces = nullptr;
+  String? _model;
+
+  void closeFaces() {
+    if (_faces != nullptr) _lib.closeFaces(_faces);
+    _faces = nullptr;
+    _model = null;
+  }
+
+  String _findFaces(Uint8List jpeg, String model) => using((a) {
+        final out = a<_Bytes>();
+        if (_model != model) {
+          closeFaces();
+          final path = utf8.encode(model);
+          final at = a<Uint8>(path.length + 1)
+            ..asTypedList(path.length).setAll(0, path);
+          _faces = _lib.openFaces(at, path.length, out);
+          if (_faces == nullptr) {
+            throw PhotoEngineError(utf8.decode(_take(out), allowMalformed: true));
+          }
+          _model = model;
+        }
+        final data = a<Uint8>(jpeg.length + 1)
+          ..asTypedList(jpeg.length).setAll(0, jpeg);
+        final ok = _lib.faces(_faces, data, jpeg.length, out);
+        final text = utf8.decode(_take(out), allowMalformed: true);
+        return ok == 0 ? throw PhotoEngineError(text) : text;
+      }, malloc);
+
   Object? answer(Object what) {
     switch (what) {
+      case (faces: TransferableTypedData jpeg, model: String model):
+        return _findFaces(jpeg.materialize().asUint8List(), model);
       case (rawSize: String path):
         return _Open.data(path, (data, n) => using((a) {
               final size = a<Uint32>(2);
@@ -391,11 +439,11 @@ Uint8List _take(Pointer<_Bytes> b) {
 
 /// The functions of the engine; every isolate has its own.
 _Functions _lib = const _Functions(_look, _rawSize, _openPhoto, _hdr, _close, _draw,
-    _save, _level, _select, _cover, _free);
+    _save, _level, _select, _cover, _openFaces, _closeFaces, _faces, _free);
 
 class _Functions {
   const _Functions(this.look, this.rawSize, this.openPhoto, this.hdr, this.close,
-      this.draw, this.save, this.level, this.select, this.cover, this.free);
+      this.draw, this.save, this.level, this.select, this.cover, this.openFaces, this.closeFaces, this.faces, this.free);
 
   _Functions.of(DynamicLibrary l)
       : look = l.lookupFunction<Uint32 Function(), int Function()>('pe_look'),
@@ -423,6 +471,13 @@ class _Functions {
         cover = l.lookupFunction<
             Int32 Function(Pointer<Void>, Pointer<Uint8>, Size, Uint32, Pointer<Double>),
             int Function(Pointer<Void>, Pointer<Uint8>, int, int, Pointer<Double>)>('pe_cover'),
+        openFaces = l.lookupFunction<
+            Pointer<Void> Function(Pointer<Uint8>, Size, Pointer<_Bytes>),
+            Pointer<Void> Function(Pointer<Uint8>, int, Pointer<_Bytes>)>('pe_faces_open'),
+        closeFaces = l.lookupFunction<Void Function(Pointer<Void>), void Function(Pointer<Void>)>('pe_faces_close'),
+        faces = l.lookupFunction<
+            Int32 Function(Pointer<Void>, Pointer<Uint8>, Size, Pointer<_Bytes>),
+            int Function(Pointer<Void>, Pointer<Uint8>, int, Pointer<_Bytes>)>('pe_faces'),
         free = l.lookupFunction<Void Function(Pointer<_Bytes>), void Function(Pointer<_Bytes>)>('pe_free');
 
   final int Function() look;
@@ -435,6 +490,9 @@ class _Functions {
   final double Function(Pointer<Void>, Pointer<Uint8>, int) level;
   final int Function(Pointer<Void>, Pointer<Double>, Pointer<_Bytes>) select;
   final int Function(Pointer<Void>, Pointer<Uint8>, int, int, Pointer<Double>) cover;
+  final Pointer<Void> Function(Pointer<Uint8>, int, Pointer<_Bytes>) openFaces;
+  final void Function(Pointer<Void>) closeFaces;
+  final int Function(Pointer<Void>, Pointer<Uint8>, int, Pointer<_Bytes>) faces;
   final void Function(Pointer<_Bytes>) free;
 }
 
@@ -511,6 +569,17 @@ external int _select(Pointer<Void> photo, Pointer<Double> around, Pointer<_Bytes
     symbol: 'pe_cover', assetId: _asset)
 external int _cover(Pointer<Void> photo, Pointer<Uint8> json, int length,
     int spot, Pointer<Double> way);
+
+@Native<Pointer<Void> Function(Pointer<Uint8>, Size, Pointer<_Bytes>)>(
+    symbol: 'pe_faces_open', assetId: _asset)
+external Pointer<Void> _openFaces(Pointer<Uint8> path, int length, Pointer<_Bytes> out);
+
+@Native<Void Function(Pointer<Void>)>(symbol: 'pe_faces_close', assetId: _asset)
+external void _closeFaces(Pointer<Void> faces);
+
+@Native<Int32 Function(Pointer<Void>, Pointer<Uint8>, Size, Pointer<_Bytes>)>(
+    symbol: 'pe_faces', assetId: _asset)
+external int _faces(Pointer<Void> faces, Pointer<Uint8> data, int length, Pointer<_Bytes> out);
 
 @Native<Void Function(Pointer<_Bytes>)>(symbol: 'pe_free', assetId: _asset)
 external void _free(Pointer<_Bytes> bytes);

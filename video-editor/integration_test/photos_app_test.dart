@@ -22,6 +22,7 @@ import 'package:clipforge/core/storage/project_store.dart';
 import 'package:clipforge/ui/app_prefs.dart';
 import 'package:clipforge/core/build_info.dart';
 import 'package:clipforge/ui/editor/editor_screen.dart';
+import 'package:clipforge/ui/services.dart';
 import 'package:clipforge/ui/photos/copied_look.dart';
 import 'package:clipforge/media/photos/photo_engine.dart';
 import 'package:clipforge/ui/photos/photo_grid.dart';
@@ -50,11 +51,11 @@ void main() {
   final out = Directory(env('PHOTOS_OUT',
       p.join(Directory.systemTemp.path, 'clipforge-photos')))
     ..createSync(recursive: true);
-  final times = StringBuffer();
   void time(String line) {
     debugPrint('PHOTOS: $line');
-    times.writeln(line);
-    File(p.join(out.path, 'times.txt')).writeAsStringSync('$times');
+    // Added to: some of these tests run on their own afterwards.
+    File(p.join(out.path, 'times.txt'))
+        .writeAsStringSync('$line\n', mode: FileMode.append);
   }
 
   setUp(() => tmp = Directory(Directory.systemTemp
@@ -754,8 +755,10 @@ void main() {
     await tap(t, key('edits-video'));
     await until(t, () => key('video-question').evaluate().isNotEmpty, 'the question');
     await shot(t, '60-into-a-video');
+    time('Photos into a video: asked');
     await tap(t, key('video-go'));
     await until(t, () => find.byType(EditorScreen).evaluate().isNotEmpty, 'the editor', seconds: 90);
+    time('Photos into a video: the editor is open');
     // On the timeline, and saved.
     Future<List<Clip>> clips() async {
       final store = ProjectStore.atPath(p.join(tmp.path, 'projects'));
@@ -768,12 +771,13 @@ void main() {
     expect((await clips()).every((c) => c.type == ClipType.photo), isTrue);
     await wait(t, 1500);
     await shot(t, '61-photos-in-the-video');
+    time('Photos into a video: on the timeline');
     await tap(t, find.text('DSC_0002-video.jpg'));
     await shot(t, '62-a-photo-clip');
     expect(copiedLook.value, isNotNull);
     expect(sealOf(shoot), seal);
     expect(t.takeException(), isNull);
-  }, timeout: const Timeout(Duration(minutes: 5)));
+  }, tags: 'video', timeout: const Timeout(Duration(minutes: 5)));
 
   testWidgets('HDR', (t) async {
     final samples = photoSamples();
@@ -820,6 +824,58 @@ void main() {
     expect(sealOf(shoot), seal);
     expect(t.takeException(), isNull);
   }, timeout: const Timeout(Duration(minutes: 5)));
+
+  testWidgets('people', (t) async {
+    // The file that tells faces apart (tool/photos/get_face_model.py).
+    final model = env('CLIPFORGE_FACE_MODEL', '');
+    if (model.isEmpty) return;
+    final shoot = p.join(tmp.path, 'Party');
+    final src = env('CLIPFORGE_SRC', '.');
+    for (final (i, name) in const [
+      'drawn_face', 'drawn_face_2', 'drawn_face', 'drawn_big', 'drawn_face_2', //
+    ].indexed) {
+      put(shoot, 'P_${i + 1}.JPG', jpegPhoto('party $i',
+          picture: File('$src/test/photos/fixtures/$name.jpg').readAsBytesSync()));
+    }
+    final seal = sealOf(shoot);
+    final documents = _ChosenFile(put(tmp.path, 'wrong.onnx', [1, 2, 3]).path);
+    await start(t, photosApp(
+        key: const ValueKey('people app'), root: tmp.path, prefs: prefs(),
+        bin: FolderBin(p.join(tmp.path, 'bin')),
+        folders: NextFolder()..next = shoot, documents: documents));
+    await tap(t, key('start-photos'));
+    await until(t, () => key('photos-open-folder').evaluate().isNotEmpty, 'the Photos page');
+    await tap(t, key('photos-open-folder'));
+    await until(t, () => gridFilled(t), 'the small pictures');
+    await tap(t, key('photos-people'));
+    await until(t, () => key('people-model').evaluate().isNotEmpty, 'the question for the file');
+    await tap(t, key('people-model'));
+    await until(t, () => key('people-problem').evaluate().isNotEmpty, 'the wrong file');
+    await shot(t, '80-people-file');
+    documents.path = model;
+    await tap(t, key('people-model'));
+    final s = session(t);
+    await until(t, () => !s.people.searching && s.people.left.isEmpty, 'all faces', seconds: 90);
+    expect(s.people.failed, 0);
+    expect(s.people.groups.expand((g) => g), hasLength(4));
+    await wait(t, 1200);
+    await shot(t, '81-people-faces');
+    await tap(t, key('people-name-0'));
+    await t.enterText(key('people-who-text'), 'Anna');
+    await shot(t, '82-people-who');
+    await tap(t, key('people-who-save'));
+    await until(t, () => key('people-yes').evaluate().isNotEmpty, 'the question');
+    await wait(t, 800);
+    await shot(t, '83-people-offer');
+    await tap(t, key('people-yes'));
+    await until(t, () => key('people-yes').evaluate().isEmpty, 'the names');
+    expect(s.marker.people.single.name, 'Anna');
+    await tap(t, key('people-close'));
+    await shot(t, '84-people-list');
+    await tap(t, key('photos-back'));
+    expect(sealOf(shoot), seal);
+    expect(t.takeException(), isNull);
+  }, timeout: const Timeout(Duration(minutes: 4)));
 
   testWidgets('parts and spots', (t) async {
     // The camera's own JPEGs out of the samples; without samples a drawing.
@@ -1081,4 +1137,13 @@ Future<String> _steps(
   took.sort();
   return 'middle ${took[took.length ~/ 2]} ms, slowest ${took.last} ms, '
       '${took.where((v) => v <= 250).length} of $n within 250 ms (goal)';
+}
+
+/// The file window of the system: this file was chosen.
+class _ChosenFile extends PlatformDocumentService {
+  _ChosenFile(this.path);
+  String path;
+  @override
+  Future<PickedFile?> pickFile(List<String> extensions) async =>
+      PickedFile(path, p.basename(path));
 }
