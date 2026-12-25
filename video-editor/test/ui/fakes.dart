@@ -532,6 +532,11 @@ class Fakes {
   /// The build the app says it is (About, version line).
   BuildInfo buildInfo = BuildInfo.current;
 
+  /// The newest test build (null: none is published) and how often it was
+  /// asked for.
+  UpdateInfo? latestTest;
+  int testUpdateChecks = 0;
+
   /// The swaps (updates and tidy-ups) the app asked for; no script is
   /// ever started by a widget test.
   final List<({String installDir, String newDir, String mode, List<String> remove})> swaps = [];
@@ -702,6 +707,11 @@ class Fakes {
                   kind: 'offline');
             }
             return info;
+          }),
+          testUpdateFetcherProvider.overrideWithValue(() async {
+            testUpdateChecks++;
+            return latestTest ??
+                (throw UpdateException('There is no test build.', kind: 'missing'));
           }),
           updateDownloaderProvider.overrideWithValue((asset, dir, build) =>
               (downloader ?? (a, d, b) => downloadUpdate(a, d, build: b))(

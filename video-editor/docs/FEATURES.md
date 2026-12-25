@@ -195,6 +195,7 @@ ClipForge uploads nothing and has no logins: it makes the files and the text, th
 |---|---|---|---|
 | "Version X is available" | 1.12.0 | Both | A quiet line on the project list when a newer version is out: What's new, Update, Later, Skip this version. |
 | Check for updates (automatic, once a day; or by hand) | 1.12.0 | Both | Reads one small file (latest.json) from the release page; nothing else is sent or read. Can be switched off. |
+| Also offer test builds | after 1.18.0 (branch photos-phase-2) | Computer (Windows, Mac) | Settings > Updates. Off in a finished version, on in a test build: then the Update button also reads the latest.json of the pre-release `test-builds` and offers the newer of the two, as "1.18.0 (test build 152)". |
 | Update on Windows | 1.12.0 | Windows | Downloads the zip, checks size and SHA-256, unpacks next to the app, swaps the folders after the app closed and restarts; rolls back on failure; opens the download page when the folder cannot be written. |
 | Update on Mac | 1.12.0 | Mac | The same with ClipForge.app; shows the new app in Finder instead when the app's place cannot be changed. |
 | Update on Android | 1.12.0 | Android | Downloads the APK, checks it, hands it to the system installer (Android asks to confirm). |

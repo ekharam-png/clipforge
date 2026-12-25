@@ -4176,6 +4176,34 @@ Windows and Mac.
   in headless Chromium at 900 and 400 px only, not in Edge / Safari on
   real machines.
 
+## Updating from test build to test build (Dec 2026)
+
+Owner: "and next i want just to upgrade" - no more zip and Applications
+folder for each test build.
+
+- One GitHub **pre-release** with the fixed tag `test-builds`
+  (`kTestBuildsTag`) holds the newest test build: ClipForge-windows.zip,
+  ClipForge-macos.zip and a latest.json with `"test": true`. The files are
+  replaced each time. GitHub's "latest" is never a pre-release, so the site,
+  the released apps and their Update button do not see it; people who open
+  the releases page on GitHub do, marked "Pre-release".
+- It is filled only by the workflow's `test_release` job: a manual run on a
+  branch with **publish_test** ticked. Not from main, not from a tag, never by
+  itself. **The owner has to say yes to publishing.** `publish` (a real
+  release) is something else and still only works on main.
+- `BuildInfo.testBuild` (define `CLIPFORGE_TEST_BUILD`, "true" for a build of
+  a branch) decides whether Settings > Updates > **Also offer test builds**
+  starts on; the flags `testBuildsOn` / `testBuildsOff` hold what the user
+  chose. `UpdateController._newest` reads the released latest.json and, with
+  the switch on, the test one, and takes the higher build number. A 404 for
+  the test one means "none published". Downloading, checking and swapping are
+  the code of every update. No other network use.
+- A finished version with a higher build number replaces a test build, also
+  when it was built from main without the branch's work.
+- Builds up to 151 do not have this: the first build with it is put into
+  Applications by hand, once.
+- Phones: no test builds, no switch.
+
 ## Verified vs. not verified
 
 Verified:

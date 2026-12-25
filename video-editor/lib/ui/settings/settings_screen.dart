@@ -283,6 +283,14 @@ class _SettingsBodyState extends ConsumerState<SettingsBody> {
               'Once a day, quietly. Nothing is installed without asking.',
               updates.autoCheck,
               updates.setAutoCheck),
+          if (updates.testBuildsSupported)
+            toggle(
+                'settings-test-builds',
+                'Also offer test builds',
+                'Newer versions that are still being tried out. They can '
+                    'have faults. Off: only finished versions.',
+                updates.testBuilds,
+                updates.setTestBuilds),
           Align(
             alignment: Alignment.centerLeft,
             child: OutlinedButton(

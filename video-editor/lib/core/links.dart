@@ -30,6 +30,15 @@ const String kReleasesUrl = '$kRepositoryUrl/releases';
 /// own address).
 const String kLatestJsonUrl = '$kReleasesUrl/latest/download/latest.json';
 
+/// The tag of the one GitHub pre-release that carries the newest test
+/// build (the build workflow's test_release job). "latest" above never
+/// points at a pre-release, so nobody gets a test build by accident.
+const String kTestBuildsTag = 'test-builds';
+
+/// Where the newest test build describes itself, in the same form.
+const String kTestLatestJsonUrl =
+    '$kReleasesUrl/download/$kTestBuildsTag/latest.json';
+
 /// Hosts, besides the site's own, that feedback may be sent to (the same
 /// list as "feedback_api_hosts" in tool/ci/links.json).
 const List<String> kFeedbackApiHosts = [];

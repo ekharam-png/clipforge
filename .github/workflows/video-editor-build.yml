@@ -82,6 +82,12 @@
 # GitHub Release under fixed names (ClipForge-Setup.exe, ...) so
 # releases/latest/download/<name> always gives the newest version, and
 # latest.json for the app's update check (Help > Check for updates).
+#
+# Test builds: a manual run on another branch with "publish_test" ticked puts
+# its Windows and Mac zips and a latest.json into the ONE pre-release
+# "test-builds" (the files are replaced each time). Only apps with Settings >
+# Updates > Also offer test builds read it; a pre-release is never GitHub's
+# "latest", so the site and everyone else's Update button do not see it.
 name: ClipForge builds
 
 on:
@@ -89,6 +95,10 @@ on:
     inputs:
       publish:
         description: "Publish this build of main as a GitHub Release (creates the tag v<version>)"
+        type: boolean
+        default: false
+      publish_test:
+        description: "Not main: offer this build to apps that ask for test builds (replaces the files of the pre-release test-builds)"
         type: boolean
         default: false
   push:
@@ -123,6 +133,7 @@ jobs:
       commit: ${{ steps.version.outputs.commit }}
       display: ${{ steps.version.outputs.display }}
       build: ${{ steps.version.outputs.build }}
+      test_build: ${{ steps.version.outputs.test_build }}
     steps:
       - uses: actions/checkout@v7
       # One version line for the whole run (see the top of this file).
@@ -137,6 +148,10 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/v* && "${GITHUB_REF#refs/tags/v}" != "$version" ]]; then
             echo "::error::tag ${GITHUB_REF#refs/tags/} does not match version $version in pubspec.yaml"; exit 1
           fi
+          # A build of a branch is there to be tried out: that app also looks
+          # for newer test builds (Settings > Updates).
+          test_build=true
+          case "$GITHUB_REF" in refs/heads/main|refs/tags/*) test_build=false;; esac
           display="ClipForge $version (build $build) · $(LC_ALL=C date -u -d "$build_time" '+%-d %b %Y, %H:%M UTC') · $commit"
           {
             echo "version=$version"
@@ -144,6 +159,7 @@ jobs:
             echo "commit=$commit"
             echo "display=$display"
             echo "build=$build"
+            echo "test_build=$test_build"
           } >> "$GITHUB_OUTPUT"
           echo "::notice::$display"
       - uses: subosito/flutter-action@v2
@@ -205,8 +221,8 @@ jobs:
       - name: Build clipforge-mcp and check that it answers
         run: |
           mkdir -p build
-          printf '{"CLIPFORGE_BUILD_TIME":"%s","CLIPFORGE_COMMIT":"%s","CLIPFORGE_CHANNEL":"ci"}\n' \
-            "${{ steps.version.outputs.build_time }}" "${{ steps.version.outputs.commit }}" > build/clipforge_build.json
+          printf '{"CLIPFORGE_BUILD_TIME":"%s","CLIPFORGE_COMMIT":"%s","CLIPFORGE_CHANNEL":"ci","CLIPFORGE_TEST_BUILD":"%s"}\n' \
+            "${{ steps.version.outputs.build_time }}" "${{ steps.version.outputs.commit }}" "${{ steps.version.outputs.test_build }}" > build/clipforge_build.json
           dart run bin/build_mcp.dart -o build/mcp/clipforge-mcp \
             --build-name=${{ steps.version.outputs.version }} --build-number=${{ steps.version.outputs.build }} \
             --dart-define-from-file=build/clipforge_build.json
@@ -264,6 +280,7 @@ jobs:
       CF_VERSION: ${{ needs.check.outputs.version }}
       CF_BUILD_TIME: ${{ needs.check.outputs.build_time }}
       CF_COMMIT: ${{ needs.check.outputs.commit }}
+      CF_TEST_BUILD: ${{ needs.check.outputs.test_build }}
       CF_DISPLAY: ${{ needs.check.outputs.display }}
       # Start of every download's name: ClipForge-1.4.0-build21
       CF_NAME: ClipForge-${{ needs.check.outputs.version }}-build${{ needs.check.outputs.build }}
@@ -309,8 +326,8 @@ jobs:
         shell: bash
         run: |
           mkdir -p build dist
-          printf '{"CLIPFORGE_BUILD_TIME":"%s","CLIPFORGE_COMMIT":"%s","CLIPFORGE_CHANNEL":"ci"}\n' \
-            "$CF_BUILD_TIME" "$CF_COMMIT" > build/clipforge_build.json
+          printf '{"CLIPFORGE_BUILD_TIME":"%s","CLIPFORGE_COMMIT":"%s","CLIPFORGE_CHANNEL":"ci","CLIPFORGE_TEST_BUILD":"%s"}\n' \
+            "$CF_BUILD_TIME" "$CF_COMMIT" "$CF_TEST_BUILD" > build/clipforge_build.json
           cat build/clipforge_build.json
           {
             echo "$CF_DISPLAY"
@@ -368,6 +385,7 @@ jobs:
       CF_VERSION: ${{ needs.check.outputs.version }}
       CF_BUILD_TIME: ${{ needs.check.outputs.build_time }}
       CF_COMMIT: ${{ needs.check.outputs.commit }}
+      CF_TEST_BUILD: ${{ needs.check.outputs.test_build }}
       CF_DISPLAY: ${{ needs.check.outputs.display }}
       # Start of every download's name: ClipForge-1.4.0-build21
       CF_NAME: ClipForge-${{ needs.check.outputs.version }}-build${{ needs.check.outputs.build }}
@@ -398,8 +416,8 @@ jobs:
         shell: bash
         run: |
           mkdir -p build dist
-          printf '{"CLIPFORGE_BUILD_TIME":"%s","CLIPFORGE_COMMIT":"%s","CLIPFORGE_CHANNEL":"ci"}\n' \
-            "$CF_BUILD_TIME" "$CF_COMMIT" > build/clipforge_build.json
+          printf '{"CLIPFORGE_BUILD_TIME":"%s","CLIPFORGE_COMMIT":"%s","CLIPFORGE_CHANNEL":"ci","CLIPFORGE_TEST_BUILD":"%s"}\n' \
+            "$CF_BUILD_TIME" "$CF_COMMIT" "$CF_TEST_BUILD" > build/clipforge_build.json
           cat build/clipforge_build.json
           python tool/ci/make_readme_html.py --platform windows \
             --version "$CF_VERSION" --build "${{ needs.check.outputs.build }}" --date "$CF_BUILD_TIME" \
@@ -664,6 +682,7 @@ jobs:
       CF_VERSION: ${{ needs.check.outputs.version }}
       CF_BUILD_TIME: ${{ needs.check.outputs.build_time }}
       CF_COMMIT: ${{ needs.check.outputs.commit }}
+      CF_TEST_BUILD: ${{ needs.check.outputs.test_build }}
       CF_DISPLAY: ${{ needs.check.outputs.display }}
       # Start of every download's name: ClipForge-1.4.0-build21
       CF_NAME: ClipForge-${{ needs.check.outputs.version }}-build${{ needs.check.outputs.build }}
@@ -694,8 +713,8 @@ jobs:
         shell: bash
         run: |
           mkdir -p build dist
-          printf '{"CLIPFORGE_BUILD_TIME":"%s","CLIPFORGE_COMMIT":"%s","CLIPFORGE_CHANNEL":"ci"}\n' \
-            "$CF_BUILD_TIME" "$CF_COMMIT" > build/clipforge_build.json
+          printf '{"CLIPFORGE_BUILD_TIME":"%s","CLIPFORGE_COMMIT":"%s","CLIPFORGE_CHANNEL":"ci","CLIPFORGE_TEST_BUILD":"%s"}\n' \
+            "$CF_BUILD_TIME" "$CF_COMMIT" "$CF_TEST_BUILD" > build/clipforge_build.json
           cat build/clipforge_build.json
           python3 tool/ci/make_readme_html.py --platform macos \
             --version "$CF_VERSION" --build "${{ needs.check.outputs.build }}" --date "$CF_BUILD_TIME" \
@@ -796,6 +815,29 @@ jobs:
           grep -q "^$(basename "$app")/" <<<"$names" || { echo "::error::$(basename "$app") is not at the top of the macOS zip"; exit 1; }
           grep -qx "Read me first.html" <<<"$names" || { echo "::error::Read me first.html is not at the top of the macOS zip"; exit 1; }
           if grep -q "Release notes.txt" <<<"$names"; then echo "::error::Release notes.txt must not be in the macOS zip any more"; exit 1; fi
+      # What the Update button does on a Mac, with the REAL zip and app: unpack
+      # it next to an installed copy as the app does (ditto, unpackMacUpdate),
+      # let the app's own script swap the two, and see the new one start.
+      - name: Update an installed app from this zip
+        run: |
+          place="$RUNNER_TEMP/Applications"; installed="$place/ClipForge.app"
+          mkdir -p "$place" "$RUNNER_TEMP/unpacked"
+          ditto dist/stage/*.app "$installed"
+          touch "$installed/Contents/this-is-the-old-one"
+          ditto -x -k "dist/$CF_NAME-macos.zip" "$RUNNER_TEMP/unpacked"
+          mv "$RUNNER_TEMP"/unpacked/*.app "$installed.update-new"
+          touch "$installed.update-new.marker"
+          CLIPFORGE_UPDATE_LOG="$RUNNER_TEMP/update-log.txt" sh assets/update/clipforge-update.sh \
+            "$installed" "$installed.update-new" 0 "$RUNNER_TEMP/update-result.json" "$CF_VERSION"
+          cat "$RUNNER_TEMP/update-log.txt" "$RUNNER_TEMP/update-result.json"
+          grep -q '"status":"updated"' "$RUNNER_TEMP/update-result.json"
+          test ! -e "$installed/Contents/this-is-the-old-one" || { echo "::error::the old app is still in place"; exit 1; }
+          codesign --verify --deep "$installed"
+          for i in $(seq 30); do pgrep -f "$installed/Contents/MacOS/" && break; sleep 1; done
+          sleep 10
+          pgrep -f "$installed/Contents/MacOS/" >/dev/null || { echo "::error::the updated app did not start, or did not stay open"; exit 1; }
+          pkill -f "$installed/Contents/MacOS/"
+          ls "$place"
       - uses: actions/upload-artifact@v7
         with:
           # Test builds are only needed until a version is published.
@@ -975,3 +1017,72 @@ jobs:
           gh release create "$tag" -R "$GITHUB_REPOSITORY" \
             --title "ClipForge $CF_VERSION" --notes-file "$RUNNER_TEMP/notes.md" "${how[@]}" \
             "${files[@]}"
+
+  test_release:
+    name: Test build for the app's Update button
+    needs: [check, windows, macos]
+    # Only by hand, only with "publish_test" ticked, never from main or a tag.
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.publish_test && !inputs.publish &&
+      needs.check.outputs.test_build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CF_VERSION: ${{ needs.check.outputs.version }}
+      CF_BUILD: ${{ needs.check.outputs.build }}
+      CF_NAME: ClipForge-${{ needs.check.outputs.version }}-build${{ needs.check.outputs.build }}
+      # lib/core/links.dart: kTestBuildsTag.
+      TAG: test-builds
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: ${{ runner.temp }}/artifacts
+          skip-decompress: true
+      - name: The two zips and their latest.json
+        run: |
+          out="$RUNNER_TEMP/publish"
+          mkdir -p "$out"
+          for system in windows macos; do
+            file="$(find "$RUNNER_TEMP/artifacts" -type f -name "$CF_NAME-$system.zip" | head -1)"
+            test -n "$file" || { echo "::error::no $system zip in this run"; exit 1; }
+            cp "$file" "$out/ClipForge-$system.zip"
+          done
+          python3 video-editor/tool/ci/make_latest_json.py --test --allow-missing \
+            --dir "$out" --version "$CF_VERSION" --build "$CF_BUILD" \
+            --base-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --tag "$TAG" --out "$out/latest.json"
+          {
+            echo "For trying out, not a finished version. ClipForge offers it only where **Settings > Updates > Also offer test builds** is on."
+            echo
+            echo "ClipForge $CF_VERSION, build $CF_BUILD. Source: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$GITHUB_SHA ($GITHUB_REF_NAME)"
+          } > "$RUNNER_TEMP/notes.md"
+      - name: Put them into the pre-release
+        working-directory: ${{ runner.temp }}/publish
+        run: |
+          title="ClipForge test build $CF_BUILD"
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            # The tag follows the build, so that its source is the right one.
+            # (GitHub refuses this to a workflow when the branch changed a
+            # workflow file; the notes name the exact source anyway.)
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true --silent ||
+              echo "::warning::the tag $TAG stays where it was; the notes name the source of this build"
+            # latest.json last: until then the apps see the build before, and
+            # the size and SHA-256 in it keep them from using a wrong file.
+            gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber ClipForge-windows.zip ClipForge-macos.zip
+            gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber latest.json
+            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --prerelease --title "$title" --notes-file "$RUNNER_TEMP/notes.md"
+          else
+            create() {
+              gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$1" --prerelease --latest=false \
+                --title "$title" --notes-file "$RUNNER_TEMP/notes.md" \
+                ClipForge-windows.zip ClipForge-macos.zip latest.json
+            }
+            create "$GITHUB_SHA" || {
+              echo "::warning::the tag $TAG is made on main; the notes name the source of this build"
+              create main
+            }
+          fi

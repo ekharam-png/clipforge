@@ -857,7 +857,7 @@ What is there:
 - **Text window** (computer): whether it opens at the right or below the picture.
 - **Export**: **Use graphics card (faster)**. It is remembered between exports; the switch in the Export window is the same one.
 - **Suggestions**: **Show suggestions**, **Show a tip on the project list**, and a button that brings back the ones you told not to show again.
-- **Updates**: **Check for updates automatically**, **Check now**, and which version you have.
+- **Updates**: **Check for updates automatically**, on Windows and the Mac **Also offer test builds** (see Updates), **Check now**, and which version you have.
 - **Claude** (computer): whether the helper for Claude is on this computer, and **Connect…**.
 - **About**: **About ClipForge**, **Copy version info**, **What's new** and **Licences**.
 
@@ -1108,9 +1108,13 @@ ClipForge looks for a newer version by itself, at most once a day, when it start
 
 To switch the automatic check off, turn off **Check for updates automatically** in **Settings** (computer: **File** > **Settings…**; phone: the three dots > **Settings**).
 
+## Test builds
+
+On Windows and the Mac, **Settings** > **Also offer test builds** also offers newer versions that are still being tried out. They can have faults. The switch is off in a finished version and on in a test build, so a test build updates to the next one by itself: **Check now**, then **Update**. Off, ClipForge only offers finished versions; a finished version that is newer than your test build is always offered.
+
 ## Privacy
 
-For the check, ClipForge reads one small file from the ClipForge release page that says which version is the newest. That is the only thing it fetches by itself. Nothing about you, your device or your videos is sent. The new version itself is downloaded only when you press **Update**. That file can also tell ClipForge that its website has moved; ClipForge then opens the new address for the download page and for feedback.
+For the check, ClipForge reads one small file from the ClipForge release page that says which version is the newest. With **Also offer test builds** on, it reads a second small file at the same place, for the newest test build. That is the only thing it fetches by itself. Nothing about you, your device or your videos is sent. The new version itself is downloaded only when you press **Update**. That file can also tell ClipForge that its website has moved; ClipForge then opens the new address for the download page and for feedback.
 
 The app goes online only for:
 

@@ -73,6 +73,7 @@ class UpdateInfo {
     this.notesUrl,
     this.platforms = const {},
     this.links,
+    this.test = false,
   });
 
   /// e.g. "1.12.0".
@@ -92,6 +93,13 @@ class UpdateInfo {
   /// text, not checked yet: [AppLinks.withOverrides] does that); null in
   /// files made before 1.16.
   final Map<String, String>? links;
+
+  /// A test build ("test": true): its version is often the one that is
+  /// already installed, so its build number is shown as well.
+  final bool test;
+
+  /// What people read: "1.12.0", or "1.12.0 (test build 152)".
+  String get label => test ? '$version (test build $build)' : version;
 
   /// Parses the text of latest.json; a [FormatException] when it is not
   /// what a release writes.
@@ -133,6 +141,7 @@ class UpdateInfo {
           : null,
       platforms: platforms,
       links: readLinksObject(json['links']),
+      test: json['test'] == true,
     );
   }
 
@@ -146,7 +155,7 @@ class UpdateException implements Exception {
   UpdateException(this.message, {this.kind = 'failed', this.detail});
   final String message;
 
-  /// "offline", "failed", "check" (size or fingerprint wrong), "stopped".
+  /// "offline", "failed", "missing" (there is no such file), "check" (size or fingerprint wrong), "stopped".
   final String kind;
   final String? detail;
   @override
@@ -172,6 +181,7 @@ Future<UpdateInfo> fetchUpdateInfo(
       throw UpdateException(
           'The update information could not be read (the server answered '
           '${response.statusCode}). Try again later.',
+          kind: response.statusCode == HttpStatus.notFound ? 'missing' : 'failed',
           detail: 'HTTP ${response.statusCode}');
     }
     final bytes = <int>[];

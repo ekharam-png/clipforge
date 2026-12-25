@@ -172,6 +172,10 @@ typedef UpdateFetcher = Future<UpdateInfo> Function();
 final updateFetcherProvider = Provider<UpdateFetcher>(
     (ref) => () => fetchUpdateInfo(Uri.parse(kLatestJsonUrl)));
 
+/// Reads the latest.json of the newest test build.
+final testUpdateFetcherProvider = Provider<UpdateFetcher>(
+    (ref) => () => fetchUpdateInfo(Uri.parse(kTestLatestJsonUrl)));
+
 /// Starts a download. Tests replace it.
 typedef UpdateDownloader = UpdateDownload Function(
     UpdateAsset asset, String dir, int build);
@@ -237,6 +241,7 @@ class UpdateController extends ChangeNotifier {
     required this.build,
     required this.fetch,
     required this.download,
+    this.fetchTest,
     this.links,
     DateTime Function()? now,
     SwapStarter? swap,
@@ -278,6 +283,9 @@ class UpdateController extends ChangeNotifier {
   final UpdatePlatform platform;
   final BuildInfo build;
   final UpdateFetcher fetch;
+
+  /// The same for test builds; asked only while [testBuilds] is on.
+  final UpdateFetcher? fetchTest;
   final UpdateDownloader download;
 
   /// The outside addresses in use; what a latest.json says about them is
@@ -313,6 +321,17 @@ class UpdateController extends ChangeNotifier {
   bool finishingAtStart = false;
 
   bool autoCheck = true;
+
+  /// What the user chose in Settings; null: nothing yet.
+  bool? _testBuilds;
+
+  /// Test builds are made for Windows and the Mac.
+  bool get testBuildsSupported =>
+      fetchTest != null && (platform.os == 'windows' || platform.os == 'macos');
+
+  /// Whether a newer test build is offered as well.
+  bool get testBuilds =>
+      testBuildsSupported && (_testBuilds ?? build.testBuild);
   UpdateDownload? _download;
   bool _started = false;
 
@@ -360,6 +379,8 @@ class UpdateController extends ChangeNotifier {
     _started = true;
     try {
       autoCheck = !await prefs.flag(kUpdateCheckOffFlag);
+      if (await prefs.flag(kTestBuildsOnFlag)) _testBuilds = true;
+      if (await prefs.flag(kTestBuildsOffFlag)) _testBuilds = false;
     } catch (_) {}
     try {
       if (await _afterEarlierUpdate()) return;
@@ -636,6 +657,42 @@ class UpdateController extends ChangeNotifier {
     } catch (_) {}
   }
 
+  Future<void> setTestBuilds(bool on) async {
+    _testBuilds = on;
+    // Switched off: a test build that is on offer goes away.
+    if (!on && (available?.test ?? false)) available = null;
+    notifyListeners();
+    try {
+      await prefs.clearFlag(on ? kTestBuildsOffFlag : kTestBuildsOnFlag);
+      await prefs.setFlag(on ? kTestBuildsOnFlag : kTestBuildsOffFlag);
+    } catch (_) {}
+  }
+
+  /// The newest version there is: the released one, or with [testBuilds]
+  /// the newer of it and the test build. No test build published right now
+  /// is not an error; one that cannot be read is, unless the released
+  /// version is newer than this copy anyway.
+  Future<UpdateInfo> _newest() async {
+    if (!testBuilds) return fetch();
+    UpdateInfo? test;
+    UpdateException? problem;
+    try {
+      test = await fetchTest!();
+    } on UpdateException catch (e) {
+      if (e.kind != 'missing') problem = e;
+    }
+    final UpdateInfo released;
+    try {
+      released = await fetch();
+    } on UpdateException {
+      if (test != null && test.isNewerThan(_currentBuild)) return test;
+      rethrow;
+    }
+    if (test != null && test.build > released.build) return test;
+    if (problem != null && !released.isNewerThan(_currentBuild)) throw problem;
+    return released;
+  }
+
   /// Reads latest.json. Automatic ([manual] false): errors stay silent and
   /// a skipped version stays hidden. Returns what to tell the user after a
   /// check by hand (null when the banner says it all).
@@ -645,7 +702,7 @@ class UpdateController extends ChangeNotifier {
     if (busy) return 'An update is already being prepared.';
     _set(UpdateStage.checking);
     try {
-      final info = await fetch();
+      final info = await _newest();
       try {
         await prefs.setText(kUpdateLastCheckText, _now().toUtc().toIso8601String());
       } catch (_) {}
@@ -664,7 +721,7 @@ class UpdateController extends ChangeNotifier {
       _set(UpdateStage.idle);
       if (!manual || offer) return null;
       if (_currentBuild == null) {
-        return 'The newest version is ${info.version} (build ${info.build}). '
+        return 'The newest version is ${info.test ? info.label : '${info.version} (build ${info.build})'}. '
             'This copy has no build number, so ClipForge cannot tell whether '
             'it is older.';
       }
@@ -700,7 +757,14 @@ class UpdateController extends ChangeNotifier {
   Future<String> _downloadPage() async =>
       (await links?.ready() ?? AppLinks.builtIn).download;
 
-  Future<String?> openDownloadPage() async => _open(await _downloadPage());
+  /// The page to get the version on offer from (a test build has its own;
+  /// the site only has finished versions).
+  Future<String?> openDownloadPage() async {
+    final info = available;
+    return _open(info != null && info.test && info.notesUrl != null
+        ? info.notesUrl!
+        : await _downloadPage());
+  }
 
   /// "What's new": the release notes of the version on offer.
   Future<String?> openNotes() async =>
@@ -863,6 +927,7 @@ final updateControllerProvider = Provider<UpdateController>((ref) {
     platform: ref.watch(updatePlatformProvider),
     build: ref.watch(buildInfoProvider),
     fetch: ref.watch(updateFetcherProvider),
+    fetchTest: ref.watch(testUpdateFetcherProvider),
     download: ref.watch(updateDownloaderProvider),
     links: ref.watch(linksProvider),
   );

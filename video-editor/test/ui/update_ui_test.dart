@@ -9,6 +9,7 @@ import 'package:clipforge/core/update/update_info.dart';
 import 'package:clipforge/ui/app_menu.dart';
 import 'package:clipforge/ui/app_prefs.dart';
 import 'package:clipforge/ui/home/home_screen.dart';
+import 'package:clipforge/ui/settings/settings_screen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -82,6 +83,34 @@ void main() {
         latest: release(142), setup: (f) => f.prefs.flags.add(kUpdateCheckOffFlag));
     expect(fakes.updateChecks, 0);
     expect(find.byKey(const ValueKey('update-banner')), findsNothing);
+  });
+
+  testWidgets('a test build offers the next one, and Settings has the switch',
+      (tester) async {
+    final fakes = Fakes(projects: someProjects())
+      ..buildInfo = const BuildInfo(
+          version: '1.18.0', buildNumber: '150', channel: 'ci', testBuild: true)
+      ..updatePlatform.os = 'macos'
+      ..latest = release(142)
+      ..latestTest = const UpdateInfo(version: '1.18.0', build: 151, test: true);
+    useScreen(tester, desktop);
+    await tester.pumpWidget(fakes.app(const HomeScreen()));
+    await tester.pumpAndSettle();
+    expect(find.text('Version 1.18.0 (test build 151) is available'), findsOneWidget);
+    await fakes.screenshot(tester, 'update_test_build_banner');
+
+    await tester.pumpWidget(fakes.app(const Scaffold(
+        body: SingleChildScrollView(child: SettingsBody()))));
+    await tester.pumpAndSettle();
+    final box = find.byKey(const ValueKey('settings-test-builds'));
+    await tester.ensureVisible(box);
+    await tester.pumpAndSettle();
+    await fakes.screenshot(tester, 'update_test_build_settings');
+    expect(tester.widget<SwitchListTile>(box).value, isTrue);
+    await tester.tap(box);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(box).value, isFalse);
+    expect(fakes.prefs.flags, contains(kTestBuildsOffFlag));
   });
 
   testWidgets('Skip this version is remembered', (tester) async {

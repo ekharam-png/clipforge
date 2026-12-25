@@ -8,7 +8,8 @@
 //   `--build-name` / `--build-number` (CI passes the GitHub Actions run
 //   number). bin/build_mcp.dart passes the same two to `dart compile exe`.
 // - CLIPFORGE_BUILD_TIME (UTC, ISO 8601), CLIPFORGE_COMMIT (short SHA),
-//   CLIPFORGE_CHANNEL ("ci" or "local"): passed by CI with
+//   CLIPFORGE_CHANNEL ("ci" or "local"), CLIPFORGE_TEST_BUILD ("true" for
+//   a build of a branch): passed by CI with
 //   `--dart-define-from-file` (and to bin/build_mcp.dart the same way).
 //   A build on someone's own computer normally has none of them and says
 //   "local build" instead of a time.
@@ -21,6 +22,7 @@ class BuildInfo {
     this.buildTime,
     this.commit,
     this.channel = 'local',
+    this.testBuild = false,
   });
 
   /// Reads the raw define values; anything missing or malformed is left
@@ -31,6 +33,7 @@ class BuildInfo {
     String? buildTime,
     String? commit,
     String? channel,
+    String? testBuild,
   }) {
     final v = (version ?? '').trim();
     final n = (buildNumber ?? '').trim();
@@ -43,6 +46,7 @@ class BuildInfo {
           ? c.substring(0, c.length < 7 ? c.length : 7)
           : null,
       channel: (channel ?? '').trim().toLowerCase() == 'ci' ? 'ci' : 'local',
+      testBuild: (testBuild ?? '').trim().toLowerCase() == 'true',
     );
   }
 
@@ -53,6 +57,7 @@ class BuildInfo {
     buildTime: const String.fromEnvironment('CLIPFORGE_BUILD_TIME'),
     commit: const String.fromEnvironment('CLIPFORGE_COMMIT'),
     channel: const String.fromEnvironment('CLIPFORGE_CHANNEL'),
+    testBuild: const String.fromEnvironment('CLIPFORGE_TEST_BUILD'),
   );
 
   /// Shown when the program was compiled without a version (only
@@ -74,6 +79,11 @@ class BuildInfo {
 
   /// "ci" (built by GitHub Actions) or "local".
   final String channel;
+
+  /// Built by GitHub Actions from a branch, to be tried out; false for a
+  /// build of main or of a version tag. Such a copy looks for newer test
+  /// builds too, unless that is switched off (Settings > Updates).
+  final bool testBuild;
 
   bool get isCi => channel == 'ci';
 
