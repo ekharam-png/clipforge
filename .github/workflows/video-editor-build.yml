@@ -869,6 +869,23 @@ jobs:
           export CLIPFORGE_SRC="$PWD" CLIPFORGE_PHOTO_SAMPLES="$PWD/build/photo-samples"
           export PHOTOS_OUT="$PWD/build/photos-run"
           flutter test integration_test/photos_app_test.dart -d ${{ matrix.os }}
+      # For one run only: phase 1 and this version, in turn, on one machine.
+      - name: Compare with phase 1
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          export CLIPFORGE_PHOTO_SAMPLES="$PWD/build/photo-samples"
+          git fetch -q --depth=1 origin 5104df9e0385286ced8d2a76ea536008547fe883
+          git worktree add -q --detach ../../phase1 5104df9e0385286ced8d2a76ea536008547fe883
+          new="$PWD"; old="$PWD/../../phase1/video-editor"
+          (cd "$old" && flutter pub get >/dev/null)
+          for round in 1 2; do
+            for dir in "$old" "$new"; do
+              cd "$dir"; echo "=== $dir"
+              export CLIPFORGE_SRC="$PWD" PHOTOS_OUT="$PWD/build/photos-compare"
+              flutter test integration_test/photos_app_test.dart -d windows --plain-name "speed with many" | grep "PHOTOS:" || true
+            done
+          done
       - name: Show the times
         if: always()
         shell: bash
