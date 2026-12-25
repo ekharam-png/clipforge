@@ -4367,3 +4367,28 @@ Commit WIP checkpoints with `[skip ci]` in the message; start the full build
   every 7 days) or Sideloadly. Paid account + TestFlight only if they want
   longer-lived installs or to share. App Store is not planned (GPL FFmpeg build
   is widely considered incompatible with App Store terms).
+
+## Photos, phase 6: editing Nikon RAW (Dec 2026)
+
+`native/photo_engine/src/raw.rs` opens a NEF with `lightcraft-raw` (same fixed commit). Nothing of
+LightCraft's `engine` crate is used: it brings a library, downloads and a UI.
+
+- **Start look.** `Look::fit` compares the sensor's picture with the JPEG inside the NEF on a grid of
+  150 cells: a color matrix (held near the camera's own matrix), a brightness curve (middle gray
+  stays middle gray, so sliders find what they are named after) and how much color there is per
+  brightness. Without a usable JPEG inside: LightCraft's default curve. On 14 samples 1.6 to 10.6
+  of 255 from the camera's JPEG (`tests/raw_look.rs` writes the pictures; the Dart test
+  `photo_samples_test.dart` fails above 13).
+- **Lens.** What the NEF says about its lens is applied while drawing (`SourceInfo.lens`) and taken
+  out of the RAW's own list: with it in there the quick small opening is refused (5 s, not 1.5 s).
+- **Sizes.** Previews join sensor cells 2 to 8 at a time; only full size is developed cell by cell
+  (AHD). A little sharpening (40) and color noise reduction (25) are always on for RAW, as in other
+  photo programs.
+- **White balance** is relative to the camera's (`relative_wb`), so the sliders mean the same as on
+  a JPEG and edits can be copied between both.
+- **One file of a pair is edited** (`PhotoMarks.fileOf`, the old `editPick`; the JPEG until chosen).
+  The edits belong to the photo, so they go along when the choice changes.
+- **Not possible:** High Efficiency (HE, HE*) NEFs, the usual setting of some Z cameras, and the
+  D1X's old form. `PhotoSession.cannotEdit` has the reason; the photo is shown as the camera made
+  it and small pictures fall back to that too. Edits may still be pasted on such files (telling them
+  apart needs the whole file); saving lists them with the reason.

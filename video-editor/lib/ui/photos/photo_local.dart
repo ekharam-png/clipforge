@@ -169,7 +169,7 @@ class LocalWork {
     tool.set(() => tool.busy = true);
     String? found;
     try {
-      found = await session.engine.select(photo.jpeg!, around: around);
+      found = await session.engine.select(session.fileOf(photo), around: around);
     } on PhotoEngineError {
       // Said below.
     }
@@ -214,7 +214,7 @@ class LocalWork {
   Future<(double, double)?> _placeFor(PhotoEdit e, int i) async {
     if (e.spots[i].fill) return null;
     try {
-      return await session.engine.cover(photo.jpeg!, e, i);
+      return await session.engine.cover(session.fileOf(photo), e, i);
     } on PhotoEngineError {
       return null;
     }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/photos/photo_edit.dart';
+import '../../core/photos/photo_library.dart';
 import '../../core/photos/photo_scan.dart';
 import '../../media/photos/photo_engine.dart';
 import '../app_menu.dart' show shortcutText;
@@ -10,6 +11,7 @@ import '../theme.dart';
 import 'photo_bars.dart';
 import 'photo_cropper.dart';
 import 'photo_local.dart';
+import 'photo_pane.dart' show kindName;
 import 'photo_session.dart';
 
 /// The sliders at the right of the edited photo, or the crop tools.
@@ -57,21 +59,27 @@ class PhotoEditPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = session;
+    final wrong = s.cannotEdit(s.fileOf(photo));
+    final pick = photo.isPair && PhotoEngine.available
+        ? _FilePick(session: s, photo: photo)
+        : null;
     return ColoredBox(
       color: AppColors.panel,
       child: Material(
         type: MaterialType.transparency,
-        child: !PhotoEngine.available || photo.jpeg == null
+        child: wrong != null
             ? Padding(
                 padding: const EdgeInsets.all(20),
-                child: Text(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                  ?pick,
+                  if (pick != null) const SizedBox(height: 16),
+                  Text(
                     key: const ValueKey('edit-not-possible'),
-                    photo.jpeg == null
-                        ? 'This photo has only a RAW file. ClipForge edits '
-                            'JPEG photos for now; RAW comes later.'
-                        : 'This build of ClipForge was made without photo '
-                            'editing.',
+                    '$wrong${photo.isPair && PhotoEngine.available ? ' Edit the JPEG instead.' : ''}',
                     style: const TextStyle(color: AppColors.textDim)),
+                ]),
               )
             : ValueListenableBuilder(
                 valueListenable: s.draft,
@@ -90,19 +98,23 @@ class PhotoEditPanel extends StatelessWidget {
                               work: local,
                               edit: edit,
                               onClose: () => onLocal(null))
-                          : _sliders(context, edit);
+                          : _sliders(context, edit, pick);
                 },
               ),
       ),
     );
   }
 
-  Widget _sliders(BuildContext context, PhotoEdit edit) {
+  Widget _sliders(BuildContext context, PhotoEdit edit, Widget? pick) {
     final s = session;
     final done = s.marksOf(photo).edit;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+        child: pick ?? const SizedBox.shrink(),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
         child: OutlinedButton.icon(
           key: const ValueKey('edit-crop'),
           onPressed: () => onCropping(true),
@@ -212,6 +224,31 @@ class PhotoEditPanel extends StatelessWidget {
   }
 }
 
+/// Which file of a pair is edited.
+class _FilePick extends StatelessWidget {
+  const _FilePick({required this.session, required this.photo});
+  final PhotoSession session;
+  final Photo photo;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: 'The RAW holds more in the dark and the bright parts; the '
+            'JPEG is what the camera finished. Your edits go with the one '
+            'you choose.',
+        child: SegmentedButton<PhotoKind>(
+          key: const ValueKey('edit-file'),
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment(value: PhotoKind.jpeg, label: Text('Edit JPEG')),
+            ButtonSegment(value: PhotoKind.raw, label: Text('Edit RAW')),
+          ],
+          selected: {session.fileOf(photo).kind},
+          onSelectionChanged: (v) => session.mark([photo],
+              'Edit the ${kindName(v.single)}', (m) => m.withEditPick(v.single)),
+        ),
+      );
+}
+
 /// Copies the edits of the photo on the screen, and says how to go on.
 Future<void> copyEdits(PhotoSession s, ValueChanged<String> say) async {
   say(await s.copyEdits()
@@ -229,10 +266,9 @@ Future<void> pasteEdits(PhotoSession s, ValueChanged<String> say,
   if (n == 0) {
     return say(all == 0
         ? 'Select the photos first.'
-        : 'Only JPEG photos can be edited for now.');
+        : 'This build of ClipForge was made without photo editing.');
   }
-  say('Edits pasted on ${photoCount(n)}.'
-      '${n < all ? ' ${photoCount(all - n)} with only a RAW file left out.' : ''}');
+  say('Edits pasted on ${photoCount(n)}.');
 }
 
 /// The colors a slider leads to.
@@ -475,7 +511,7 @@ class _CropToolsState extends State<_CropTools> {
 
   Future<void> _read() async {
     final photo = widget.photo;
-    final size = await widget.session.frameOf(photo.jpeg!);
+    final size = await widget.session.frameOf(widget.session.fileOf(photo));
     if (!mounted || photo.id != widget.photo.id || size == null) return;
     setState(() => _size = size);
     // The shape of a crop made earlier is recognised.
@@ -530,7 +566,7 @@ class _CropToolsState extends State<_CropTools> {
     double? angle;
     try {
       angle = await widget.session.engine
-          .level(widget.photo.jpeg!, widget.session.marksOf(widget.photo).edit);
+          .level(widget.session.fileOf(widget.photo), widget.session.marksOf(widget.photo).edit);
     } on PhotoEngineError {
       // Said below.
     }

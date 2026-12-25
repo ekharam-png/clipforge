@@ -100,7 +100,7 @@ class _PhotoGridState extends State<PhotoGrid> {
               key: ValueKey('photo ${photo.id}'),
               photo: photo,
               marks: s.marksOf(photo),
-              edit: s.editOf(photo, photo.main),
+              edit: s.editOf(photo, s.fileOf(photo)),
               thumbs: s.thumbs,
               labels: s.marker.labels,
               selected: s.selected.contains(photo.id),

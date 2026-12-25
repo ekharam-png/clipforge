@@ -36,18 +36,19 @@ Versions so far: 1.0.0, 1.1.0, 1.2.0, 1.3.0, 1.4.0, 1.5.0, 1.6.0, 1.7.0,
 ## Photos (being tested, not in a release yet; Windows and Mac)
 
 On by default; Settings > Photos turns it off. Phase 1: choosing the best pictures. Phase 2:
-editing the JPEGs. Phase 3: parts of a photo. Phase 4: spots and skin.
+editing. Phase 3: parts of a photo. Phase 4: spots and skin. Phase 6: editing RAW.
 
 | Feature | Since | What it does |
 |---|---|---|
 | Photos page | in test | Open a folder: small pictures, then one large picture; arrow keys go on and back. The photos are never changed or copied. |
-| RAW and JPEG as one photo | in test | Same name, same folder: one set of marks. Side by side with one zoom; pick which one to edit later. |
-| RAW without developing | in test | Shows the camera's own picture inside a Nikon NEF; says so when it is small or missing. |
+| RAW and JPEG as one photo | in test | Same name, same folder: one set of marks. Side by side with one zoom; pick which one is edited. |
+| RAW shown at once | in test | Shows the camera's own picture inside a Nikon NEF; says so when it is small or missing. |
 | Compare two photos | in test | Side by side, zoom and move together or apart. |
 | Marks | in test | 0 to 5 stars, five colors, reject, labels, albums, keywords; by key, on many photos at once, with undo and redo. |
 | Show only some | in test | By stars, color, label, album, keyword, rejected, RAW or JPEG. |
 | Rejects to the Recycle Bin | in test | After a question with the number of photos and files; both files, only RAW or only JPEG. Refused where there is no Recycle Bin. |
-| Light and color | in test | Shadows, saturation, clarity; exposure, contrast, highlights, whites, blacks; temperature, tint, vibrance. Live while dragging, with before and after. JPEGs only. |
+| Light and color | in test | Shadows, saturation, clarity; exposure, contrast, highlights, whites, blacks; temperature, tint, vibrance. Live while dragging, with before and after. |
+| Editing Nikon RAW | in test | The same tools on NEF files, starting from the camera's own look, with the lens straightened as the camera says. High Efficiency NEFs are refused with the reason. |
 | Crop and straighten | in test | Free or fixed shapes, portrait or landscape, a grid, an angle slider, automatic level, quarter turns. |
 | Parts of a photo | in test | Sky, subject in a box, brush, gradient, circle; each with 14 sliders of its own, shown in red, turned around, switched off, corrected with the brush. No trained model, nothing is downloaded. |
 | Ready-made parts | in test | Softer skin, Whiter teeth, Brighter eyes, Blur the background. |

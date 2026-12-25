@@ -1067,6 +1067,7 @@ dependencies = [
  "lightcraft-geom",
  "lightcraft-pipeline",
  "lightcraft-raster",
+ "lightcraft-raw",
  "serde",
  "serde_json",
 ]

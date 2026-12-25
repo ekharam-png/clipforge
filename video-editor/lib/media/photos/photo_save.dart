@@ -30,7 +30,7 @@ enum PhotoSize {
   final int quality;
 }
 
-/// One photo to save. The file is the JPEG; [edit] as it is now.
+/// One photo to save. The file of it that is edited; [edit] as it is now.
 class PhotoToSave {
   const PhotoToSave(this.file, this.edit);
   final PhotoFile file;

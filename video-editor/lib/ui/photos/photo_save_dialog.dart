@@ -15,21 +15,17 @@ PhotoSize _lastSize = PhotoSize.social;
 /// edits, as new JPEG files.
 Future<void> saveAsJpeg(
     BuildContext context, PhotoSession s, PublishService system) async {
-  final all = s.targets;
-  final photos = [for (final f in all) if (f.jpeg != null) f];
-  if (all.isEmpty) return;
-  if (!PhotoEngine.available || photos.isEmpty) {
+  final photos = s.targets;
+  if (photos.isEmpty) return;
+  if (!PhotoEngine.available) {
     return _tell(
         context,
         'Nothing to save',
-        PhotoEngine.available
-            ? 'Only photos with a JPEG file can be saved for now; RAW comes '
-                'later.'
-            : 'This build of ClipForge was made without photo editing.');
+        'This build of ClipForge was made without photo editing.');
   }
   final size = await showDialog<PhotoSize>(
       context: context,
-      builder: (_) => _Question(photos: photos, rawOnly: all.length - photos.length));
+      builder: (_) => _Question(photos: photos));
   if (size == null || !context.mounted) return;
   _lastSize = size;
 
@@ -38,7 +34,7 @@ Future<void> saveAsJpeg(
     dir = await system.chooseFolder(
         title: 'Where should the new JPEG files go?');
     if (dir == null || !context.mounted) return;
-    if (isAmongOriginals(dir, [for (final f in photos) f.jpeg!])) {
+    if (isAmongOriginals(dir, [for (final f in photos) ...f.files])) {
       final here = await showDialog<bool>(
           context: context, builder: (_) => const _AmongOriginals());
       if (here == null || !context.mounted) return;
@@ -72,9 +68,8 @@ Future<void> _tell(BuildContext context, String title, String text) =>
     );
 
 class _Question extends StatefulWidget {
-  const _Question({required this.photos, required this.rawOnly});
+  const _Question({required this.photos});
   final List<Photo> photos;
-  final int rawOnly;
   @override
   State<_Question> createState() => _QuestionState();
 }
@@ -117,8 +112,7 @@ class _QuestionState extends State<_Question> {
               const SizedBox(height: 8),
               Text(
                   'Your originals stay as they are. The new files also keep '
-                  'the date and the camera, but not the place.'
-                  '${widget.rawOnly == 0 ? '' : '\n${photoCount(widget.rawOnly)} with only a RAW file will be left out.'}',
+                  'the date and the camera, but not the place.',
                   style:
                       const TextStyle(color: AppColors.textDim, fontSize: 13)),
             ],
@@ -198,7 +192,7 @@ class _SavingState extends State<_Saving> {
       engine,
       [
         for (final f in widget.photos)
-          PhotoToSave(f.jpeg!, s.marksOf(f).edit),
+          PhotoToSave(s.fileOf(f), s.marksOf(f).edit),
       ],
       widget.dir,
       widget.size,

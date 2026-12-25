@@ -556,7 +556,7 @@ void main() {
     await until(t, () => edit('DSC_0002').hasLight, 'the pasted edits');
     expect(edit('DSC_0002').hasFrame, isFalse);
     expect(edit(first).crop, c.crop, reason: 'keeps its own crop');
-    expect(edit('P_02 only RAW').isNone, isTrue);
+    expect(edit('P_02 only RAW').hasLight, isTrue);
     expect(own, s.photos.length);
     await until(t, () => gridFilled(t), 'the small pictures as edited');
     await wait(t, 1500);
@@ -570,8 +570,7 @@ void main() {
     await until(t, sharp, 'the upright photo');
     await shot(t, '39 an upright photo');
     s.showEdit(named('P_02 only RAW'));
-    await wait(t, 400);
-    expect(key('edit-not-possible'), findsOneWidget);
+    await until(t, () => key('edit-not-possible').evaluate().isNotEmpty, 'why not');
     await shot(t, '40 only RAW');
 
     // New JPEGs in both sizes.
@@ -597,7 +596,8 @@ void main() {
     final files = [
       for (final f in Directory(to).listSync()) p.basename(f.path),
     ];
-    expect(files, hasLength(s.photos.where((f) => f.jpeg != null).length));
+    // (all but the drawn RAW, which has nothing from a sensor in it)
+    expect(files, hasLength(s.photos.length - 1));
     expect(files, contains('$first-social.jpg'));
     s.showEdit(named(first));
     await until(t, sharp, 'the first again');
@@ -659,6 +659,64 @@ void main() {
     await tap(t, key('photos-back'));
     await start(t, const SizedBox());
   }, timeout: const Timeout(Duration(minutes: 8)));
+
+  testWidgets('editing a RAW', (t) async {
+    final samples = photoSamples();
+    if (samples.isEmpty) return;
+    final shoot = p.join(tmp.path, 'Raw');
+    for (final (title, sample) in [
+      ('1 street', 'D850'), ('2 lake', 'Z_8_'), ('3 dog', 'D5600'), //
+      ('4 new form', 'Z_f'),
+    ]) {
+      final raw = samples.singleWhere((f) => p.basename(f.path).startsWith(sample));
+      put(shoot, '$title.NEF', raw.readAsBytesSync());
+      put(shoot, '$title.JPG', jpegOfSample(raw)!);
+    }
+    final seal = sealOf(shoot);
+    final folders = NextFolder()..next = shoot;
+    await start(t, photosApp(
+        key: const ValueKey('raw'), root: tmp.path, prefs: prefs(),
+        bin: FolderBin(p.join(tmp.path, 'bin')), folders: folders));
+    await tap(t, key('start-photos'));
+    await until(t, () => key('photos-open-folder').evaluate().isNotEmpty, 'the Photos page');
+    await tap(t, key('photos-open-folder'));
+    await until(t, () => gridFilled(t), 'the small pictures');
+    final s = session(t);
+    PhotoEdit edit() => s.marksOf(s.current!).edit;
+    bool sharp() =>
+        s.draft.value == null && drawnIn(t, s.current!.raw!) == edit();
+    await press(t, LogicalKeyboardKey.keyE);
+    for (final (i, name) in ['street', 'lake', 'dog'].indexed) {
+      if (i > 0) await press(t, LogicalKeyboardKey.arrowRight);
+      await t.tap(find.text('Edit RAW'));
+      final watch = Stopwatch()..start();
+      await until(t, sharp, 'the RAW');
+      time('open the RAW of the $name: ${watch.elapsedMilliseconds} ms');
+      await shot(t, '50-raw-$name');
+      await s.edit([s.current!], 'Shadows', (e) => e
+          .withValue(PhotoAdjust.shadows, 70)
+          .withValue(PhotoAdjust.highlights, -60));
+      watch.reset();
+      await until(t, sharp, 'the edited RAW');
+      time('edit it: ${watch.elapsedMilliseconds} ms');
+      await shot(t, '51-raw-$name-edited');
+      watch.reset();
+      final jpeg = await s.engine.jpeg(s.current!.raw!, edit(), side: 0, quality: 92);
+      time('save it in full: ${watch.elapsedMilliseconds} ms, ${jpeg.length ~/ 1000} KB');
+      File(p.join(out.path, 'raw $name.jpg')).writeAsBytesSync(jpeg);
+    }
+    await press(t, LogicalKeyboardKey.arrowRight);
+    await t.tap(find.text('Edit RAW'));
+    await until(t, () => key('edit-not-possible').evaluate().isNotEmpty, 'why not');
+    await wait(t, 500);
+    await shot(t, '52-raw-new-form');
+    await press(t, LogicalKeyboardKey.escape);
+    await until(t, () => gridFilled(t), 'the small pictures as edited');
+    await wait(t, 1500);
+    await shot(t, '53-raw-grid');
+    expect(sealOf(shoot), seal);
+    expect(t.takeException(), isNull);
+  }, timeout: const Timeout(Duration(minutes: 5)));
 
   testWidgets('parts and spots', (t) async {
     // The camera's own JPEGs out of the samples; without samples a drawing.

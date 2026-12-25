@@ -94,8 +94,12 @@ class PhotoPane extends StatefulWidget {
 
 class PhotoPaneState extends State<PhotoPane> {
   PhotoInfo? _info;
+
+  /// The size of a RAW as it is edited: a little more than the picture
+  /// inside the file shows.
+  PhotoFrame? _raw;
   bool _failed = false;
-  String? _told;
+  String? _told, _loaded;
   PhotoDrawing? _drawing;
 
   @override
@@ -126,7 +130,7 @@ class PhotoPaneState extends State<PhotoPane> {
     if (!mounted) return;
     final d = _drawing!;
     final p = d.picture;
-    _failed = d.problem != null;
+    _failed = d.problem != null && _cannot == null;
     if (p != null && !p.wish.live && p.side >= p.wish.side &&
         p.wish.file.stamp == widget.file.stamp) {
       _sharp();
@@ -144,20 +148,32 @@ class PhotoPaneState extends State<PhotoPane> {
   void didUpdateWidget(PhotoPane oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.engine != widget.engine) _setUp();
-    if (oldWidget.file.stamp != widget.file.stamp) _load();
+    if (oldWidget.file.stamp != widget.file.stamp ||
+        (oldWidget.engine == null) != (widget.engine == null)) {
+      _load();
+    }
   }
 
   Future<void> _load() async {
     final file = widget.file;
-    _info = null;
+    if (_info != null && _loaded != file.stamp) _info = null;
+    _loaded = file.stamp;
+    _raw = null;
     _failed = false;
     try {
       final info = await widget.reader.info(file);
       if (mounted && file.stamp == widget.file.stamp) {
         setState(() => _info = info);
       }
+      final engine = widget.engine;
+      if (engine != null && file.kind == PhotoKind.raw) {
+        final raw = await engine.rawFrame(file);
+        if (mounted && file.stamp == widget.file.stamp) {
+          setState(() => _raw = raw);
+        }
+      }
     } catch (_) {
-      // Closed meanwhile.
+      // Closed meanwhile, or a RAW that cannot be edited (said by _drawn).
     }
   }
 
@@ -169,10 +185,18 @@ class PhotoPaneState extends State<PhotoPane> {
         .addPostFrameCallback((_) => widget.onSharp?.call(file));
   }
 
+  /// Why this RAW is shown as the camera made it, without its edits.
+  String? get _cannot =>
+      widget.file.kind == PhotoKind.raw && _info?.best != null
+          ? _drawing?.problem
+          : null;
+
   /// Width and height the right way up, null while unknown.
   Size? get _size {
     final i = _info;
-    final f = i == null ? null : PhotoSession.frameOfInfo(i);
+    final f = _cannot != null
+        ? PhotoSession.frameOfInfo(i!)
+        : _raw ?? (i == null ? null : PhotoSession.frameOfInfo(i));
     if (f == null) return null;
     final (w, h) = _shownEdit.sizeOf(f);
     return Size(w, h);
@@ -181,7 +205,7 @@ class PhotoPaneState extends State<PhotoPane> {
   /// What the picture on the screen was drawn with: the room it gets
   /// changes together with it, not before.
   PhotoEdit get _shownEdit {
-    if (widget.engine == null) return PhotoEdit.none;
+    if (widget.engine == null || _cannot != null) return PhotoEdit.none;
     final p = _drawing?.picture;
     return p != null && p.wish.file.stamp == widget.file.stamp
         ? p.wish.edit
@@ -191,14 +215,18 @@ class PhotoPaneState extends State<PhotoPane> {
   @override
   Widget build(BuildContext context) {
     final info = _info;
-    final problem = info == null ? null : problemText(widget.file, info);
+    final problem = _cannot ??
+        (info == null || _raw != null && (info.problem == PhotoProblem.smallPicture ||
+                info.problem == PhotoProblem.noPicture)
+            ? null
+            : problemText(widget.file, info));
     final size = _size;
     final nothing = info != null &&
         (size == null ||
             info.problem == PhotoProblem.missing ||
             info.problem == PhotoProblem.empty ||
             info.problem == PhotoProblem.notAPhoto ||
-            info.problem == PhotoProblem.noPicture ||
+            info.problem == PhotoProblem.noPicture && _raw == null ||
             _failed);
     return ColoredBox(
       color: Colors.black,
@@ -340,6 +368,7 @@ class PhotoPaneState extends State<PhotoPane> {
   List<Widget> _drawnLayers(
       Rect at, Size size, int side, double ratio, bool more, Size room) {
     final d = _drawing!;
+    if (_cannot != null) return [_image(side, FilterQuality.medium)];
     PictureArea? area;
     if (more) {
       // Not more pixels than the photo has.
@@ -405,7 +434,7 @@ class PhotoPaneState extends State<PhotoPane> {
           return child;
         },
         errorBuilder: (_, _, _) {
-          if (!_failed) {
+          if (!_failed && (widget.engine == null || _cannot != null)) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted) setState(() => _failed = true);
             });

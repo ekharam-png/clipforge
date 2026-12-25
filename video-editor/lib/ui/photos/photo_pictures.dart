@@ -216,6 +216,7 @@ class PhotoThumbs {
     final round = _round;
     final path = cache.pathFor(file, kThumbSide, edit: edit.key);
     String? result;
+    var plain = false;
     try {
       if (await cache.has(path)) {
         result = path;
@@ -242,6 +243,9 @@ class PhotoThumbs {
           result = path;
         }
       }
+    } on PhotoEngineError {
+      // This kind of RAW cannot be edited: as the camera made it.
+      plain = true;
     } on FileSystemException {
       // No room for the small picture: the grid shows the photo itself.
       result = file.kind == PhotoKind.jpeg ? file.path : null;
@@ -250,6 +254,8 @@ class PhotoThumbs {
     } finally {
       _finished();
     }
+    if (round != _round) return null;
+    if (plain && !edit.isNone) result = await get(file);
     if (round != _round) return null;
     return _done[_key(file, edit)] = result;
   }

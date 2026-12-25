@@ -365,11 +365,13 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
     }
   }
 
+  bool get _canEdit {
+    final s = session, photo = s?.current;
+    return photo != null && s!.cannotEdit(s.fileOf(photo)) == null;
+  }
+
   void _openLocal(LocalPage? page) {
-    if (page != null &&
-        (session?.current?.jpeg == null || !PhotoEngine.available)) {
-      return;
-    }
+    if (page != null && !_canEdit) return;
     setState(() {
       _cropping = _before = false;
       _local.open(page);
@@ -378,7 +380,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
   }
 
   void _crop(bool on) {
-    if (on && (session?.current?.jpeg == null || !PhotoEngine.available)) return;
+    if (on && !_canEdit) return;
     setState(() {
       _cropping = on;
       _before = false;
@@ -435,12 +437,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
 
   /// The file the large view shows: the one picked for editing, else the
   /// JPEG.
-  PhotoFile _shown(Photo photo) => session!.view == PhotoView.edit
-      ? photo.jpeg ?? photo.main
-      : switch (session!.marksOf(photo).editPick) {
-        PhotoKind.raw => photo.raw ?? photo.main,
-        _ => photo.main,
-      };
+  PhotoFile _shown(Photo photo) => session!.fileOf(photo);
 
   // Building ----------------------------------------------------------------------
 
@@ -740,7 +737,8 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
     final photo = s.current;
     if (photo == null) return const SizedBox.shrink();
     final file = _shown(photo);
-    final can = PhotoEngine.available && file.kind == PhotoKind.jpeg;
+    unawaited(s.check(file));
+    final can = s.cannotEdit(file) == null;
     return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Expanded(
         child: !can
@@ -849,7 +847,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
   }
 
   Widget _pick(PhotoSession s, Photo photo, PhotoKind kind) {
-    final picked = s.marksOf(photo).editPick == kind;
+    final picked = s.fileOf(photo).kind == kind;
     return SizedBox(
       height: 44,
       child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -858,11 +856,10 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
         FilterChip(
           key: ValueKey('pick-${kind.name}'),
           selected: picked,
-          label: Text(picked ? 'To edit later' : 'Edit this one later'),
+          label: Text(picked ? 'This one is edited' : 'Edit this one'),
           onSelected: (v) => s.mark(
               [photo],
-              v ? 'Edit the ${kindName(kind)} later' : 'No choice for editing',
-              (m) => m.withEditPick(v ? kind : null)),
+              'Edit the ${kindName(kind)}', (m) => m.withEditPick(kind)),
         ),
       ]),
     );

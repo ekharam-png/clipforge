@@ -233,7 +233,7 @@ class PhotoSession extends ChangeNotifier {
     final all = photos;
     _reading = true;
     final small =
-        thumbs.makeAll([for (final f in all) (f.main, editOf(f, f.main))]);
+        thumbs.makeAll([for (final f in all) (fileOf(f), editOf(f, fileOf(f)))]);
     try {
       await Future.wait([
         for (final photo in all)
@@ -359,24 +359,49 @@ class PhotoSession extends ChangeNotifier {
 
   // Edits ---------------------------------------------------------------------
 
-  /// How [file] of [photo] is shown. Only JPEGs are edited for now.
+  /// The file of [photo] that is edited: of a pair the one that was picked.
+  PhotoFile fileOf(Photo photo) => marksOf(photo).fileOf(photo);
+
+  /// How [file] of [photo] is shown. The edits belong to one file of a pair.
   PhotoEdit editOf(Photo photo, PhotoFile file) =>
-      file.kind == PhotoKind.jpeg && PhotoEngine.available
+      PhotoEngine.available && identical(file, fileOf(photo))
           ? marksOf(photo).edit
           : PhotoEdit.none;
+
+  /// Why [file] cannot be edited; null: it can, or that is not known yet
+  /// ([check] finds out).
+  String? cannotEdit(PhotoFile file) => PhotoEngine.available
+      ? _cannot[file.stamp]
+      : 'This build of ClipForge was made without photo editing.';
+  final Map<String, String?> _cannot = {};
+
+  Future<void> check(PhotoFile file) async {
+    if (file.kind != PhotoKind.raw ||
+        !PhotoEngine.available ||
+        _cannot.containsKey(file.stamp)) {
+      return;
+    }
+    _cannot[file.stamp] = null;
+    try {
+      _rawFrames[file.stamp] = await engine.rawFrame(file);
+    } on PhotoEngineError catch (e) {
+      if (_disposed) return;
+      _cannot[file.stamp] = e.message;
+      notifyListeners();
+    }
+  }
+
+  final Map<String, PhotoFrame> _rawFrames = {};
 
   /// While a slider or the crop is dragged: how the photo on the screen
   /// looks now. It becomes an undo step when the mouse button is let go.
   final ValueNotifier<PhotoEdit?> draft = ValueNotifier(null);
 
-  /// Changes the edits of [on] (those with a JPEG) as one undo step.
+  /// Changes the edits of [on] as one undo step.
   Future<void> edit(
           List<Photo> on, String what, PhotoEdit Function(PhotoEdit) change) =>
-      mark(_editable(on), what,
+      mark(on, what,
           (m) => m.withEdit(change(m.edit).withLook(PhotoEngine.look)));
-
-  static List<Photo> _editable(List<Photo> on) =>
-      [for (final f in on) if (f.jpeg != null) f];
 
   /// Finishes a drag on [photo].
   Future<void> commitDraft(Photo photo, String what) async {
@@ -393,14 +418,11 @@ class PhotoSession extends ChangeNotifier {
   /// Copies the edits of the current photo; false when it has none.
   Future<bool> copyEdits() async {
     final photo = current;
-    final jpeg = photo?.jpeg;
-    if (photo == null || jpeg == null || marksOf(photo).edit.isNone) {
-      return false;
-    }
+    if (photo == null || marksOf(photo).edit.isNone) return false;
     copied = marksOf(photo).edit;
     _copiedFrom = null;
     notifyListeners();
-    _copiedFrom = await frameOf(jpeg);
+    _copiedFrom = await frameOf(fileOf(photo));
     return true;
   }
 
@@ -408,13 +430,13 @@ class PhotoSession extends ChangeNotifier {
   /// [crop] also the crop. Returns how many photos could take them.
   Future<int> pasteEdits({bool crop = false}) async {
     final from = copied;
-    final on = _editable(targets);
-    if (from == null || on.isEmpty) return 0;
+    final on = targets;
+    if (from == null || on.isEmpty || !PhotoEngine.available) return 0;
     final was = _copiedFrom;
     final sizes = <String, PhotoFrame>{};
     if (crop && from.hasFrame) {
       for (final f in on) {
-        if (await frameOf(f.jpeg!) case final size?) sizes[f.id] = size;
+        if (await frameOf(fileOf(f)) case final size?) sizes[f.id] = size;
       }
     }
     await markEach(on, 'Paste edits', (photo, m) {
@@ -433,6 +455,9 @@ class PhotoSession extends ChangeNotifier {
   /// The size of [file] the right way up; null when it cannot be read.
   Future<PhotoFrame?> frameOf(PhotoFile file) async {
     try {
+      if (file.kind == PhotoKind.raw && PhotoEngine.available) {
+        return _rawFrames[file.stamp] ??= await engine.rawFrame(file);
+      }
       return frameOfInfo(await reader.info(file));
     } catch (_) {
       return null;

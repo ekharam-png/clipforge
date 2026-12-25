@@ -18,6 +18,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import 'photo_scan.dart';
 import 'photo_edit.dart';
 
 /// The version of the photo data file. A file with a higher number is not
@@ -112,6 +113,11 @@ class PhotoMarks {
 
   /// Which file of a pair to edit later; null: not chosen.
   final PhotoKind? editPick;
+
+  /// The file of [photo] that is edited: the one picked, else the JPEG.
+  PhotoFile fileOf(Photo photo) => editPick == PhotoKind.raw
+      ? photo.raw ?? photo.main
+      : photo.main;
 
   /// How the JPEG is shown and saved; the file itself never changes.
   final PhotoEdit edit;

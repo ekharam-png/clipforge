@@ -87,6 +87,13 @@ class PhotoEngine {
   Future<(double, double)?> cover(PhotoFile file, PhotoEdit edit, int index) =>
       _ask((file: file.path, stamp: file.stamp, edit: edit, spot: index));
 
+  /// The size of a RAW [file] the right way up, as it is edited. Throws
+  /// with the reason when this kind of RAW cannot be edited.
+  Future<PhotoFrame> rawFrame(PhotoFile file) async {
+    final (w, h) = await _ask<(int, int)>((rawSize: file.path));
+    return PhotoFrame(w.toDouble(), h.toDouble());
+  }
+
   // The isolate -----------------------------------------------------------------
 
   Future<SendPort>? _worker;
@@ -171,6 +178,15 @@ class _OpenPhotos {
 
   Object? answer(Object what) {
     switch (what) {
+      case (rawSize: String path):
+        return _Open.data(path, (data, n) => using((a) {
+              final size = a<Uint32>(2);
+              final out = a<_Bytes>();
+              if (_rawSize(data, n, size, out) == 0) {
+                throw PhotoEngineError(utf8.decode(_take(out), allowMalformed: true));
+              }
+              return (size[0], size[1]);
+            }));
       case (
           file: String path, stamp: String stamp, edit: PhotoEdit edit,
           side: int side, width: int width, height: int height,
@@ -294,26 +310,29 @@ class _Open {
   final PhotoFrame size;
   void close() => _close(photo);
 
-  static _Open read(String path, int side) {
+  /// Gives [use] the bytes of a file, as the engine takes them.
+  static T data<T>(String path, T Function(Pointer<Uint8> data, int length) use) {
     // Reading, and nothing else.
     final bytes = File(path).readAsBytesSync();
     final data = malloc<Uint8>(bytes.length + 1);
     try {
       data.asTypedList(bytes.length).setAll(0, bytes);
-      return using((a) {
+      return use(data, bytes.length);
+    } finally {
+      malloc.free(data);
+    }
+  }
+
+  static _Open read(String path, int side) => data(path, (data, n) => using((a) {
         final size = a<Uint32>(2);
         final out = a<_Bytes>();
-        final photo = _openPhoto(data, bytes.length, side, size, out);
+        final photo = _openPhoto(data, n, side, size, out);
         if (photo == nullptr) {
           throw PhotoEngineError(utf8.decode(_take(out), allowMalformed: true));
         }
         return _Open(
             photo, PhotoFrame(size[0].toDouble(), size[1].toDouble()));
-      });
-    } finally {
-      malloc.free(data);
-    }
-  }
+      }));
 }
 
 Uint8List _take(Pointer<_Bytes> b) {
@@ -358,6 +377,11 @@ final class _Draw extends Struct {
 
 @Native<Uint32 Function()>(symbol: 'pe_look', assetId: _asset)
 external int _look();
+
+@Native<Int32 Function(Pointer<Uint8>, Size, Pointer<Uint32>, Pointer<_Bytes>)>(
+    symbol: 'pe_raw_size', assetId: _asset)
+external int _rawSize(Pointer<Uint8> data, int length, Pointer<Uint32> size,
+    Pointer<_Bytes> out);
 
 @Native<Pointer<Void> Function(Pointer<Uint8>, Size, Uint32, Pointer<Uint32>, Pointer<_Bytes>)>(
     symbol: 'pe_open', assetId: _asset)

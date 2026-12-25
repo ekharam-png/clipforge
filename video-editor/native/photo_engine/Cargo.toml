@@ -16,6 +16,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 lightcraft-pipeline = { git = "https://github.com/storytold/lightcraft", rev = "b0e804872fe66b504dd57876efa72abf9391d128" }
 lightcraft-develop = { git = "https://github.com/storytold/lightcraft", rev = "b0e804872fe66b504dd57876efa72abf9391d128" }
+lightcraft-raw = { git = "https://github.com/storytold/lightcraft", rev = "b0e804872fe66b504dd57876efa72abf9391d128" }
 lightcraft-raster = { git = "https://github.com/storytold/lightcraft", rev = "b0e804872fe66b504dd57876efa72abf9391d128" }
 lightcraft-color = { git = "https://github.com/storytold/lightcraft", rev = "b0e804872fe66b504dd57876efa72abf9391d128" }
 lightcraft-geom = { git = "https://github.com/storytold/lightcraft", rev = "b0e804872fe66b504dd57876efa72abf9391d128" }

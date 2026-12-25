@@ -1626,9 +1626,9 @@ Your photos stay in your folder and are never changed. Your stars, other marks a
 
 ## RAW and JPEG
 
-A Nikon RAW file (NEF) and a JPEG with the same name in the same folder are one photo with one set of marks. In the large view, **RAW and JPEG (R)** at the top shows both with the same zoom and position. **Edit this one later** remembers which of the two you want to edit. For now ClipForge edits only the JPEG; editing RAW comes later.
+A Nikon RAW file (NEF) and a JPEG with the same name in the same folder are one photo with one set of marks. In the large view, **RAW and JPEG (R)** at the top shows both with the same zoom and position. **Edit this one** chooses which of the two is edited; it is the JPEG until you choose.
 
-For a RAW file you see the picture that the camera put inside it. When that picture is small or missing, a line on the photo says so.
+Until you edit a RAW file you see the picture that the camera put inside it. When that picture is small or missing, a line on the photo says so.
 
 ## Looking closely
 
@@ -1639,10 +1639,10 @@ For a RAW file you see the picture that the camera put inside it. When that pict
 === photos-edit
 title: Photos: light, color and crop
 section: Photos
-keywords: edit, editing, light, exposure, contrast, shadows, highlights, whites, blacks, clarity, saturation, vibrance, white balance, temperature, tint, color, colour, crop, straighten, level, rotate, turn, horizon, square, instagram, copy edits, paste edits, sync, preset, lightroom, develop, before, reset
+keywords: edit, editing, raw, nef, high efficiency, light, exposure, contrast, shadows, highlights, whites, blacks, clarity, saturation, vibrance, white balance, temperature, tint, color, colour, crop, straighten, level, rotate, turn, horizon, square, instagram, copy edits, paste edits, sync, preset, lightroom, develop, before, reset
 related: photos, photos-parts, photos-save, photos-marks
 
-Press E on a photo, or choose **Edits** > **Edit** at the bottom. The sliders are at the right, the three used most at the top. Your original file never changes, and Ctrl+Z undoes every step, also after ClipForge was closed. For now only JPEG photos can be edited.
+Press E on a photo, or choose **Edits** > **Edit** at the bottom. The sliders are at the right, the three used most at the top. Your original file never changes, and Ctrl+Z undoes every step, also after ClipForge was closed.
 
 - Drag a slider to the right for more, to the left for less. **Clarity** to the left makes the photo softer, to the right crisper.
 - Click the number to type one.
@@ -1651,6 +1651,12 @@ Press E on a photo, or choose **Edits** > **Edit** at the bottom. The sliders ar
 - **Temperature** makes the photo colder or warmer, **Tint** greener or pinker.
 
 The arrow keys, stars and other marks work as usual. Edited photos have a small sliders sign in the overview.
+
+## JPEG or RAW
+
+When a photo has both files, choose **Edit JPEG** or **Edit RAW** at the top right. The JPEG is what the camera finished. The RAW holds more in the dark and the bright parts, so shadows and skies come back better; it takes a little longer to open. It starts out close to the look of the camera, and your edits go along when you change between the two.
+
+Nikon RAW files saved with "High Efficiency" cannot be edited yet: for photos you want to edit as RAW, set the camera to "Lossless compression". ClipForge says so when you open one.
 
 ## Crop and straighten
 
@@ -1710,7 +1716,7 @@ Select the photos and press Ctrl+S, or use **Save as a new JPEG…** while editi
 
 Then choose a folder. ClipForge makes new files there and never writes over a file that exists. It asks first when the folder is the one with your originals.
 
-The new files keep the date and the camera, but not the place where the photo was taken. Photos with only a RAW file are left out.
+The new files keep the date and the camera, but not the place where the photo was taken. Of a photo with a RAW and a JPEG file, the one you edit is saved.
 
 === photos-marks
 title: Photos: stars, colors, labels, albums and keywords

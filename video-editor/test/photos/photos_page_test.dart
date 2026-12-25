@@ -497,7 +497,7 @@ void main() {
     expect(editOf(s, 1).hasFrame, isFalse);
     expect(editOf(s, 0), from);
     expect(s.photos[3].title, 'only');
-    expect(editOf(s, 3).isNone, isTrue, reason: 'RAW alone');
+    expect(editOf(s, 3).withoutFrame, from.withoutFrame, reason: 'RAW alone');
     await ctrl(t, LogicalKeyboardKey.keyV, shift: true);
     await until(t, () => editOf(s, 2).hasFrame, 'pasted with the crop');
     await ctrl(t, LogicalKeyboardKey.keyZ);
@@ -582,7 +582,6 @@ void main() {
     await ctrl(t, LogicalKeyboardKey.keyA);
     folders.next = null;
     await ctrl(t, LogicalKeyboardKey.keyS);
-    expect(find.textContaining('only a RAW file'), findsOneWidget);
     await tap(t, 'save-choose');
     expect(key('save-running'), findsNothing, reason: 'no folder, no saving');
 
@@ -596,7 +595,9 @@ void main() {
     folders.next = to;
     await tap(t, 'save-among-no');
     await until(t, () => key('save-result').evaluate().isNotEmpty, 'saved');
-    expect(find.text('2 photos saved'), findsOneWidget);
+    // (the RAW is a drawn one, with nothing from a sensor in it)
+    expect(find.text('2 of 3 photos saved'), findsOneWidget);
+    expect(find.textContaining('cannot edit this kind of RAW'), findsOneWidget);
     await tap(t, 'save-ok');
     expect({for (final f in Directory(to).listSync()) p.basename(f.path)},
         {'DSC_0001-edited.jpg', 'DSC_0002-edited.jpg'});
@@ -669,10 +670,30 @@ void main() {
     expect(identical(panes[0].zoom, panes[1].zoom), isTrue);
     await press(t, LogicalKeyboardKey.keyZ);
     expect(panes[0].zoom.scale, greaterThan(1));
+    expect(s.fileOf(s.photos[0]).kind, PhotoKind.jpeg);
     await tap(t, 'pick-raw');
     await close(t);
     s = await open(t);
     expect(s.marksOf(s.photos[0]).editPick, PhotoKind.raw);
+    expect(s.fileOf(s.photos[0]).kind, PhotoKind.raw);
+    await close(t);
+  });
+
+  testWidgets('a RAW that cannot be edited: shown as the camera made it, '
+      'says why, and the JPEG is one click away', (t) async {
+    putPairs(shoot, 1);
+    final s = await open(t);
+    await press(t, LogicalKeyboardKey.keyE);
+    await t.tap(find.text('Edit RAW'));
+    await until(t, () => key('edit-not-possible').evaluate().isNotEmpty, 'why');
+    expect(find.textContaining('Edit the JPEG instead'), findsOneWidget);
+    expect(key('adjust-shadows'), findsNothing);
+    await press(t, LogicalKeyboardKey.keyR);
+    expect(key('photo-crop'), findsNothing);
+    await t.tap(find.text('Edit JPEG'));
+    await settle(t);
+    await pull(t, 'adjust-shadows', 40);
+    expect(editOf(s, 0).hasLight, isTrue);
     await close(t);
   });
 

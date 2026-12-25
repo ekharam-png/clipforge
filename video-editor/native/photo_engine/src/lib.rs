@@ -4,6 +4,7 @@
 //!
 //! Every call catches panics, so a broken photo cannot take the app down.
 
+mod raw;
 mod select;
 
 use std::ffi::c_char;
@@ -214,11 +215,16 @@ impl Area {
     }
 }
 
-fn settings(json: &[u8]) -> Result<DevelopSettings, String> {
+fn settings(json: &[u8], raw: bool) -> Result<DevelopSettings, String> {
     let e: Edit = serde_json::from_slice(json).map_err(|e| e.to_string())?;
     let mut s = DevelopSettings::default();
     if e.look != 0 {
         s.process = ProcessVersion(e.look);
+    }
+    if raw {
+        // What a camera does to every JPEG it makes, a little of it.
+        s.detail.sharpen_amount = 40.0;
+        s.detail.nr_color = 25.0;
     }
     let c = |v: f64, max: f64| if v.is_finite() { v.clamp(-max, max) } else { 0.0 };
     s.light.exposure = c(e.exposure, 5.0);
@@ -232,6 +238,8 @@ fn settings(json: &[u8]) -> Result<DevelopSettings, String> {
     s.effects.clarity = c(e.clarity, 100.0);
     s.effects.texture = c(e.texture, 100.0);
     s.effects.dehaze = c(e.dehaze, 100.0);
+    // What a RAW file says about its lens; other photos say nothing.
+    s.optics.lens_profile = true;
     let (temp, tint) = (c(e.temperature, 100.0), c(e.tint, 100.0));
     if temp != 0.0 || tint != 0.0 {
         s.wb.mode = WbMode::Custom;
@@ -278,6 +286,9 @@ fn settings(json: &[u8]) -> Result<DevelopSettings, String> {
 }
 
 fn open(bytes: &[u8], max_side: u32) -> Result<Photo, String> {
+    if raw::is_raw(bytes) {
+        return raw::open(bytes, max_side);
+    }
     // A photo that needs more memory than a computer has would end the app;
     // no camera ClipForge knows makes one this large.
     let mut o = DecodeOptions { max_pixels: MAX_PIXELS, ..DecodeOptions::default() };
@@ -300,7 +311,7 @@ fn open(bytes: &[u8], max_side: u32) -> Result<Photo, String> {
 }
 
 fn draw(p: &Photo, json: &[u8], a: &PeDraw) -> Result<lightcraft_raster::Rgba8, String> {
-    let s = settings(json)?;
+    let s = settings(json, p.info.raw)?;
     let mut r = RenderRequest::fit(a.width.max(1) as usize, a.height.max(1) as usize);
     r.apply_crop = a.whole == 0;
     if a.show > 0 {
@@ -318,7 +329,7 @@ fn draw(p: &Photo, json: &[u8], a: &PeDraw) -> Result<lightcraft_raster::Rgba8, 
 }
 
 fn save(p: &Photo, json: &[u8], side: u32, quality: u8) -> Result<Vec<u8>, String> {
-    let s = settings(json)?;
+    let s = settings(json, p.info.raw)?;
     // Never larger than the photo is.
     let (w, h) = native_output_size(p.full.0 as usize, p.full.1 as usize, &s);
     let k = if side == 0 { 1.0 } else { (f64::from(side) / w.max(h)).min(1.0) };
@@ -395,7 +406,24 @@ pub extern "C" fn pe_look() -> u32 {
     ProcessVersion::LATEST.0
 }
 
-/// Opens a JPEG, made smaller to `max_side` (0: every pixel). Null when it
+/// The size of a RAW file the right way up, quickly; 0: it cannot be edited,
+/// and `out` says why.
+///
+/// # Safety
+/// `data` holds `len` bytes; `out` is a `PeBytes`; `size` is two `u32`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pe_raw_size(data: *const u8, len: usize, size: *mut u32, out: *mut PeBytes) -> i32 {
+    guarded(out, || {
+        let (w, h) = raw::size(unsafe { slice(data, len) })?;
+        unsafe {
+            *size = w as u32;
+            *size.add(1) = h as u32;
+        }
+        Ok(())
+    })
+}
+
+/// Opens a JPEG or a camera's RAW file, made smaller to `max_side` (0: every pixel). Null when it
 /// cannot be read; `out` then says why.
 ///
 /// # Safety
@@ -458,7 +486,7 @@ pub unsafe extern "C" fn pe_level(photo: *const Photo, json: *const c_char, json
     let mut angle = f64::NAN;
     guarded(ptr::null_mut(), || {
         let p = unsafe { &*photo };
-        let mut s = settings(unsafe { slice(json.cast(), json_len) })?;
+        let mut s = settings(unsafe { slice(json.cast(), json_len) }, false)?;
         s.crop = Default::default();
         angle = upright::level_degrees(&p.src, &p.info, &s).unwrap_or(f64::NAN);
         Ok(())
@@ -474,7 +502,7 @@ pub unsafe extern "C" fn pe_level(photo: *const Photo, json: *const c_char, json
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn pe_cover(photo: *const Photo, json: *const u8, len: usize, spot: u32, way: *mut f64) -> i32 {
     catch_unwind(AssertUnwindSafe(|| {
-        let s = settings(unsafe { slice(json, len) }).ok()?;
+        let s = settings(unsafe { slice(json, len) }, false).ok()?;
         let t = s.spots.get(spot as usize)?;
         let to = {
             let p = unsafe { &*photo };
