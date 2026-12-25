@@ -760,13 +760,18 @@ void main() {
     await tap(t, key('video-go'));
     await until(t, () => find.byType(EditorScreen).evaluate().isNotEmpty, 'the editor', seconds: 90);
     time('Photos into a video: the editor is open');
-    // On the timeline, and saved.
+    // On the timeline, and saved. The project file is only read once the
+    // app has written it: Windows does not let a file be replaced while it
+    // is open somewhere else.
+    bool saved() =>
+        find.text('DSC_0002-video.jpg').evaluate().isNotEmpty &&
+        PerfLog.instance.last(kPerfLogLines).any((l) => l.contains(' save end'));
     Future<List<Clip>> clips() async {
       final store = ProjectStore.atPath(p.join(tmp.path, 'projects'));
       return (await store.load((await store.list()).single.id)).clips;
     }
     var told = 0;
-    for (var i = 0; (await clips()).length < 2 + putCount; i++) {
+    for (var i = 0; !saved(); i++) {
       // What the app is doing, should it take long or end.
       for (final line in PerfLog.instance.last(kPerfLogLines).skip(told)) {
         told++;
@@ -780,8 +785,9 @@ void main() {
       }
       await wait(t, 500);
     }
-    expect((await clips()).every((c) => c.type == ClipType.photo), isTrue);
     await wait(t, 1500);
+    expect(await clips(), hasLength(2 + putCount));
+    expect((await clips()).every((c) => c.type == ClipType.photo), isTrue);
     await shot(t, '61-photos-in-the-video');
     time('Photos into a video: on the timeline');
     await tap(t, find.text('DSC_0002-video.jpg'));
