@@ -113,6 +113,10 @@ void main() {
   Future<void> tap(WidgetTester t, Finder f) async {
     // (A menu row with a check box passes its key on to its inside.)
     expect(f, findsAtLeast(1));
+    // (Not while its page is still sliding in.)
+    for (var i = 0; i < 100 && f.hitTestable().evaluate().isEmpty; i++) {
+      await wait(t, 50);
+    }
     await t.tap(f.first);
     await wait(t, 350);
   }
@@ -726,6 +730,21 @@ void main() {
     expect(sealOf(shoot), seal);
     expect(t.takeException(), isNull);
   }, timeout: const Timeout(Duration(minutes: 5)));
+
+  // Nothing of the Photos page: only the video editor and its player.
+  testWidgets('an empty video opens in the editor', (t) async {
+    final store = ProjectStore.atPath(p.join(tmp.path, 'projects'));
+    await store.create('Empty');
+    await start(t, photosApp(
+        key: const ValueKey('empty'), root: tmp.path, prefs: prefs(),
+        bin: FolderBin(p.join(tmp.path, 'bin'))));
+    await until(t, () => find.text('Empty').evaluate().isNotEmpty, 'the video in the list');
+    await tap(t, find.text('Empty'));
+    await until(t, () => find.byType(EditorScreen).evaluate().isNotEmpty, 'the editor');
+    await wait(t, 8000);
+    time('An empty video in the editor: open for 8 seconds');
+    expect(t.takeException(), isNull);
+  }, tags: 'player', timeout: const Timeout(Duration(minutes: 2)));
 
   testWidgets('photos into a video, and the look of one on a clip', (t) async {
     final shoot = p.join(tmp.path, 'Trip');

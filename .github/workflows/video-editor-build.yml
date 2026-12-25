@@ -908,18 +908,28 @@ jobs:
           py=python3; command -v python3 >/dev/null || py=python
           "$py" tool/photos/get_samples.py
           "$py" tool/photos/get_face_model.py
+      # GitHub's Macs have no graphics card for media_kit, which then ends the
+      # whole app (exit(1) in its Mac part) as soon as the video editor opens.
+      # This step shows that with an empty video and no Photos page; the
+      # photos go into a video there with a stand-in for the player.
+      - name: Does the video player start on this machine
+        if: matrix.os == 'macos'
+        continue-on-error: true
+        shell: bash
+        run: |
+          flutter test integration_test/photos_app_test.dart -d macos -t player || true
+          log show --last 3m --style compact --predicate 'process == "ClipForge" AND (eventMessage CONTAINS "MPVHelpers" OR eventMessage CONTAINS "OpenGL" OR eventMessage CONTAINS "TextureHW" OR eventMessage CONTAINS "media_kit" OR eventMessage CONTAINS "CGL")' | tail -30
       - name: Photos into a video, in the real app
         shell: bash
         run: |
           export CLIPFORGE_SRC="$PWD" CLIPFORGE_PHOTO_SAMPLES="$PWD/build/photo-samples"
           export PHOTOS_OUT="$PWD/build/photos-run"
+          export CLIPFORGE_STAND_IN_PLAYER=${{ matrix.os == 'macos' && '1' || '0' }}
           flutter test integration_test/photos_app_test.dart -d ${{ matrix.os }} -t video
       - name: Why did it crash
         if: failure() && matrix.os == 'macos'
         shell: bash
-        run: |
-          python3 tool/photos/mac_crash.py
-          log show --last 6m --style compact --predicate 'process == "ClipForge" OR eventMessage CONTAINS "ClipForge"' | grep -v "CoreFoundation:\|cfprefsd\|AppKit:Window" | tail -150 | cut -c1-300
+        run: python3 tool/photos/mac_crash.py
       - run: flutter test test/photos
         if: ${{ !cancelled() }}
       - name: The whole path and the times in the real app
@@ -929,7 +939,7 @@ jobs:
           export CLIPFORGE_SRC="$PWD" CLIPFORGE_PHOTO_SAMPLES="$PWD/build/photo-samples"
           export PHOTOS_OUT="$PWD/build/photos-run"
           export CLIPFORGE_FACE_MODEL="$PWD/build/face-model/face_recognition_sface_2021dec.onnx"
-          flutter test integration_test/photos_app_test.dart -d ${{ matrix.os }} -x video
+          flutter test integration_test/photos_app_test.dart -d ${{ matrix.os }} -x "video || player"
       - name: Show the times
         if: always()
         shell: bash

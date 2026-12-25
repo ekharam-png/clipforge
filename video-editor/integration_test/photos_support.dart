@@ -17,6 +17,7 @@ import 'package:clipforge/ui/update/update_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
+import '../test/ui/fake_player.dart';
 
 /// Answers the system's folder window.
 class NextFolder implements PublishService {
@@ -62,6 +63,10 @@ Widget photosApp({
         photoFacesDirProvider
             .overrideWithValue(() async => p.join(root, 'faces')),
         recycleBinProvider.overrideWithValue(bin),
+        // A computer without a graphics card (GitHub's Macs): media_kit
+        // ends the whole app there when the editor opens.
+        if (env('CLIPFORGE_STAND_IN_PLAYER', '') == '1')
+          playerBackendProvider.overrideWithValue(FakeBackend()),
         if (documents != null)
           documentServiceProvider.overrideWithValue(documents),
         publishServiceProvider.overrideWithValue(folders ?? NextFolder()),
