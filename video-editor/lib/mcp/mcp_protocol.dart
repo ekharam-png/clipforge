@@ -40,7 +40,8 @@ class ToolError implements Exception {
 
 /// What a tool returns.
 class ToolResult {
-  const ToolResult(this.text, {this.structured, this.isError = false});
+  const ToolResult(this.text,
+      {this.structured, this.isError = false, this.pictures = const []});
 
   /// Human readable result (the `content` text block).
   final String text;
@@ -49,9 +50,16 @@ class ToolResult {
   final Map<String, dynamic>? structured;
   final bool isError;
 
+  /// Pictures for the model to look at (JPEG), each with what it shows.
+  final List<(String, List<int>)> pictures;
+
   Map<String, dynamic> toJson() => {
         'content': [
           {'type': 'text', 'text': text},
+          for (final (what, jpeg) in pictures) ...[
+            {'type': 'text', 'text': what},
+            {'type': 'image', 'data': base64Encode(jpeg), 'mimeType': 'image/jpeg'},
+          ],
         ],
         if (structured != null) 'structuredContent': structured,
         if (isError) 'isError': true,

@@ -1,6 +1,6 @@
 # ClipForge tools
 
-All 74 tools of the `clipforge` MCP server (ClipForge 1.17). A test in the
+All 80 tools of the `clipforge` MCP server (ClipForge 1.18). A test in the
 ClipForge repository fails when a tool is missing from this file.
 
 General rules:
@@ -324,3 +324,20 @@ Rules that are easy to get wrong:
   times (`partNow`). Everything after it moved; music did not.
 - Use `get_speech_map` (or `get_transcript`) to find the times: a speaker's
   turn, a pause, a sentence. Say times to the owner as m:ss.
+
+## Photos
+
+The Photos page of ClipForge: choosing and editing photos (JPEG and Nikon
+RAW). These tools use the same marks and edits as the page, so the owner
+sees and can undo everything there. A photo file is never changed, moved or
+deleted, and no tool could. Only folders the owner opened on the Photos page
+can be used. The page must be closed for changes, not for looking.
+
+| Tool | What it does | Arguments worth knowing |
+|---|---|---|
+| `list_photos` | Without `folder`: the folders opened on the Photos page. With it: the photos, their stars, color, labels, albums, keywords and edits. | `folder`, `inside`, `min_stars`, `color`, `label`, `album`, `keyword`, `edited`, `rejected`, `offset` / `limit` |
+| `look_at_photos` | Shows YOU small copies of up to 6 photos as edited now. They become part of the conversation: only photos the owner asked about. | `paths`, `before`, `side` |
+| `edit_photos` | Edits one photo or many the same way as one undo step, and shows the first before and after. | `adjust` (sliders, absolute), `crop_shape` / `crop_box`, `turn`, `angle`, `auto_level`, `parts` (sky, subject, background, circle, gradient), `spots`, `copy_from`, `edit_file` ("raw" / "jpeg"), `reset` |
+| `mark_photos` | Stars, color, rejected or not, labels, albums, keywords, as one undo step. | `stars`, `color`, `rejected`, `add_labels`, `add_albums`, `add_keywords`; the same with "remove" |
+| `undo_photo_change` | Takes back the last step on the Photos page, or brings it back. The last step can be the owner's own: pass `expected`. | `expected`, `redo` |
+| `save_photos` | New JPEG files with the edits, never over a file and never among the originals; or straight into a video project. | `to_folder`, `size` ("social" 2048 pixels, "full"), `hdr` (2 to 9 photos of one scene, darker and brighter, become one), `project_id`, `photo_duration_ms` |

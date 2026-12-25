@@ -84,7 +84,7 @@ class KitFolder implements PublishService {
   @override
   bool get canShare => false;
   @override
-  Future<String?> chooseFolder() async => folder;
+  Future<String?> chooseFolder({String title = kChooseKitFolder}) async => folder;
   @override
   Future<String> appKitFolder(String name) async => folder;
   @override

@@ -50,7 +50,16 @@ void main() {
   final swapModes = <String>[];
   final swapRemoveLists = <List<String>>[];
 
+  UpdateInfo? latestTest;
+  Object? testError;
+  var testFetches = 0;
+
   UpdateController controller({BuildInfo build = ci139}) => UpdateController(
+        fetchTest: () async {
+          testFetches++;
+          if (testError != null) throw testError!;
+          return latestTest ?? (throw UpdateException('none', kind: 'missing'));
+        },
         prefs: prefs,
         platform: platform,
         build: build,
@@ -99,6 +108,9 @@ void main() {
     prefs = MemoryAppPrefs(answered: true);
     platform = FakeUpdatePlatform()..dir = tmp.path;
     latest = release(142);
+    latestTest = null;
+    testError = null;
+    testFetches = 0;
     fetches = 0;
     now = DateTime.utc(2026, 11, 18, 12);
     downloaded = null;
@@ -233,6 +245,94 @@ void main() {
       await c.openDownloadPage();
       expect(platform.opened,
           ['https://example.org/releases/tag/v1.12.0', AppLinks.builtIn.download]);
+    });
+  });
+
+  group('test builds', () {
+    const branch150 = BuildInfo(
+        version: '1.18.0', buildNumber: '150', channel: 'ci', testBuild: true);
+    UpdateInfo testRelease(int build) => UpdateInfo(
+        version: '1.18.0', build: build, test: true,
+        notesUrl: 'https://example.org/releases/tag/test-builds');
+
+    setUp(() => platform.os = 'macos');
+
+    test('a finished version never asks for them, a test build does', () async {
+      latestTest = testRelease(151);
+      final finished = controller();
+      await finished.onAppStart();
+      expect(testFetches, 0);
+      expect(finished.testBuilds, isFalse);
+      expect(finished.available!.build, 142);
+
+      prefs = MemoryAppPrefs(answered: true);
+      final branch = controller(build: branch150);
+      await branch.onAppStart();
+      expect(testFetches, 1);
+      expect(branch.showBanner, isTrue);
+      expect(branch.available!.label, '1.18.0 (test build 151)');
+      await branch.openDownloadPage();
+      expect(platform.opened.last, 'https://example.org/releases/tag/test-builds');
+    });
+
+    test('the switch works both ways and is remembered', () async {
+      latestTest = testRelease(151);
+      var c = controller();
+      await c.setTestBuilds(true);
+      await c.check(manual: true);
+      expect(c.available!.build, 151);
+      c = controller();
+      await c.onAppStart();
+      expect(c.testBuilds, isTrue);
+
+      c = controller(build: branch150);
+      await c.check(manual: true);
+      expect(c.available!.build, 151);
+      await c.setTestBuilds(false);
+      expect(c.available, isNull, reason: 'the offer goes away with the switch');
+      final asked = testFetches;
+      c = controller(build: branch150);
+      await c.onAppStart();
+      expect(c.testBuilds, isFalse);
+      expect(await c.check(manual: true), contains('You have the newest version'));
+      expect(testFetches, asked);
+    });
+
+    test('the newer of the two is offered', () async {
+      latestTest = testRelease(151);
+      latest = release(160, version: '1.19.0');
+      final c = controller(build: branch150);
+      await c.check(manual: true);
+      expect(c.available!.label, '1.19.0');
+    });
+
+    test('none published is no error; one that cannot be read is said', () async {
+      final c = controller(build: branch150);
+      expect(await c.check(manual: true), contains('You have the newest version'));
+      testError = UpdateException('It could not be read.');
+      expect(await c.check(manual: true), 'It could not be read.');
+      latest = release(160, version: '1.19.0');
+      expect(await c.check(manual: true), isNull);
+      expect(c.available!.build, 160);
+    });
+
+    test('the test build is offered when the released one cannot be read', () async {
+      latest = null;
+      latestTest = testRelease(151);
+      final c = controller(build: branch150);
+      expect(await c.check(manual: true), isNull);
+      expect(c.available!.build, 151);
+      latestTest = testRelease(150);
+      expect(await c.check(manual: true), contains('could not reach'));
+    });
+
+    test('phones do not have them', () async {
+      platform.os = 'android';
+      latestTest = testRelease(151);
+      final c = controller(build: branch150);
+      expect(c.testBuildsSupported, isFalse);
+      await c.check(manual: true);
+      expect(testFetches, 0);
     });
   });
 

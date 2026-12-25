@@ -141,6 +141,23 @@ void main() {
         reason: 'no half-unpacked version stays behind');
   });
 
+  test('the photo engine of the app is copied next to the helper', () async {
+    final app = File(p.join(tmp.path, 'photo engine of the app'))..writeAsStringSync('engine');
+    Future<HelperInstallResult> go(String? engine, int build) => installClaudeHelper(
+        stableDir: dir, bundleBytes: bundleOf('helper $build'), version: '1', build: build,
+        os: 'linux', photoEngine: engine);
+    final r = await go(app.path, 1);
+    final copy = File(p.join(p.dirname(r.currentPath), photoEngineName('linux')));
+    expect(copy.readAsStringSync(), 'engine');
+    // Not there: the helper still works.
+    final n = await go(p.join(tmp.path, 'nowhere'), 2);
+    expect(File(n.currentPath).existsSync(), isTrue);
+    expect(n.notes.single, contains('photo tools'));
+    expect(photoEngineInApp('macos', '/Applications/ClipForge.app/Contents/MacOS/ClipForge'),
+        '/Applications/ClipForge.app/Contents/Frameworks/photo_engine.framework/photo_engine');
+    expect(photoEngineInApp('windows', r'C:\X\clipforge.exe'), r'C:\X\photo_engine.dll');
+  });
+
   group('hand-over', () {
     Map<String, String> env() => {'XDG_DATA_HOME': tmp.path};
 

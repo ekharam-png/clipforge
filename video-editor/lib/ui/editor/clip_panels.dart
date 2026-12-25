@@ -8,6 +8,7 @@ import '../../core/model/look_filter.dart';
 import '../../core/model/project.dart';
 import '../format.dart';
 import '../help/help_screen.dart';
+import '../photos/copied_look.dart';
 import '../theme.dart';
 import 'clip_actions.dart';
 import 'part_actions.dart';
@@ -545,6 +546,34 @@ class LookPanel extends StatelessWidget {
                 onTap: () => editor.setClipFilter(clip.id, f),
               ),
           ],
+        ),
+        // The edits of a photo were copied on the Photos page.
+        ValueListenableBuilder(
+          valueListenable: copiedLook,
+          builder: (context, copied, _) => copied == null
+              ? const SizedBox.shrink()
+              : Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Tooltip(
+                    message: 'Light and color as close to this photo as the '
+                        'sliders below can come',
+                    child: OutlinedButton.icon(
+                      key: const ValueKey('look-like-photo'),
+                      onPressed: () => editor.transaction(() {
+                        final l = copied.look;
+                        editor
+                          ..setClipAdjustments(clip.id,
+                              brightness: l.brightness,
+                              contrast: l.contrast,
+                              saturation: l.saturation)
+                          ..setClipWarmth(clip.id, l.warmth);
+                      }),
+                      icon: const Icon(Icons.photo_outlined, size: 18),
+                      label: Text('Like photo ${copied.photo}',
+                          overflow: TextOverflow.ellipsis),
+                    ),
+                  ),
+                ),
         ),
         const SizedBox(height: 10),
         LiveSlider(

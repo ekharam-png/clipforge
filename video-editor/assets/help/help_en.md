@@ -857,7 +857,7 @@ What is there:
 - **Text window** (computer): whether it opens at the right or below the picture.
 - **Export**: **Use graphics card (faster)**. It is remembered between exports; the switch in the Export window is the same one.
 - **Suggestions**: **Show suggestions**, **Show a tip on the project list**, and a button that brings back the ones you told not to show again.
-- **Updates**: **Check for updates automatically**, **Check now**, and which version you have.
+- **Updates**: **Check for updates automatically**, on Windows and the Mac **Also offer test builds** (see Updates), **Check now**, and which version you have.
 - **Claude** (computer): whether the helper for Claude is on this computer, and **Connect…**.
 - **About**: **About ClipForge**, **Copy version info**, **What's new** and **Licences**.
 
@@ -1108,9 +1108,13 @@ ClipForge looks for a newer version by itself, at most once a day, when it start
 
 To switch the automatic check off, turn off **Check for updates automatically** in **Settings** (computer: **File** > **Settings…**; phone: the three dots > **Settings**).
 
+## Test builds
+
+On Windows and the Mac, **Settings** > **Also offer test builds** also offers newer versions that are still being tried out. They can have faults. The switch is off in a finished version and on in a test build, so a test build updates to the next one by itself: **Check now**, then **Update**. Off, ClipForge only offers finished versions; a finished version that is newer than your test build is always offered.
+
 ## Privacy
 
-For the check, ClipForge reads one small file from the ClipForge release page that says which version is the newest. That is the only thing it fetches by itself. Nothing about you, your device or your videos is sent. The new version itself is downloaded only when you press **Update**. That file can also tell ClipForge that its website has moved; ClipForge then opens the new address for the download page and for feedback.
+For the check, ClipForge reads one small file from the ClipForge release page that says which version is the newest. With **Also offer test builds** on, it reads a second small file at the same place, for the newest test build. That is the only thing it fetches by itself. Nothing about you, your device or your videos is sent. The new version itself is downloaded only when you press **Update**. That file can also tell ClipForge that its website has moved; ClipForge then opens the new address for the download page and for feedback.
 
 The app goes online only for:
 
@@ -1604,3 +1608,280 @@ It goes by loudness, not by words. It uses the same picture of the sound as See 
 
 It needs the sound pictures; they are made in the background for these tracks even when **Show sound waves** is off.
 
+=== photos
+title: Photos: choosing the best pictures
+section: Photos
+keywords: photo, photos, picture, pictures, foto, image, raw, nef, nikon, jpeg, jpg, lightroom, cull, culling, choose, select, pick, best, stars, rating, reject, color, label, album, keyword, tag, compare, side by side, shoot, recycle bin, trash
+related: photos-edit, photos-save, photos-marks, photos-rejects, photos-folders
+
+Photos helps you find the best pictures of a shoot. It is on Windows and Macs, and it is being tested: tap **Photos** in the **Start** row. If you do not need it, turn it off in **Settings** > **Photos page (being tested)**.
+
+1. Tap **Open folder** and choose the folder with your photos.
+2. Go through them with the arrow keys. **Enter** or a double-click shows one large, **Esc** goes back to all of them.
+3. Give stars with the keys 1 to 5, and press X for the ones you do not want.
+4. Use the line **Show** at the top to see only the best ones.
+5. Press E to edit one: light, color and crop.
+
+Your photos stay in your folder and are never changed. Your stars, other marks and edits are kept in ClipForge's own data.
+
+## RAW and JPEG
+
+A Nikon RAW file (NEF) and a JPEG with the same name in the same folder are one photo with one set of marks. In the large view, **RAW and JPEG (R)** at the top shows both with the same zoom and position. **Edit this one** chooses which of the two is edited; it is the JPEG until you choose.
+
+Edits belong to the file they were made on. If you edited the RAW file and it is not in the folder any more, the JPEG is shown without those edits, and a line on the photo says so. The button below that line puts them there. If the RAW file comes back, so do its edits.
+
+Until you edit a RAW file you see the picture that the camera put inside it. When that picture is small or missing, a line on the photo says so.
+
+## Looking closely
+
+- The mouse wheel, a double-click or Z zooms in. Drag to move.
+- **Compare (C)** shows two photos side by side: select two first (Ctrl+click on Windows, Cmd+click on a Mac), or it takes this one and the next. Click a side, or press Tab, to choose which one the arrow keys and marks go to.
+- **Zoom and move together** can be turned off when the two photos do not show the same thing in the same place.
+
+=== photos-edit
+title: Photos: light, color and crop
+section: Photos
+keywords: edit, editing, raw, nef, high efficiency, light, exposure, contrast, shadows, highlights, whites, blacks, clarity, saturation, vibrance, white balance, temperature, tint, color, colour, crop, straighten, level, rotate, turn, horizon, square, instagram, copy edits, paste edits, sync, preset, lightroom, develop, before, reset
+related: photos, photos-parts, photos-save, photos-marks
+
+Press E on a photo, or choose **Edits** > **Edit** at the bottom. The sliders are at the right, the three used most at the top. Your original file never changes, and Ctrl+Z undoes every step, also after ClipForge was closed.
+
+- Drag a slider to the right for more, to the left for less. **Clarity** to the left makes the photo softer, to the right crisper.
+- Click the number to type one.
+- Double-click the name of a slider to put it back to 0. **Reset** takes all edits of the photo away.
+- **Before (B)** at the top shows the photo without your edits.
+- **Temperature** makes the photo colder or warmer, **Tint** greener or pinker.
+
+The arrow keys, stars and other marks work as usual. Edited photos have a small sliders sign in the overview.
+
+## JPEG or RAW
+
+When a photo has both files, choose **Edit JPEG** or **Edit RAW** at the top right. The JPEG is what the camera finished. The RAW holds more in the dark and the bright parts, so shadows and skies come back better; it takes a little longer to open. It starts out close to the look of the camera, and your edits go along when you change between the two.
+
+Nikon RAW files saved with "High Efficiency" cannot be edited yet: for photos you want to edit as RAW, set the camera to "Lossless compression". ClipForge says so when you open one.
+
+## Crop and straighten
+
+Press R. Drag the corners or sides, or move the photo inside the frame. Choose a shape to keep it: 1:1 is a square, 4:5 suits Instagram. **Make it portrait** turns the frame upright. The slider **Angle** straightens the photo, and **Level automatically** looks for a horizon or walls. Press R again or **Done** to finish. What is cut off is not lost: open the crop again and pull it back.
+
+## The same edits on many photos
+
+1. Edit one photo and press Ctrl+C.
+2. Press Esc and select the others.
+3. Press Ctrl+V. This gives them the light and color. Each keeps its own crop.
+
+Ctrl+Shift+V also gives them the crop. It is one step for undo, however many photos there are.
+
+=== photos-parts
+title: Photos: only a part of the picture, spots, copies and skin
+section: Photos
+keywords: mask, masking, local, sky, darken sky, grass, greener grass, snow, white snow, subject, person, background, blur background, bokeh, brush, paint, gradient, circle, radial, selection, select, spot, spots, blemish, pimple, dust, heal, clone, retouch, remove object, duplicate, duplicate object, copy object, move object, twice, skin, smooth, teeth, whiten, eyes, portrait
+related: photos-edit, photos-save
+
+Press E on a photo to edit it. **Parts (M)** changes only a part of the picture, for example the sky and not the people. **Spots (H)** removes things, or puts them in twice.
+
+## A part of the picture
+
+1. Press **Parts (M)** and choose how to pick the part:
+   - **Sky**, **Grass** and **Snow** find it by themselves.
+   - **Subject**: drag a box around a person or a thing, and ClipForge finds its outline.
+   - **Brush**: paint over the part.
+   - **Gradient**: drag from where the change is full to where it ends. Good for a bright horizon.
+   - **Circle**: drag from the middle outward.
+2. The part is shown in red. Move a slider below it: the red goes away and you see the change. **Show it in red (O)** brings it back.
+3. Is the edge not right? Press **Paint more** or **Erase** and paint on the photo. The keys [ and ] make the brush smaller and larger.
+
+**All but this part** turns it around: everything else changes instead. The eye in the list switches a part off, the bin takes it away. A gradient and a circle can be moved by their white points.
+
+ClipForge finds sky, grass, snow and subjects by their colors and edges, on your computer. A subject with the same colors as what is behind it needs help with the brush. Green trees can be picked together with grass, and white walls or a bright road with snow: take them away with **Erase**. They are looked for in the photo as it was before you removed or duplicated anything.
+
+## Ready-made
+
+**Softer skin**, **Whiter teeth** and **Brighter eyes** give you a brush with its sliders already set: paint, then change the sliders to your taste. With **Blur the background** you drag a box around what stays sharp.
+
+## Spots
+
+Press **Spots (H)** and click a spot: it is covered with a place nearby. Paint over larger things, a little past their edge: they are rebuilt from what is around them. What sticks out of the paint stays in the photo. Click a removed spot to choose it; then **Try another place**, drag its second circle to choose the place yourself, or press **Bring this spot back**.
+
+## A thing twice
+
+1. Press **Spots (H)**, then **Duplicate**.
+2. Make the brush about as large as the thing with [ and ], and paint over all of it. A copy appears beside it.
+3. Drag the copy to its place. What is right around the thing comes along, so a place that looks alike works best: grass on grass, snow on snow.
+
+**Blend in** gives the copy the light of its new place. **One more copy** adds another, **Take this copy away** removes it. To move a thing, duplicate it first, then press **Remove** and paint over the first one.
+
+With the wheel you zoom in; hold the space bar and drag to move the photo. Parts and spots belong to one photo: Copy and Paste leave them out.
+
+=== photos-save
+title: Photos: saving edited photos as new JPEGs
+section: Photos
+keywords: save, export, jpeg, jpg, facebook, instagram, social media, full size, print, share, send, resize, small, quality, folder, 2048
+related: photos, photos-edit
+
+Select the photos and press Ctrl+S, or use **Save as a new JPEG…** while editing.
+
+- **Social media**: at most 2048 pixels on the long side, quick to send. The names end in "-social".
+- **Full size**: every pixel, best quality. The names end in "-edited".
+
+Then choose a folder. ClipForge makes new files there and never writes over a file that exists. It asks first when the folder is the one with your originals.
+
+**Stop** ends saving at once: the photos that were ready are kept, and the one being made is dropped. If you close ClipForge while it is saving, it asks first. A very large photo, or HDR in full size, can take some minutes on a slow computer.
+
+The new files keep the date and the camera, but not the place where the photo was taken. Of a photo with a RAW and a JPEG file, the one you edit is saved.
+
+=== photos-hdr
+title: HDR: one photo from several
+section: Photos
+keywords: hdr, bracket, bracketing, exposure, bright sky, dark, merge photos, combine photos, high dynamic range, window, sunset
+related: photos-edit, photos-save, photos
+
+When a scene is very bright and very dark at once, such as a room with a window or a sunset, one photo cannot show all of it. Take several, darker and brighter ones (on a Nikon with the BKT button or menu), and ClipForge puts them together.
+
+1. Select 2 to 9 photos of the same scene.
+2. Choose **Edits** > **HDR from** (it shows how many photos) at the bottom.
+3. Move the sliders until you like it. **Shadows** and **Highlights** matter most here.
+4. Press **Save…** and choose a size and a folder.
+
+You get one new JPEG with "-HDR" in its name. Your originals stay as they are. When every photo has a RAW file, the RAW files are used, because they hold more; the edits of the photos are not.
+
+- The photos may be moved a little against each other: ClipForge lines them up. A tripod is still better.
+- People, cars or leaves that move are taken from one of the photos.
+- All of them must have the same size and the same way up, and all be RAW or all be JPEG.
+- With many very large photos the new one gets somewhat smaller than they are, so that the computer's memory is enough.
+
+=== photos-people
+title: People: faces and names
+section: Photos
+keywords: face, faces, people, person, name, names, who, recognize, recognise, face recognition, find person, family, client, onnx, privacy, forget
+related: photos, photos-marks, photos-folders
+
+ClipForge can find the faces in a folder and remember who they are. You name a person once; then it shows you the other faces that look like them, and you say yes or no. It never names anybody by itself.
+
+## The first time
+
+ClipForge needs one more file to tell people apart. It does not come with the app, because its makers do not say which photos they made it from.
+
+1. Open a folder with photos and press **Find faces…** under **People** at the left.
+2. The window shows an address. Open it in your browser and download the file (37 MB).
+3. Press **Choose the file…** and show it to ClipForge. It checks that it is the right one and starts to look.
+
+## Naming
+
+1. Press **Who is this?** next to a face, type the name and press **Save**.
+2. ClipForge asks **Is this** that person? and shows the faces it means. Click the ones that are somebody else, then press **Yes**.
+
+- The person is now in the list at the left. A click there shows only their photos.
+- A wrong face: click it under the person's name, and it is taken away.
+- **Rename…** and **Delete the person** are in the same window and in the menu next to the name. Undo brings a deleted person back.
+- In another folder press **Look for faces** again. People you named before are offered there too.
+
+Small faces far away, faces from the side and faces with sunglasses are often not found or not known. Children change, and brothers and sisters look alike: look before you press **Yes**.
+
+## Where faces and names are kept
+
+- What the faces look like is kept as numbers in ClipForge's own folder on this computer, without names and without pictures. The names are with your other marks in the Documents folder. If you let iCloud or OneDrive copy your Documents folder, it copies the names too.
+- Nothing is written into your photos, and ClipForge sends none of it anywhere. Claude cannot see the names either.
+- **Forget all faces and names…** in the menu at the top of the window removes everything, in all folders. Undo cannot bring that back.
+
+=== photos-video
+title: Photos and video together
+section: Photos
+keywords: slideshow, slide show, photo in video, photos to video, movie from photos, same look, color look, match color, grade, like photo, put in a video, reel
+related: photos-save, photos-edit, photos
+
+## Photos in a video
+
+1. Select the photos on the Photos page.
+2. Choose **Edits** > **Put in a video…** at the bottom.
+3. Choose **A new video** and its shape, or one of your videos, and press **Put in the video**.
+
+ClipForge makes copies with your edits in the folder of the video and opens it: the photos are at the end, 3 seconds each. Music, titles, transitions and moving photos around work as always. Your originals stay as they are. If you change the edits of a photo later, put it in again: the copy in the video does not follow.
+
+## The look of a photo on a video
+
+1. Edit a photo until you like its light and color, and press Ctrl+C on the Photos page.
+2. Open the video, select a clip and open **Look**.
+3. Press **Like photo** with the name of the photo.
+
+ClipForge sets brightness, contrast, saturation and warmth so that the clip changes as the photo did. That comes close, but not exactly: a video clip has no sliders for only the shadows or only the bright parts. You can move the sliders afterwards, or give the look to every clip with **Apply to all clips**.
+
+=== photos-claude
+title: Photos: let Claude look and edit
+section: Photos
+keywords: claude, ai, assistant, mcp, chat, automatic, edit for me, look at my photos, pick the best, privacy, sent
+related: photos, photos-edit, connect-claude
+
+When Claude is connected (**Help** > **Connect to Claude…**), you can ask it in your own words, for example "Look at the photos with 4 stars and make the dark ones brighter".
+
+1. Open the folder on the Photos page once. Claude can use only folders you opened there.
+2. Go back to the start page of ClipForge: Claude changes nothing while the Photos page is open.
+3. Ask Claude. It shows you what it changed, and you see the same edits on the Photos page.
+
+Claude can give stars, colors, labels, albums and keywords, move the sliders, crop, change the sky, grass, snow or the background, remove spots, put a thing in twice, and save new JPEGs. Ctrl+Z on the Photos page takes back what it did. It cannot change, move or delete your photo files.
+
+## What Claude gets to see
+
+ClipForge itself sends nothing. But when Claude looks at a photo, it gets a small copy (at most 1600 pixels), like a picture you put into a chat with it, and that copy goes to Claude's service. Do not ask it to look at photos that should stay on your computer.
+
+=== photos-marks
+title: Photos: stars, colors, labels, albums and keywords
+section: Photos
+keywords: star, stars, rating, rate, color, colour, label, facebook, print, check again, album, albums, keyword, keywords, tag, filter, show, find, undo, shortcut, shortcuts, keys
+related: photos, photos-rejects, photos-folders
+
+Marks go to all selected photos at once. Select several with Ctrl+click (Cmd+click on a Mac), a row of them with Shift+click, or all with Ctrl+A.
+
+- 1 to 5: stars. 0: no stars.
+- X: reject. U: clear the reject.
+- Ctrl+Z: undo. Ctrl+Y: redo. This also works after ClipForge was closed and opened again.
+
+The row at the bottom has the same marks as buttons, and also the five colors, **Labels**, **Albums** and **Keywords…**. The keys work with any keyboard language.
+
+"Facebook", "Print" and "Check again" are there as labels. Add your own with the plus next to **Labels** at the left; the three dots rename or remove one. A photo can be in several albums.
+
+## Showing only some
+
+The line **Show** at the top filters by stars, color, rejected photos and by RAW or JPEG. A click on an album, a label or a keyword at the left shows only those photos of the open folder. **Show all** clears everything.
+
+=== photos-rejects
+title: Photos: moving rejected photos to the Recycle Bin
+section: Photos
+keywords: reject, rejected, delete, remove, recycle bin, trash, bin, restore, get back, raw only, disk space
+related: photos, photos-marks, photos-folders
+
+Rejecting only marks a photo. Nothing moves until you say so.
+
+When you have rejected photos, a button at the bottom left moves them to the Recycle Bin (the Trash on a Mac). It first asks, with the number of photos and files, and you can choose:
+
+- **Both the RAW and the JPEG files**
+- **Only the RAW files**
+- **Only the JPEG files**
+
+ClipForge never deletes a photo for good. To get one back, open the Recycle Bin and restore it: it is in the folder again with its marks. Undo in ClipForge cannot do that, and says so.
+
+Memory cards, USB sticks and network drives usually have no Recycle Bin. ClipForge then moves nothing and says why. Copy the photos to your computer first.
+
+=== photos-folders
+title: Photos: folders that moved, and where marks are kept
+section: Photos
+keywords: folder, folders, moved, renamed, missing, lost, marks gone, stars gone, subfolders, where, backup, cache, small pictures, disk space
+related: photos, photos-marks, photos-rejects
+
+If you moved or renamed a folder, it says **Not there. Where is it now?** at the left. Click it and choose the folder's new place. ClipForge finds the photos by what is in them, so it also works when files have new names. You can also just open the folder in its new place; ClipForge then offers to bring your marks.
+
+New photos under old names, for example from a memory card that starts at DSC_0001 again, do not get the old marks.
+
+## When photos change while the folder is open
+
+You can copy, delete or replace photos in the folder while ClipForge shows it. It looks every few seconds, and before it changes or saves anything. A photo that is gone leaves the page, and ClipForge says so. When there is another photo under the same name, it starts without marks and edits; the old marks are kept for the old photo.
+
+## Folders inside
+
+**Subfolders** at the top also shows the photos in the folders inside.
+
+## Where things are kept
+
+Your marks are in the folder **ClipForge** > **photos** in your Documents. Nothing is ever written next to your photos.
+
+ClipForge keeps small copies of the pictures so that a folder opens quickly. They take 300 MB at most, and **Settings** > **Empty the small pictures** removes them at any time. Your photos and marks are not touched.

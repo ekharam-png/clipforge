@@ -1,0 +1,22 @@
+# The HDR part of LightCraft's crates/merge (MIT or Apache-2.0), its files
+# unchanged, from the same commit as the rest of the engine. Only this file
+# and src/lib.rs are shorter: as a whole the crate brings some 45 packages
+# for writing AVIF and JPEG XL files that ClipForge does not use.
+# On a newer LightCraft: copy the files again.
+[package]
+name = "lightcraft-merge"
+version = "0.24.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+lightcraft-geom = { git = "https://github.com/storytold/lightcraft", rev = "b0e804872fe66b504dd57876efa72abf9391d128" }
+lightcraft-color = { git = "https://github.com/storytold/lightcraft", rev = "b0e804872fe66b504dd57876efa72abf9391d128" }
+lightcraft-raster = { git = "https://github.com/storytold/lightcraft", rev = "b0e804872fe66b504dd57876efa72abf9391d128" }
+lightcraft-raw = { git = "https://github.com/storytold/lightcraft", rev = "b0e804872fe66b504dd57876efa72abf9391d128" }
+lightcraft-codecs = { git = "https://github.com/storytold/lightcraft", rev = "b0e804872fe66b504dd57876efa72abf9391d128", default-features = false, features = ["parallel"] }
+lightcraft-meta = { git = "https://github.com/storytold/lightcraft", rev = "b0e804872fe66b504dd57876efa72abf9391d128" }
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+rayon = "1"

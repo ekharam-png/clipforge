@@ -7,6 +7,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:clipforge/core/build_info.dart';
 import 'package:clipforge/core/update/update_download.dart';
 import 'package:clipforge/core/update/update_info.dart';
 import 'package:crypto/crypto.dart';
@@ -196,6 +197,15 @@ void main() {
           fetchUpdateInfo(url, allowHttp: true),
           throwsA(isA<UpdateException>().having((e) => e.kind, 'kind', 'offline')));
     });
+  });
+
+  test('a test build is known by its mark and names its build', () {
+    UpdateInfo read(String more) =>
+        UpdateInfo.parse('{"version":"1.18.0","build":152$more}');
+    expect(read(',"test":true').label, '1.18.0 (test build 152)');
+    expect(read('').label, '1.18.0');
+    expect(BuildInfo.fromValues(version: '1', testBuild: 'true').testBuild, isTrue);
+    expect(BuildInfo.fromValues(version: '1', testBuild: '').testBuild, isFalse);
   });
 
   group('when to check and when to offer', () {

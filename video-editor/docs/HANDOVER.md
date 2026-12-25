@@ -2,6 +2,10 @@
 
 Read this first in a new session. It records what was built, why, how it fits
 together, how to build and test it, and what is still open. Last updated
+25 December 2026 (the Photos page, merged from `photos-phase-2` into main on the
+owner's word and offered as test build 162; no official release yet: that
+needs the owner's yes. Before the merge main was the tag v1.18.0;
+see "Photos, phase 1" and "Photos, phase 2"). Before that
 21 November 2026 (1.18.0: fixes from a real test of 1.17.0 on a Mac - a
 probe that cannot wait for ever, the preview player asked from a helper
 isolate, the "if" filter refusal of "Only when speaking", the generic
@@ -127,7 +131,17 @@ what must not change.
   `lib/core/install_place.dart`, `lib/ui/playback/mpv_ask.dart` (asking
   libmpv from a helper isolate), `lib/ui/editor/panel_sections.dart`,
   `lib/ui/home/home_extras.dart`.
-- `test/core`, `test/media`, `test/ui`, `test/mcp` — 2097 tests (1.18.0; 2048 at 1.17.0 with its second pass, 2001 before it; 1931 at 1.16.0, 1888 at 1.15.0, 1827 at 1.14.1, 1796 at 1.14.0, 1690 at 1.13.0, 1611 at 1.12.0, 1516 at 1.11.0).
+- Photos, phase 1: `lib/core/photos/` (data, pairs, matching, filter, undo,
+  saving, what goes to the Recycle Bin), `lib/media/photos/` (what is inside
+  JPEG and NEF files, the reader's isolates, the cache of small pictures,
+  Recycle Bin / Trash), `lib/ui/photos/` (the page), `tool/photos/` (sample
+  photos, stopping the real app by force), `test/photos/`,
+  `integration_test/photos_app_test.dart`, `photos_kill_test.dart`.
+- Photos, phase 2: `native/photo_engine/` (Rust, on top of LightCraft),
+  `hook/build.dart` (builds it into the app), `photo_edit.dart` in
+  `lib/core/photos/`, `photo_engine.dart` and `photo_save.dart` in
+  `lib/media/photos/`, the edit view in `lib/ui/photos/`.
+- `test/core`, `test/media`, `test/ui`, `test/mcp`, `test/photos` — 2188 tests (Photos, phase 2; 2154 at phase 1; 2097 at 1.18.0; 2048 at 1.17.0 with its second pass, 2001 before it; 1931 at 1.16.0, 1888 at 1.15.0, 1827 at 1.14.1, 1796 at 1.14.0, 1690 at 1.13.0, 1611 at 1.12.0, 1516 at 1.11.0).
   `integration_test/real_app_test.dart` — drives the real app on Linux.
 
 ## What was built, and why
@@ -2302,6 +2316,193 @@ so neither class could show.
   remove list with non-ASCII paths in the cmd script (CI uses ASCII
   there); the 15 s wait on a slow PC with a scanner.
 
+## Photos, phase 1 (branch `photos-phase-1`, 24 Dec 2026, not released)
+
+The owner photographs people, comes home with about 400 pictures (JPEG,
+sometimes NEF of the same picture) and wants to stop paying for Lightroom.
+Phase 1 is CHOOSING only. The November line "hold all building" is lifted
+for this page only.
+
+**Owner rules (they hold in every later phase too):** the original photos
+never change and nothing is written next to them; marks live in ClipForge's
+own data and every change of marks can be undone; photos stay in the owner's
+folder; nothing is deleted, rejects go to the Recycle Bin after a question,
+and a drive without one is refused; no upload, no login, no new network use;
+no photo of a real person and no personal path in the repository, logs or
+screenshots. Never merge, tag or release without the owner's yes.
+
+**Not built, on purpose:** editing, export, RAW development, spots, skin,
+faces and names, Claude tools for photos, PublishForge, phones, files for
+Lightroom. LightCraft gets a trial before phase 2. Cullimingo (AGPL 3) may
+give ideas, never code. No package was added.
+
+### How it is switched on
+On by default since phase 2, at the owner's wish (25 Dec 2026); Settings >
+Photos > "Photos page (being tested)" turns it off (flag `photosOff`).
+Photos is in the Start row. Windows and Macs only
+(`photosSupportedProvider`). For a release: add it to CHANGELOG.md and raise
+the version. The version is still
+1.18.0 and CHANGELOG.md is untouched, because nothing is released.
+
+### Data (`<Documents>/ClipForge/photos/photos.json`, `kPhotoSchemaVersion` 4)
+- One record per PHOTO, not per file: its folder, its name without the
+  ending (lower case), its files (`FileMark`: name, size, changed time, a
+  fingerprint of the content, when it was taken) and `PhotoMarks` (stars,
+  color, rejected, labels, albums, keywords, `editPick`). Albums and labels
+  have ids, so renaming touches nothing else. Unknown fields of a newer
+  file are not kept; a file with a higher version number is refused, not
+  overwritten. Room for later phases: more fields in the record (edits) and
+  lists of their own (people), with version 2.
+- Undo: `PhotoMarker` stores what each step changed (100 steps, also after a
+  restart). Where a photo IS is not an undo step.
+- Saving: a new file, flushed, then renamed over the old one; the one before
+  stays as `photos-previous.json` and is used when the newest is damaged (a
+  line on the page says so). 0.4 s after the last change, at most about 2 s
+  while marking without a pause. A lock file keeps a second window out.
+- Matching (`photo_match.dart`): same folder and name with the same size or
+  content; else by content, or by the time the camera wrote. A new shoot
+  that reuses old names (DSC_0001) gets NO old marks. A folder that moved:
+  "Where is it now?", or the page notices when the new place is opened.
+
+### Pictures
+- RAW is shown through the camera's JPEG inside. Found on 14 CC0 samples
+  (checked with exiftool): every camera from the D70 (2004) to the Z5 II and
+  Z 8 has one of FULL size (3008 x 2000 up to 8256 x 5504), newer ones also
+  1620 x 1080 and 640 x 424. Only the D1X (570 x 375) and the Coolpix E5700
+  (640 x 480) have just a small one; the photo then says so (long side below
+  1600). The D1X keeps its list in a maker note without a header.
+- Reading: two isolates of `PhotoReader` with three queues (now, on the
+  screen, the rest). The small pictures always read ahead of the rest of the
+  folder: four of them waiting behind it held up the whole first screen.
+- Decoding and turning: Flutter's own decoder, on its own threads. The JPEG
+  inside a NEF has no camera data, so `withOrientation` puts the way up in.
+- Small pictures: app support folder `photo-cache`, 300 MB at most, named by
+  a hash, emptied in Settings > Photos.
+
+### Recycle Bin (`recycle_bin.dart`)
+Windows: `IFileOperation` through FFI with `FOFX_RECYCLEONDELETE`, and a
+progress sink that VETOES any file Windows would delete for good. Only fixed
+drives are accepted; USB sticks, cards and network drives are refused up
+front with the reason. Mac: `NSFileManager trashItemAtURL`. A file that
+changed since the page read it is not moved.
+
+### Small choices taken (the owner can change them)
+The album filter works inside the open folder; opening another folder clears
+the filter; X only rejects and U only clears; letters and digits go by the
+place of the key, so they work with a Russian or Hebrew layout; the large
+view shows the JPEG of a pair unless RAW was picked for editing; endings
+.nef, .jpg, .jpeg only; a cut-off JPEG is not shown in part.
+
+### Tests
+`flutter test test/photos` (the promises to the originals are in
+`photo_safety_test.dart`: run it in EVERY phase). `python3
+tool/photos/get_samples.py` first downloads the samples into
+`build/photo-samples` (CC0 checked, SHA-256 pinned, none shows a person);
+without them the sample test is skipped and drawn pictures stand in.
+`tool/photos/kill_app.sh` stops the real app by force while it saves. The CI
+job `photos` runs all of it on Windows and Mac, with the real Recycle Bin and
+Trash, and keeps screenshots and `times.txt` as `photos-page-<system>`.
+Do not run `flutter test --total-shards`: a few old integration tests depend
+on the ones before them in the same file.
+
+Measured in the Linux container (4 processors, software drawing, debug
+build), 400 photos, 200 of them pairs, 5.1 GB: first screen 3.7 s (0.7 s the
+second time), next photo 0.16 to 0.17 s in the middle, slowest 0.26 s (one of
+80, right after opening, while the small pictures were still made). The files
+had just been written, so the disk was warm.
+
+Measured on GitHub's Windows machine (4 processors, debug build, window
+1028 x 749), the same 400 photos: first screen 3.1 s (0.13 s the second time);
+next photo 0.05 to 0.06 s in the middle, slowest 0.16 s. MISSED: stepping on
+at once after opening, 3 of 15 steps took longer than 0.25 s (slowest
+0.39 s); it is over when the small pictures are made (15 s). Making only one
+small picture at a time while a large one is shown was tried in the Linux
+container: no gain, and preparing took 90 s instead of 37, so it was dropped.
+
+The real Recycle Bin on Windows works: exactly the listed files, restored
+byte for byte. So does the Trash on GitHub's Mac (3 processors, window
+1024 x 642). Times there: first screen 2.4 s; next photo 0.08 to 0.09 s in
+the middle, slowest 0.16 s; MISSED right after opening: 5 of 15 steps over
+0.25 s, slowest 0.38 s, over after 32 s. GitHub is often short of Macs: a job
+that ends as "cancelled" with "not acquired by Runner" never started; ask
+again. Nobody has looked at the screenshots made on Windows and the Mac;
+those looked at came from Linux, also at both window
+sizes (`PHOTOS_SIZE=1028x749`, `1024x642`).
+
+## Photos, phase 2 (branch `photos-phase-2`, 24 Dec 2026, not released)
+
+Editing the JPEGs: light, color, crop, the same edits on many photos, saving
+new JPEGs in two sizes. The owner rules of phase 1 hold. Not built, on
+purpose: RAW development, masks, spots, skin, faces.
+
+### The engine
+- LightCraft (MIT or Apache 2), approved by the owner, at ONE fixed commit:
+  `b0e804872fe66b504dd57876efa72abf9391d128`, written in
+  `native/photo_engine/Cargo.toml`; `Cargo.lock` fixes the rest. Our part is
+  a small C interface in `src/lib.rs` (`pe_open`, `pe_draw`, `pe_save`,
+  `pe_level`...). It runs on this computer only and opens no connection.
+- `hook/build.dart` builds it with every `flutter build`, `run` and `test`.
+  That needs Rust; `rust-toolchain.toml` names the version and rustup
+  fetches it. The first build takes some minutes, later ones a second. A
+  computer without Rust builds an app without photo editing, and the page
+  then says so. Phones never get it. `hooks` and `code_assets` (by the Dart
+  team, BSD) are now named in pubspec.yaml; path_provider brought them before.
+- Licences: `native/photo_engine/LICENSES.txt`, made by
+  `tool/photos/engine_licenses.py`; all fit GPL 3. Shown in the app's list.
+- To update LightCraft: change the commit, `cargo update -p` its crates, run
+  `engine_licenses.py`, then `flutter test test/photos`, and compare real
+  photos by eye. If the same numbers now look different, raise `pe_look`: an
+  edit remembers the look it was made with (`PhotoEdit.look`). Only one look
+  exists so far, so nothing reads it yet.
+
+### Data
+`kPhotoSchemaVersion` 2: `PhotoMarks.edit`. A file of version 1 is read as
+it is. The build of phase 1 refuses a file of version 2 and says so. An edit
+is stored per photo: only values that are not 0, the crop in parts of the
+photo (0..1), quarter turns, the angle. Values are tidied when set, so an
+edit read back is equal to the one saved.
+
+### Screen
+- `PhotoSession.draft` holds the edit while something is dragged; letting go
+  makes one undo step. `PhotoDrawing` draws one picture at a time and always
+  the latest wish; small while dragging, then sharp; zoomed in only the
+  piece on the screen.
+- Two engines: one for the edited photo, one for small pictures. Saving uses
+  a third, closed afterwards, because full size takes up to 3 GB for 45
+  megapixels.
+
+### Small choices taken (the owner can change them)
+Pasting gives light and color, not the crop (Ctrl+Shift+V gives both); the
+edit view always shows the JPEG of a pair, also when RAW was picked; social
+media is 2048 pixels, quality 88; full size is quality 95; new files get
+"-social" or "-edited" and a number when the name is taken; the folder is
+asked every time, with a question when it holds originals; the new files
+keep camera and date but no GPS place; the slider for the angle goes to 15
+degrees, 45 can be typed.
+
+### Tests and times
+`photo_edit_test.dart`, `photo_engine_test.dart`, the edit part of
+`photos_page_test.dart`, two ORIGINALS tests and the forced stop in
+`photo_safety_test.dart`, and "editing" in `photos_app_test.dart`.
+
+Measured with the largest sample (45 megapixels), debug build, no graphics
+card: a slider step 0.14 to 0.28 s in the middle on GitHub's Windows machine,
+0.16 s on its Mac, 0.23 s in the Linux container (the engine alone needs
+0.04 s; the rest is mostly drawing the screen without a graphics card); sharp
+0.2 to 0.4 s after letting go; opening the edit view 1.0 to 1.5 s; saving one
+24 megapixel photo in full size about 4 to 6 s with the clicks. Not measured
+on a normal computer.
+
+The first screen of a new folder took 6 to 16 s on GitHub's Windows machine
+in this phase, against 2.5 to 3 s in phase 1. It is the machine, not the code:
+the program of phase 1, run in turn with this one on the same machine, took
+8.5 and 6.0 s, this one 6.7 and 6.2 s (in the Linux container 3.2 and 3.0 s).
+The likely reason, not proven, is that building the engine keeps Windows busy
+with the new files. The speed test now also times plain reading.
+
+A push of `photos-phase-2` followed by a new run cancels the run before it:
+wait for the Mac jobs first, they are often short of machines.
+
 ## A real Mac test; the side panel; the project list (1.18.0, 21 Nov 2026)
 
 1.17.0 (build 136) was tested on a real Mac (MacBook Air, Apple silicon,
@@ -3977,6 +4178,76 @@ Windows and Mac.
   in headless Chromium at 900 and 400 px only, not in Edge / Safari on
   real machines.
 
+## Photos: from the owner's test of build 150 (Dec 2026)
+
+Tested on a Mac with 529 Nikon JPEGs; the editing worked. Fixed:
+- The line after Copy / Paste lay over the mark bar's buttons. The mark bar is
+  now the page's `bottomNavigationBar` and every message goes through
+  `sayInPhotos` (narrow, floating above it).
+- The Mac's folder window had no New Folder button (file_picker does not
+  switch it on for folders): `chooseFolder` uses our own channel
+  `clipforge/folder` in `macos/Runner/MainFlutterWindow.swift`, also for the
+  video editor's "Choose the folder for the files".
+Not yet tried by hand: dragging the crop frame, keys, pasting to many, paste
+with the crop, full size, saving several, removing edits, RAW, Compare, the
+Trash, switching Photos off (all have automatic tests).
+
+## Photos, phases 3 and 4: parts, spots and skin (Dec 2026)
+
+- Data: `lib/core/photos/photo_area.dart` (`PhotoArea`, `BrushMark`,
+  `PhotoSpot`, `PhotoMap`), kept in `PhotoEdit.areas` and `.spots`;
+  `kPhotoSchemaVersion` 3. Places are fractions of the photo BEFORE turning,
+  straightening and cropping; sizes are parts of its long side. `PhotoMap`
+  goes between the screen and the photo. The engine turns the places
+  (`mask_space::turn`), so turning a photo keeps every part on its thing.
+- `native/photo_engine/src/select.rs`: our own selection. GrabCut (five
+  colors per side, Boykov-Kolmogorov maximum flow) at 384 pixels; the edge
+  follows the full photo when LightCraft draws it. The sky starts from what
+  is smooth and reached from the top edge. LightCraft's own Sky and Subject
+  need its large downloaded model to be good; without it they are only a
+  guess, so they are not used. What is found is stored as text in
+  `PhotoArea.found`, so it never changes later.
+  Known: white clouds below a clear sky may be left out; the brush adds them.
+- Blur the background = a subject, turned around, with Blur 45.
+- Spots: a click is Heal, its source picked by `pe_cover` and stored; a
+  painted stroke is Fill (built from the surroundings).
+- UI: `lib/ui/photos/photo_local.dart`. `LocalTool` (what is chosen),
+  `LocalWork` (changes), `LocalOverlay` (the mouse; lies on the picture
+  inside `PhotoPane.over`), `LocalPanel`. Keys: M, H, O, [ and ], Delete,
+  Esc, space to move.
+- Choices made: Copy/Paste leaves parts and spots out (they belong to what is
+  on that photo); a stroke is one undo step; Blur goes only to the right.
+
+## Updating from test build to test build (Dec 2026)
+
+Owner: "and next i want just to upgrade" - no more zip and Applications
+folder for each test build.
+
+- One GitHub **pre-release** with the fixed tag `test-builds`
+  (`kTestBuildsTag`) holds the newest test build: ClipForge-windows.zip,
+  ClipForge-macos.zip and a latest.json with `"test": true`. The files are
+  replaced each time. GitHub's "latest" is never a pre-release, so the site,
+  the released apps and their Update button do not see it; people who open
+  the releases page on GitHub do, marked "Pre-release".
+- It is filled only by the workflow's `test_release` job: a manual run on a
+  branch with **publish_test** ticked. Not from main, not from a tag, never by
+  itself. **The owner has to say yes to publishing.** `publish` (a real
+  release) is something else and still only works on main.
+- A finished build goes there unchanged with **publish_test_run** = its run id: nothing is built,
+  the number stays (first used for build 158, run 51797577559, on the owner's yes of 25 Dec 2026).
+- `BuildInfo.testBuild` (define `CLIPFORGE_TEST_BUILD`, "true" for a build of
+  a branch) decides whether Settings > Updates > **Also offer test builds**
+  starts on; the flags `testBuildsOn` / `testBuildsOff` hold what the user
+  chose. `UpdateController._newest` reads the released latest.json and, with
+  the switch on, the test one, and takes the higher build number. A 404 for
+  the test one means "none published". Downloading, checking and swapping are
+  the code of every update. No other network use.
+- A finished version with a higher build number replaces a test build, also
+  when it was built from main without the branch's work.
+- Builds up to 151 do not have this: the first build with it is put into
+  Applications by hand, once.
+- Phones: no test builds, no switch.
+
 ## Verified vs. not verified
 
 Verified:
@@ -4100,3 +4371,185 @@ Commit WIP checkpoints with `[skip ci]` in the message; start the full build
   every 7 days) or Sideloadly. Paid account + TestFlight only if they want
   longer-lived installs or to share. App Store is not planned (GPL FFmpeg build
   is widely considered incompatible with App Store terms).
+
+## Photos, phase 6: editing Nikon RAW (Dec 2026)
+
+`native/photo_engine/src/raw.rs` opens a NEF with `lightcraft-raw` (same fixed commit). Nothing of
+LightCraft's `engine` crate is used: it brings a library, downloads and a UI.
+
+- **Start look.** `Look::fit` compares the sensor's picture with the JPEG inside the NEF on a grid of
+  150 cells: a color matrix (held near the camera's own matrix), a brightness curve (middle gray
+  stays middle gray, so sliders find what they are named after) and how much color there is per
+  brightness. Without a usable JPEG inside: LightCraft's default curve. On 14 samples 1.6 to 10.6
+  of 255 from the camera's JPEG (`tests/raw_look.rs` writes the pictures; the Dart test
+  `photo_samples_test.dart` fails above 13).
+- **Lens.** What the NEF says about its lens is applied while drawing (`SourceInfo.lens`) and taken
+  out of the RAW's own list: with it in there the quick small opening is refused (5 s, not 1.5 s).
+- **Sizes.** Previews join sensor cells 2 to 8 at a time; only full size is developed cell by cell
+  (AHD). A little sharpening (40) and color noise reduction (25) are always on for RAW, as in other
+  photo programs.
+- **White balance** is relative to the camera's (`relative_wb`), so the sliders mean the same as on
+  a JPEG and edits can be copied between both.
+- **One file of a pair is edited** (`PhotoMarks.fileOf`, the old `editPick`; the JPEG until chosen).
+  The edits belong to the photo, so they go along when the choice changes.
+- **Not possible:** High Efficiency (HE, HE*) NEFs, the usual setting of some Z cameras, and the
+  D1X's old form. `PhotoSession.cannotEdit` has the reason; the photo is shown as the camera made
+  it and small pictures fall back to that too. Edits may still be pasted on such files (telling them
+  apart needs the whole file); saving lists them with the reason.
+
+## Claude and photos (Dec 2026, 80 tools)
+
+`lib/mcp/tools_photos.dart` on `lib/media/photos/photo_desk.dart` (the photo library without a screen).
+
+- **Same data as the page.** Marks and edits go through `PhotoMarker` / `PhotoStore`, so one call is
+  one undo step, shared with the page's Ctrl+Z. `undo_photo_change` takes `expected` because the last
+  step can be the user's own.
+- **Lock.** Changes take the page's own lock (`AppProjectLock` on the photos folder) for the time of
+  the call and are refused while the page is open. Looking and saving only read.
+- **Only folders opened on the Photos page.** Claude cannot look into other folders.
+- **Pictures** are MCP `image` blocks (`ToolResult.pictures`), each after a text that names it; the
+  sizes keep one answer well below 1 MB. This is the one way a photo leaves the computer: through
+  the user's own Claude, when they ask it to look. The help says so.
+- **The engine in the helper.** The helper is one file without native assets, so it opens the photo
+  engine by path (`PhotoEngine.useLibrary`): the file next to it, or `CLIPFORGE_PHOTO_ENGINE`. The app
+  copies its own engine there when it puts the helper in place (`installClaudeHelper(photoEngine:)`).
+  A copy, because on Windows a loaded DLL inside the app's folder would block an update. A helper
+  from the bare `.mcpb` without the app says what to do.
+- Places in the tools are fractions of the picture as shown; `PhotoMap` turns them into places on
+  the photo.
+
+## Photos and video together (Dec 2026)
+
+- **Put in a video** (`lib/ui/photos/photo_to_video.dart`): copies at `PhotoSize.video` (3840 at most)
+  in `<project>/photos`; the Photos page closes with a `PhotosForVideo` and the start page opens the
+  project with them as an `initialDrop`, so they go in like dropped files (one undo step). Stopped:
+  copies and a new project are removed again. `save_photos` with `project_id` does the same.
+- **Like photo** (`lib/core/photos/look_match.dart`): the photo is drawn without and with its light
+  edits, and the four color settings of a clip are fitted to the difference (least squares over some
+  5000 points, with clipping). Chosen over a color table (LUT) because the clip stays an ordinary one:
+  the same in preview, export and on every device, and the user can change it with the sliders. On
+  four NEFs with shadows +45, saturation +15, clarity -15 the average distance to the edited photo
+  falls from 3.7-6.0 to 1.1-2.4 of 255. If that is not enough one day: ffmpeg's `lut3d` for the
+  export and a shader for the preview.
+
+## Photos, phase 7: HDR (Dec 2026)
+
+- `lib/ui/photos/photo_hdr.dart` (Edits > HDR from N photos), `lib/media/photos/photo_hdr.dart`
+  (shared with `save_photos` `hdr`), `native/photo_engine/src/hdr.rs`.
+- LightCraft lines the photos up and adds their light; the result gets the colors and the brightness
+  curve of the middle photo (`raw::Look`), so with all sliders at 0 it looks like that one.
+- `native/photo_engine/hdr_merge` is the HDR half of LightCraft's `crates/merge`, its files
+  unchanged, same commit. As a dependency the crate brings some 45 packages (AVIF and JPEG XL
+  writers) that nothing here uses. On a newer LightCraft copy the files again (see its Cargo.toml).
+- `PhotoEngine.together(files)` gives a `PhotoFile` that stands for all of them; drawing and saving
+  work on it like on any photo. Saving puts them together again in full: 25 s for three 45 megapixel
+  JPEGs here. All photos together are held to 230 megapixels (memory); above it they get smaller.
+- The result is a JPEG, not a DNG to edit further: simplest, and the sliders in the window work on
+  all of the light. A DNG would be `lightcraft-merge`'s `output.rs`.
+- To look at it: `RAW_IN=x.nef RAW_OUT=dir cargo test --release --test hdr_look`. Its darker and
+  brighter photos are made out of one file. NOT tried: a real bracket from a camera, hand-held, with
+  things that move.
+
+## Photos, phase 5: faces and names (Dec 2026)
+
+- Finding: `native/photo_engine/src/faces.rs` on LightCraft's `crates/faces` (new packages: ndarray,
+  matrixmultiply and small ones under them, all MIT or Apache-2.0). Two models:
+  - YuNet finds faces. MIT, 230 KB, in `native/photo_engine/models`, built into the engine. The
+    photo is searched whole and then in squares, at 1920 pixels; faces under 26 pixels are left out.
+  - SFace tells people apart. 37 MB, labelled Apache-2.0, but nobody says which photos it was
+    trained on, and LightCraft's own notes advise against passing it on. So it is NOT in the
+    repository and NOT in the app: the user downloads it in the browser and shows it to ClipForge
+    (`FaceIndex.useModel`, SHA-256 pinned). Whether to ship it is the owner's decision; then put it in
+    the bundle and let `FaceIndex.model` point there. The tests fetch it (`tool/photos/get_face_model.py`).
+- `lib/media/photos/face_index.dart`: what faces look like, one line for each photo, by the photo's
+  content (`FileMark.print`), so a moved folder is not searched again. In the application support
+  folder (`photo-faces`), not in Documents. No name, picture or path in it.
+- Names: `PhotoMarks.faces` (`FaceName`: place in the photo, person, or "not this person") and
+  `PhotoLibraryData.people`, schema 4. So undo, filters and saving work as for labels. The names of
+  undo steps never say who, because `undo_photo_change` tells Claude the name of a step. No Claude
+  tool gives out names.
+- `lib/core/photos/face_match.dart`: offers from 0.45 alike, 0.05 ahead of the next person. Measured
+  on 64 photos of public test data (300 pairs, not in the repository): strangers 0.37 at most, the
+  same person 0.58 at least. NOT tried: a real shoot, children, brothers and sisters.
+- Deleting a person is one undo step; "Forget all" also cleans the undo steps, the file of the time
+  before and the face list, and cannot be undone. A `photos-damaged-*.json` that was put aside
+  before is not touched.
+- Speed here: 0.3 s for each photo, one after the other, in an engine of its own.
+
+## Photos: what the hand test of build 158 found (Dec 2026)
+
+Six faults, all fixed; tests in `photos_page_test.dart` ("files change while the folder is open",
+"while photos are saved") and "files change while the folder is open" in `photos_app_test.dart`.
+
+- **Files that change under the open page.** `PhotoSession` believed its first look at the folder.
+  Now `lookAgain` lists it every 3 s (less often on a slow drive), when the window gets the focus
+  back and when a photo is opened; `_update` keeps every `Photo` that did not change, so nothing is
+  read again. NO folder watcher: on Windows it holds the folder, and the user could not rename it.
+- **Before anything is done to a photo** `unchanged` asks the disk (size and time) for just those
+  photos. Another file, or none: nothing is done, the page is brought up to date, the user is told.
+  `savePhotos` asks again before and after each photo is read (also for Claude). NOT noticed: a
+  different photo with the same size to the byte AND the same time.
+- **Edits belong to a file.** `PhotoMarks.withEditOf` notes the kind; `PhotoRecord.editsOn` gives
+  none when that file is gone. Read edits with `PhotoSession.editsOf` / `DeskPhoto.edit`, not
+  `marks.edit`. No new schema: `editPick` was there. Older edits count as the JPEG's if there was one.
+- **Undo after the Recycle Bin** only says what to do; the next Undo takes the reject back. Files are
+  not brought back by ClipForge: Windows has no simple call for it.
+- **Stop** does not wait for the engine: `PhotoEngine.close` ends all questions at once and the
+  isolate goes on alone until its photo is done (LightCraft cannot be interrupted). The next save
+  waits for that (`SavingPhotosState._ending`), because two could need too much memory.
+- **Closing the app** goes through `SavingPhotosState.mayClose`; the question is inside the saving
+  window, so there is never a second one that could be closed by mistake.
+- **HDR in full size does finish.** Three RAW files, all measured in the Linux container: 24
+  megapixels 12 s, 45 megapixels 23 s with 4 processors; 36 s and 59 s with one. Memory 2.2 and 3.7
+  GB: a computer with less has to swap, which is the likely reason for the minutes in the hand test
+  (not proven). The page's own engines give their memory back first (`PhotoEngine.rest`).
+
+### The checks on GitHub's computers (run 58, 25 Dec 2026: all pass on Windows and Mac)
+
+- GitHub's Macs have no graphics card for media_kit: `OpenGLHelpers.swift:25` finds no pixel format
+  and ends the app as soon as the VIDEO EDITOR opens, also with an empty video. A step of its own
+  ("Does the video player start on this machine") shows it; "photos into a video" runs there with a
+  stand-in for the player (`CLIPFORGE_STAND_IN_PLAYER=1`). The real player with photos on a Mac is
+  therefore only checked by hand; on Windows and Linux it is part of the check.
+- Windows: a project file that is open somewhere else at the moment of saving cannot be replaced;
+  the editor then says "Not saved — retry". Seen because the check itself read the file; the editor
+  was left as it is.
+
+## Photos: grass, snow and duplicating a thing (Dec 2026)
+
+Asked for by the owner after build 158: "masking, remove object, duplicate
+object, gradient, change sky, snow or grass".
+
+- `AreaKind.grass` and `.snow`: `select.rs`, `ground()`. By color, below the
+  sky; green that is high up AND rough is a tree. Known: some trees come along,
+  a white wall or bright concrete counts as snow; dry yellow grass is not found.
+  `leave_peaks`: white mountains before a blue sky are no longer part of Sky.
+- Duplicate: `PhotoSpot.copy`, LightCraft's Clone (`blend`: Heal). `points` is
+  where the copy is SEEN, `from` the way back to the thing; `movedBy` keeps the
+  thing. All spots read the photo as it was before any spot, so a copy may be
+  made before or after the first one is removed, but a copy cannot be copied by
+  painting: "One more copy" does it. Default "As it is": Blend in pulls colors
+  in where the paint ends on the thing itself.
+- Fixed on the way: sizes of brush and spots are RADII in the engine, but the
+  circle on the screen and Claude's `size` took them for the whole width, so
+  twice as much was changed as shown. Saved edits look as before; the circle now
+  tells the truth and the tools start at half the number.
+- Fixed on the way: the engine puts a dot at each point of a stroke and does not
+  join them; a quick hand left gaps. `_grow` fills them.
+- Painted things stay "Rebuild it" by default: compared on seven real things,
+  covering from another place was worse in most. It must be painted past the edge.
+- Known: sky, grass, snow and subject are found in the photo without its spots, so
+  the hole of a removed thing stays unpicked and a copy on grass is picked with it.
+- Not built: another sky put in from a different photo; a copy cut out exactly
+  along its outline, mirrored, or made larger.
+- For looking: `native/photo_engine/tests/local_look.rs`.
+
+## Photos merged into main (25 Dec 2026)
+
+- Main had no commits of its own since v1.18.0, so the merged app is the code of
+  build 162; only this file changed after it. Undo: `git revert -m 1` of the merge.
+- Back to test build 158: "publish_test_run" with run 51797577559 while its files
+  are kept (about five days), or a new build of commit 6685787.
+- Test builds are refused from main on purpose: start them from a branch.
+- Before an official release: the owner's hand test on Windows and a Mac, a new
+  version number (still 1.18.0), its release notes and what's-new text.

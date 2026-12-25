@@ -31,7 +31,8 @@ it always matches the version of ClipForge that is installed. This is the
 
 ## What you can and cannot know
 
-**You cannot see the picture.** Since ClipForge 1.11 you CAN know what is
+**You cannot see the picture of a video.** (Photos on the Photos page you
+can see: `look_at_photos`.) Since ClipForge 1.11 you CAN know what is
 said: `transcribe` turns the speech into text with times, and
 `get_transcript` / `find_in_transcript` let you read and search it.
 Captions that are already on the timeline (from a subtitle file, say) are
@@ -261,6 +262,7 @@ sets every track that is not speech and shows all / some / none.
 | "clean up my podcast", "cut the pauses" | Podcast clean-up |
 | "add music under the talking" | Podcast with music |
 | "the voice is on a separate file", "Zoom recording", "sync the microphone" | Podcast with a separate microphone / Zoom recording |
+| "edit / choose / fix my photos", "make the photo brighter" | Edit photos |
 | "make a video from these holiday clips / photos" | Family montage |
 | "slow motion of the goal", "highlight" | Sport highlight |
 | "make it upright / for TikTok / Reels" | Vertical version |

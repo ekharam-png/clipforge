@@ -34,6 +34,12 @@ abstract class AppPrefs {
 /// default; Settings > Updates > Check for updates automatically).
 const String kUpdateCheckOffFlag = 'updateCheckOff';
 
+/// [AppPrefs.flag]s for Settings > Updates > Also offer test builds. Neither
+/// is set until the switch is used: then it is on in a test build and off
+/// in a released version.
+const String kTestBuildsOnFlag = 'testBuildsOn';
+const String kTestBuildsOffFlag = 'testBuildsOff';
+
 /// [AppPrefs.text]: when updates were last checked (ISO 8601, UTC).
 const String kUpdateLastCheckText = 'updateLastCheck';
 

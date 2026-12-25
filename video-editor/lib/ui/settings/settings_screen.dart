@@ -10,6 +10,8 @@ import '../claude/connect_claude.dart';
 import '../feedback/feedback_screen.dart';
 import '../help/help_screen.dart';
 import '../help/whats_new.dart' show kWhatsNewId;
+import '../photos/photo_cache_button.dart';
+import '../photos/photo_session.dart' show photosSupportedProvider;
 import '../theme.dart';
 import '../update/update_controller.dart';
 import '../update/update_ui.dart';
@@ -226,6 +228,19 @@ class _SettingsBodyState extends ConsumerState<SettingsBody> {
               settings.graphicsCard,
               settings.setGraphicsCard,
               articleId: 'graphics-card'),
+          if (ref.watch(photosSupportedProvider)) ...[
+            heading('Photos'),
+            toggle(
+                'settings-photos',
+                'Photos page (being tested)',
+                'Choose the best pictures of a shoot and edit them. Puts '
+                    'Photos in the Start row. Your original photos are '
+                    'never changed.',
+                settings.photos,
+                settings.setPhotos,
+                articleId: 'photos'),
+            const PhotoCacheButton(),
+          ],
           heading('Suggestions'),
           toggle(
               'settings-suggestions',
@@ -268,6 +283,14 @@ class _SettingsBodyState extends ConsumerState<SettingsBody> {
               'Once a day, quietly. Nothing is installed without asking.',
               updates.autoCheck,
               updates.setAutoCheck),
+          if (updates.testBuildsSupported)
+            toggle(
+                'settings-test-builds',
+                'Also offer test builds',
+                'Newer versions that are still being tried out. They can '
+                    'have faults. Off: only finished versions.',
+                updates.testBuilds,
+                updates.setTestBuilds),
           Align(
             alignment: Alignment.centerLeft,
             child: OutlinedButton(

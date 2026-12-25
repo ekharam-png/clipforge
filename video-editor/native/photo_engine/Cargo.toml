@@ -1,0 +1,34 @@
+# The part of LightCraft (https://github.com/storytold/lightcraft, MIT or
+# Apache-2.0) that ClipForge's Photos page edits with, behind a small C
+# interface (src/lib.rs). Built by hook/build.dart for Windows, macOS and
+# Linux. ONE fixed commit: a newer one only after comparing pictures, see
+# docs/HANDOVER.md, "Photos, phase 2".
+[package]
+name = "photo_engine"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+lightcraft-pipeline = { git = "https://github.com/storytold/lightcraft", rev = "b0e804872fe66b504dd57876efa72abf9391d128" }
+lightcraft-develop = { git = "https://github.com/storytold/lightcraft", rev = "b0e804872fe66b504dd57876efa72abf9391d128" }
+lightcraft-raw = { git = "https://github.com/storytold/lightcraft", rev = "b0e804872fe66b504dd57876efa72abf9391d128" }
+lightcraft-raster = { git = "https://github.com/storytold/lightcraft", rev = "b0e804872fe66b504dd57876efa72abf9391d128" }
+lightcraft-color = { git = "https://github.com/storytold/lightcraft", rev = "b0e804872fe66b504dd57876efa72abf9391d128" }
+lightcraft-geom = { git = "https://github.com/storytold/lightcraft", rev = "b0e804872fe66b504dd57876efa72abf9391d128" }
+lightcraft-codecs = { git = "https://github.com/storytold/lightcraft", rev = "b0e804872fe66b504dd57876efa72abf9391d128", default-features = false, features = ["parallel"] }
+lightcraft-merge = { path = "hdr_merge" }
+lightcraft-faces = { git = "https://github.com/storytold/lightcraft", rev = "b0e804872fe66b504dd57876efa72abf9391d128" }
+craft-metadata = { git = "https://github.com/storytold/craft-libs", rev = "ef61dfcc77558e2c2caea9664c19b35c31a54456" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+lto = "thin"
+strip = true
+
+[workspace]

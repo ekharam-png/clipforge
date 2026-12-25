@@ -82,6 +82,14 @@
 # GitHub Release under fixed names (ClipForge-Setup.exe, ...) so
 # releases/latest/download/<name> always gives the newest version, and
 # latest.json for the app's update check (Help > Check for updates).
+#
+# Test builds: a manual run on another branch with "publish_test" ticked puts
+# its Windows and Mac zips and a latest.json into the ONE pre-release
+# "test-builds" (the files are replaced each time). Only apps with Settings >
+# Updates > Also offer test builds read it; a pre-release is never GitHub's
+# "latest", so the site and everyone else's Update button do not see it.
+# With "publish_test_run" nothing is built: the zips of that finished run (of
+# this workflow and this branch) go there as they are, with their own number.
 name: ClipForge builds
 
 on:
@@ -91,6 +99,14 @@ on:
         description: "Publish this build of main as a GitHub Release (creates the tag v<version>)"
         type: boolean
         default: false
+      publish_test:
+        description: "Not main: offer this build to apps that ask for test builds (replaces the files of the pre-release test-builds)"
+        type: boolean
+        default: false
+      publish_test_run:
+        description: "Not main: build nothing, offer the finished build of this run id as the test build"
+        type: string
+        default: ""
   push:
     branches: [main]
     tags: ["v*"]
@@ -115,6 +131,7 @@ defaults:
 jobs:
   check:
     name: Analyze and test
+    if: ${{ !inputs.publish_test_run }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
@@ -123,6 +140,7 @@ jobs:
       commit: ${{ steps.version.outputs.commit }}
       display: ${{ steps.version.outputs.display }}
       build: ${{ steps.version.outputs.build }}
+      test_build: ${{ steps.version.outputs.test_build }}
     steps:
       - uses: actions/checkout@v7
       # One version line for the whole run (see the top of this file).
@@ -137,6 +155,10 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/v* && "${GITHUB_REF#refs/tags/v}" != "$version" ]]; then
             echo "::error::tag ${GITHUB_REF#refs/tags/} does not match version $version in pubspec.yaml"; exit 1
           fi
+          # A build of a branch is there to be tried out: that app also looks
+          # for newer test builds (Settings > Updates).
+          test_build=true
+          case "$GITHUB_REF" in refs/heads/main|refs/tags/*) test_build=false;; esac
           display="ClipForge $version (build $build) · $(LC_ALL=C date -u -d "$build_time" '+%-d %b %Y, %H:%M UTC') · $commit"
           {
             echo "version=$version"
@@ -144,6 +166,7 @@ jobs:
             echo "commit=$commit"
             echo "display=$display"
             echo "build=$build"
+            echo "test_build=$test_build"
           } >> "$GITHUB_OUTPUT"
           echo "::notice::$display"
       - uses: subosito/flutter-action@v2
@@ -158,6 +181,16 @@ jobs:
           sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
           # Which FFmpeg the export tests ran with (ubuntu-latest changes).
           ffmpeg -hide_banner -version | head -1
+      # The photo engine (native/photo_engine, Rust) is built by
+      # hook/build.dart; its parts are kept, as they take minutes.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            ~/.cargo/git/db
+            video-editor/.dart_tool/hooks_runner/shared/clipforge/build/cargo
+          key: photo-engine-check-${{ runner.os }}-${{ hashFiles('video-editor/native/photo_engine/Cargo.*', 'video-editor/native/photo_engine/rust-toolchain.toml', 'video-editor/hook/build.dart') }}
       - run: flutter pub get
       # Errors fail the build; lint infos and warnings are only reported.
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
@@ -195,8 +228,8 @@ jobs:
       - name: Build clipforge-mcp and check that it answers
         run: |
           mkdir -p build
-          printf '{"CLIPFORGE_BUILD_TIME":"%s","CLIPFORGE_COMMIT":"%s","CLIPFORGE_CHANNEL":"ci"}\n' \
-            "${{ steps.version.outputs.build_time }}" "${{ steps.version.outputs.commit }}" > build/clipforge_build.json
+          printf '{"CLIPFORGE_BUILD_TIME":"%s","CLIPFORGE_COMMIT":"%s","CLIPFORGE_CHANNEL":"ci","CLIPFORGE_TEST_BUILD":"%s"}\n' \
+            "${{ steps.version.outputs.build_time }}" "${{ steps.version.outputs.commit }}" "${{ steps.version.outputs.test_build }}" > build/clipforge_build.json
           dart run bin/build_mcp.dart -o build/mcp/clipforge-mcp \
             --build-name=${{ steps.version.outputs.version }} --build-number=${{ steps.version.outputs.build }} \
             --dart-define-from-file=build/clipforge_build.json
@@ -254,6 +287,7 @@ jobs:
       CF_VERSION: ${{ needs.check.outputs.version }}
       CF_BUILD_TIME: ${{ needs.check.outputs.build_time }}
       CF_COMMIT: ${{ needs.check.outputs.commit }}
+      CF_TEST_BUILD: ${{ needs.check.outputs.test_build }}
       CF_DISPLAY: ${{ needs.check.outputs.display }}
       # Start of every download's name: ClipForge-1.4.0-build21
       CF_NAME: ClipForge-${{ needs.check.outputs.version }}-build${{ needs.check.outputs.build }}
@@ -299,8 +333,8 @@ jobs:
         shell: bash
         run: |
           mkdir -p build dist
-          printf '{"CLIPFORGE_BUILD_TIME":"%s","CLIPFORGE_COMMIT":"%s","CLIPFORGE_CHANNEL":"ci"}\n' \
-            "$CF_BUILD_TIME" "$CF_COMMIT" > build/clipforge_build.json
+          printf '{"CLIPFORGE_BUILD_TIME":"%s","CLIPFORGE_COMMIT":"%s","CLIPFORGE_CHANNEL":"ci","CLIPFORGE_TEST_BUILD":"%s"}\n' \
+            "$CF_BUILD_TIME" "$CF_COMMIT" "$CF_TEST_BUILD" > build/clipforge_build.json
           cat build/clipforge_build.json
           {
             echo "$CF_DISPLAY"
@@ -351,13 +385,14 @@ jobs:
     needs: check
     # Windows and macOS runners use up build minutes quickly, so these only
     # run when the workflow is started by hand or for a release tag.
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    if: ${{ !inputs.publish_test_run && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')) }}
     runs-on: windows-latest
     timeout-minutes: 60
     env:
       CF_VERSION: ${{ needs.check.outputs.version }}
       CF_BUILD_TIME: ${{ needs.check.outputs.build_time }}
       CF_COMMIT: ${{ needs.check.outputs.commit }}
+      CF_TEST_BUILD: ${{ needs.check.outputs.test_build }}
       CF_DISPLAY: ${{ needs.check.outputs.display }}
       # Start of every download's name: ClipForge-1.4.0-build21
       CF_NAME: ClipForge-${{ needs.check.outputs.version }}-build${{ needs.check.outputs.build }}
@@ -368,6 +403,16 @@ jobs:
           channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
+      # The photo engine (native/photo_engine, Rust) is built by
+      # hook/build.dart; its parts are kept, as they take minutes.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            ~/.cargo/git/db
+            video-editor/.dart_tool/hooks_runner/shared/clipforge/build/cargo
+          key: photo-engine-windows-${{ runner.os }}-${{ hashFiles('video-editor/native/photo_engine/Cargo.*', 'video-editor/native/photo_engine/rust-toolchain.toml', 'video-editor/hook/build.dart') }}
       - run: flutter pub get
       # The build time, commit and channel for the app's About box
       # (--dart-define-from-file), and "Read me first.html" for the
@@ -378,8 +423,8 @@ jobs:
         shell: bash
         run: |
           mkdir -p build dist
-          printf '{"CLIPFORGE_BUILD_TIME":"%s","CLIPFORGE_COMMIT":"%s","CLIPFORGE_CHANNEL":"ci"}\n' \
-            "$CF_BUILD_TIME" "$CF_COMMIT" > build/clipforge_build.json
+          printf '{"CLIPFORGE_BUILD_TIME":"%s","CLIPFORGE_COMMIT":"%s","CLIPFORGE_CHANNEL":"ci","CLIPFORGE_TEST_BUILD":"%s"}\n' \
+            "$CF_BUILD_TIME" "$CF_COMMIT" "$CF_TEST_BUILD" > build/clipforge_build.json
           cat build/clipforge_build.json
           python tool/ci/make_readme_html.py --platform windows \
             --version "$CF_VERSION" --build "${{ needs.check.outputs.build }}" --date "$CF_BUILD_TIME" \
@@ -447,6 +492,9 @@ jobs:
                             "update\clipforge-update.cmd") {
             if (-not (Test-Path "$assets\$file")) { throw "$file is missing from the app bundle" }
           }
+          if (-not (Test-Path "$release\photo_engine.dll")) { throw "the photo engine is missing from the app" }
+          python docs\tools\check_photo_tools.py build\mcp\clipforge-mcp.exe "$release\photo_engine.dll" test\photos\fixtures\drawn_big.jpg
+          if ($LASTEXITCODE -ne 0) { throw "Claude's photo tools do not work with this build" }
           # The version file the update scripts compare (windows/CMakeLists.txt).
           $versionFile = "$release\data\clipforge-version.json"
           if (-not (Test-Path $versionFile)) { throw "data\clipforge-version.json is missing from the app folder" }
@@ -636,13 +684,14 @@ jobs:
     needs: check
     # Windows and macOS runners use up build minutes quickly, so these only
     # run when the workflow is started by hand or for a release tag.
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    if: ${{ !inputs.publish_test_run && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')) }}
     runs-on: macos-latest
     timeout-minutes: 60
     env:
       CF_VERSION: ${{ needs.check.outputs.version }}
       CF_BUILD_TIME: ${{ needs.check.outputs.build_time }}
       CF_COMMIT: ${{ needs.check.outputs.commit }}
+      CF_TEST_BUILD: ${{ needs.check.outputs.test_build }}
       CF_DISPLAY: ${{ needs.check.outputs.display }}
       # Start of every download's name: ClipForge-1.4.0-build21
       CF_NAME: ClipForge-${{ needs.check.outputs.version }}-build${{ needs.check.outputs.build }}
@@ -653,6 +702,16 @@ jobs:
           channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
+      # The photo engine (native/photo_engine, Rust) is built by
+      # hook/build.dart; its parts are kept, as they take minutes.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            ~/.cargo/git/db
+            video-editor/.dart_tool/hooks_runner/shared/clipforge/build/cargo
+          key: photo-engine-macos-${{ runner.os }}-${{ hashFiles('video-editor/native/photo_engine/Cargo.*', 'video-editor/native/photo_engine/rust-toolchain.toml', 'video-editor/hook/build.dart') }}
       - run: flutter pub get
       # The build time, commit and channel for the app's About box
       # (--dart-define-from-file), and "Read me first.html" for the
@@ -663,8 +722,8 @@ jobs:
         shell: bash
         run: |
           mkdir -p build dist
-          printf '{"CLIPFORGE_BUILD_TIME":"%s","CLIPFORGE_COMMIT":"%s","CLIPFORGE_CHANNEL":"ci"}\n' \
-            "$CF_BUILD_TIME" "$CF_COMMIT" > build/clipforge_build.json
+          printf '{"CLIPFORGE_BUILD_TIME":"%s","CLIPFORGE_COMMIT":"%s","CLIPFORGE_CHANNEL":"ci","CLIPFORGE_TEST_BUILD":"%s"}\n' \
+            "$CF_BUILD_TIME" "$CF_COMMIT" "$CF_TEST_BUILD" > build/clipforge_build.json
           cat build/clipforge_build.json
           python3 tool/ci/make_readme_html.py --platform macos \
             --version "$CF_VERSION" --build "${{ needs.check.outputs.build }}" --date "$CF_BUILD_TIME" \
@@ -750,6 +809,11 @@ jobs:
           assets="$app/Contents/Frameworks/App.framework/Resources/flutter_assets/assets"
           test -f "$assets/claude/ClipForge-claude.mcpb" || { echo "::error::the Claude extension file is not inside the app"; exit 1; }
           test -f "$assets/update/clipforge-update.sh" || { echo "::error::the update script is not inside the app"; exit 1; }
+          # The photo engine, for both kinds of Mac.
+          engine="$app/Contents/Frameworks/photo_engine.framework/photo_engine"
+          test -f "$engine" || { echo "::error::the photo engine is not inside the app"; exit 1; }
+          lipo "$engine" -verify_arch arm64 x86_64 || { echo "::error::the photo engine is not for both kinds of Mac"; exit 1; }
+          python3 docs/tools/check_photo_tools.py build/mcp/clipforge-mcp "$engine" test/photos/fixtures/drawn_big.jpg
           codesign --verify --deep --verbose "$app" || echo "::warning::codesign --verify reported a problem for the app bundle"
           ditto "$app" "dist/stage/$(basename "$app")"
           cp docs/claude-setup.html "dist/stage/Connect Claude to ClipForge.html"
@@ -761,6 +825,29 @@ jobs:
           grep -q "^$(basename "$app")/" <<<"$names" || { echo "::error::$(basename "$app") is not at the top of the macOS zip"; exit 1; }
           grep -qx "Read me first.html" <<<"$names" || { echo "::error::Read me first.html is not at the top of the macOS zip"; exit 1; }
           if grep -q "Release notes.txt" <<<"$names"; then echo "::error::Release notes.txt must not be in the macOS zip any more"; exit 1; fi
+      # What the Update button does on a Mac, with the REAL zip and app: unpack
+      # it next to an installed copy as the app does (ditto, unpackMacUpdate),
+      # let the app's own script swap the two, and see the new one start.
+      - name: Update an installed app from this zip
+        run: |
+          place="$RUNNER_TEMP/Applications"; installed="$place/ClipForge.app"
+          mkdir -p "$place" "$RUNNER_TEMP/unpacked"
+          ditto dist/stage/*.app "$installed"
+          touch "$installed/Contents/this-is-the-old-one"
+          ditto -x -k "dist/$CF_NAME-macos.zip" "$RUNNER_TEMP/unpacked"
+          mv "$RUNNER_TEMP"/unpacked/*.app "$installed.update-new"
+          touch "$installed.update-new.marker"
+          CLIPFORGE_UPDATE_LOG="$RUNNER_TEMP/update-log.txt" sh assets/update/clipforge-update.sh \
+            "$installed" "$installed.update-new" 0 "$RUNNER_TEMP/update-result.json" "$CF_VERSION"
+          cat "$RUNNER_TEMP/update-log.txt" "$RUNNER_TEMP/update-result.json"
+          grep -q '"status":"updated"' "$RUNNER_TEMP/update-result.json"
+          test ! -e "$installed/Contents/this-is-the-old-one" || { echo "::error::the old app is still in place"; exit 1; }
+          codesign --verify --deep "$installed"
+          for i in $(seq 30); do pgrep -f "$installed/Contents/MacOS/" && break; sleep 1; done
+          sleep 10
+          pgrep -f "$installed/Contents/MacOS/" >/dev/null || { echo "::error::the updated app did not start, or did not stay open"; exit 1; }
+          pkill -f "$installed/Contents/MacOS/"
+          ls "$place"
       - uses: actions/upload-artifact@v7
         with:
           # Test builds are only needed until a version is published.
@@ -788,6 +875,89 @@ jobs:
   # Publishes a GitHub Release for a tag v<version>: the versioned files,
   # copies with fixed names (one link always gives the newest version) and
   # latest.json. Only this job may write to the repository.
+  # The Photos page on the systems it is for: the promises to the user's
+  # photos, the REAL Recycle Bin and Trash (only with files the tests make),
+  # then the whole path in the real app with screenshots and measured times.
+  # The sample photos (CC0, pinned by SHA-256) are downloaded, never stored
+  # in the repository or in this run's files.
+  photos:
+    name: Photos page (${{ matrix.os }})
+    if: ${{ !inputs.publish_test_run && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows, runner: windows-latest }
+          - { os: macos, runner: macos-latest }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      # The photo engine (native/photo_engine, Rust) is built by
+      # hook/build.dart; its parts are kept, as they take minutes.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            ~/.cargo/git/db
+            video-editor/.dart_tool/hooks_runner/shared/clipforge/build/cargo
+          key: photo-engine-photos-${{ runner.os }}-${{ hashFiles('video-editor/native/photo_engine/Cargo.*', 'video-editor/native/photo_engine/rust-toolchain.toml', 'video-editor/hook/build.dart') }}
+      - run: flutter pub get
+      - name: Download the sample photos
+        shell: bash
+        run: |
+          py=python3; command -v python3 >/dev/null || py=python
+          "$py" tool/photos/get_samples.py
+          "$py" tool/photos/get_face_model.py
+      # GitHub's Macs have no graphics card for media_kit, which then ends the
+      # whole app (OpenGLHelpers.swift: no pixel format) as the editor opens.
+      # This step shows that with an empty video and no Photos page; the
+      # photos go into a video there with a stand-in for the player.
+      - name: Does the video player start on this machine
+        if: matrix.os == 'macos'
+        continue-on-error: true
+        shell: bash
+        run: |
+          flutter test integration_test/photos_app_test.dart -d macos -t player || true
+          log show --last 3m --style compact --predicate 'process == "ClipForge" AND (eventMessage CONTAINS "MPVHelpers" OR eventMessage CONTAINS "OpenGL" OR eventMessage CONTAINS "TextureHW" OR eventMessage CONTAINS "media_kit" OR eventMessage CONTAINS "CGL")' | tail -30
+      - name: Photos into a video, in the real app
+        shell: bash
+        run: |
+          export CLIPFORGE_SRC="$PWD" CLIPFORGE_PHOTO_SAMPLES="$PWD/build/photo-samples"
+          export PHOTOS_OUT="$PWD/build/photos-run"
+          export CLIPFORGE_STAND_IN_PLAYER=${{ matrix.os == 'macos' && '1' || '0' }}
+          flutter test integration_test/photos_app_test.dart -d ${{ matrix.os }} -t video
+      - name: Why did it crash
+        if: failure() && matrix.os == 'macos'
+        shell: bash
+        run: python3 tool/photos/mac_crash.py
+      - run: flutter test test/photos
+        if: ${{ !cancelled() }}
+      - name: The whole path and the times in the real app
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          export CLIPFORGE_SRC="$PWD" CLIPFORGE_PHOTO_SAMPLES="$PWD/build/photo-samples"
+          export PHOTOS_OUT="$PWD/build/photos-run"
+          export CLIPFORGE_FACE_MODEL="$PWD/build/face-model/face_recognition_sface_2021dec.onnx"
+          flutter test integration_test/photos_app_test.dart -d ${{ matrix.os }} -x "video || player"
+      - name: Show the times
+        if: always()
+        shell: bash
+        run: cat build/photos-run/times.txt | tee -a "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: photos-page-${{ matrix.os }}
+          path: video-editor/build/photos-run
+          retention-days: 14
+
   release:
     name: GitHub Release
     needs: [check, android, windows, macos]
@@ -883,3 +1053,107 @@ jobs:
           gh release create "$tag" -R "$GITHUB_REPOSITORY" \
             --title "ClipForge $CF_VERSION" --notes-file "$RUNNER_TEMP/notes.md" "${how[@]}" \
             "${files[@]}"
+
+  test_release:
+    name: Test build for the app's Update button
+    needs: [check, windows, macos]
+    # Only by hand, only with "publish_test" ticked, never from main or a tag.
+    # With "publish_test_run" the jobs above are skipped.
+    if: >-
+      !cancelled() && github.event_name == 'workflow_dispatch' && !inputs.publish &&
+      github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') &&
+      (inputs.publish_test_run || (inputs.publish_test && needs.check.outputs.test_build == 'true' &&
+      needs.windows.result == 'success' && needs.macos.result == 'success'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      # lib/core/links.dart: kTestBuildsTag.
+      TAG: test-builds
+    steps:
+      - uses: actions/checkout@v7
+      - name: Which build
+        env:
+          RUN: ${{ inputs.publish_test_run || github.run_id }}
+          NEW_VERSION: ${{ needs.check.outputs.version }}
+          NEW_BUILD: ${{ needs.check.outputs.build }}
+        run: |
+          [[ "$RUN" =~ ^[0-9]+$ ]] || { echo "::error::not a run id"; exit 1; }
+          echo "SOURCE_RUN=$RUN" >> "$GITHUB_ENV"
+          {
+            echo "SOURCE_SHA=$GITHUB_SHA"
+            echo "CF_VERSION=$NEW_VERSION"
+            echo "CF_BUILD=$NEW_BUILD"
+            echo "CF_NAME=ClipForge-$NEW_VERSION-build$NEW_BUILD"
+          } >> "$GITHUB_ENV"
+          if [ "$RUN" != "$GITHUB_RUN_ID" ]; then
+            # Only a finished, good run of this workflow on this branch.
+            api="repos/$GITHUB_REPOSITORY/actions/runs/$RUN"
+            gh api "$api" > "$RUNNER_TEMP/run.json"
+            jq -e --arg b "$GITHUB_REF_NAME" '.conclusion == "success" and .head_branch == $b and
+              .path == ".github/workflows/video-editor-build.yml"' "$RUNNER_TEMP/run.json" ||
+              { echo "::error::not a good build of this branch"; exit 1; }
+            build=$(( $(jq .run_number "$RUNNER_TEMP/run.json") + 100 ))
+            name="$(gh api "$api/artifacts?per_page=100" --jq '.artifacts[].name' |
+              grep -E "^ClipForge-[0-9.]+-build$build-windows\.zip$")"
+            version="${name#ClipForge-}"
+            version="${version%%-build*}"
+            {
+              echo "SOURCE_SHA=$(jq -r .head_sha "$RUNNER_TEMP/run.json")"
+              echo "CF_VERSION=$version"
+              echo "CF_BUILD=$build"
+              echo "CF_NAME=ClipForge-$version-build$build"
+            } >> "$GITHUB_ENV"
+          fi
+      - uses: actions/download-artifact@v8
+        with:
+          path: ${{ runner.temp }}/artifacts
+          skip-decompress: true
+          run-id: ${{ env.SOURCE_RUN }}
+          github-token: ${{ github.token }}
+      - name: The two zips and their latest.json
+        run: |
+          out="$RUNNER_TEMP/publish"
+          mkdir -p "$out"
+          for system in windows macos; do
+            file="$(find "$RUNNER_TEMP/artifacts" -type f -name "$CF_NAME-$system.zip" | head -1)"
+            test -n "$file" || { echo "::error::no $system zip in this run"; exit 1; }
+            cp "$file" "$out/ClipForge-$system.zip"
+          done
+          python3 tool/ci/make_latest_json.py --test --allow-missing \
+            --dir "$out" --version "$CF_VERSION" --build "$CF_BUILD" \
+            --base-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --tag "$TAG" --out "$out/latest.json"
+          {
+            echo "For trying out, not a finished version. ClipForge offers it only where **Settings > Updates > Also offer test builds** is on."
+            echo
+            echo "ClipForge $CF_VERSION, build $CF_BUILD. Source: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$SOURCE_SHA ($GITHUB_REF_NAME)"
+          } > "$RUNNER_TEMP/notes.md"
+      - name: Put them into the pre-release
+        working-directory: ${{ runner.temp }}/publish
+        run: |
+          title="ClipForge test build $CF_BUILD"
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            # The tag follows the build, so that its source is the right one.
+            # (GitHub refuses this to a workflow when the branch changed a
+            # workflow file; the notes name the exact source anyway.)
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$SOURCE_SHA" -F force=true --silent ||
+              echo "::warning::the tag $TAG stays where it was; the notes name the source of this build"
+            # latest.json last: until then the apps see the build before, and
+            # the size and SHA-256 in it keep them from using a wrong file.
+            gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber ClipForge-windows.zip ClipForge-macos.zip
+            gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber latest.json
+            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --prerelease --title "$title" --notes-file "$RUNNER_TEMP/notes.md"
+          else
+            create() {
+              gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$1" --prerelease --latest=false \
+                --title "$title" --notes-file "$RUNNER_TEMP/notes.md" \
+                ClipForge-windows.zip ClipForge-macos.zip latest.json
+            }
+            create "$SOURCE_SHA" || {
+              echo "::warning::the tag $TAG is made on main; the notes name the source of this build"
+              create main
+            }
+          fi

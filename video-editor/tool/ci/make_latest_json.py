@@ -22,6 +22,8 @@
 # object out.
 # The address is the file inside THIS release (releases/download/<tag>/...),
 # not "latest": the size and fingerprint belong to exactly this file.
+# "test": true (--test, 1.19) marks the newest test build: the same file in
+# the pre-release "test-builds" (lib/core/links.dart, kTestLatestJsonUrl).
 # Standard library only.
 import argparse
 import datetime
@@ -61,6 +63,8 @@ def main():
                     help="leave out a system whose file is not there instead of failing")
     ap.add_argument("--links", help="another links.json (default: tool/ci/links.json)")
     ap.add_argument("--no-links", action="store_true", help="write no \"links\" object")
+    ap.add_argument("--test", action="store_true",
+                    help="a test build: the app shows its build number and offers it only where test builds are on")
     args = ap.parse_args()
 
     base = args.base_url.rstrip("/")
@@ -84,6 +88,8 @@ def main():
         "notes_url": "%s/releases/tag/%s" % (base, args.tag),
         "platforms": platforms,
     }
+    if args.test:
+        latest["test"] = True
     if not args.no_links:
         try:
             latest["links"] = links_file.latest_links(args.links)

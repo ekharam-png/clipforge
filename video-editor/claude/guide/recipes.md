@@ -328,3 +328,33 @@ false`. Music keeps its place: say so when the project has music.
   `["all"]`.
 - Start one clip from black: `fade_in_ms` on that clip
   (`set_clip_properties`).
+
+## Edit photos
+
+1. `list_photos` for the folder, then `look_at_photos` for the ones they
+   mean. No folder there? They open it once on the Photos page.
+2. Say in one sentence what you would change and why. Their taste counts:
+   look at a photo they edited themselves (`edit` in `list_photos`) and
+   start from that.
+3. `edit_photos` on ONE photo first, mild values (10 to 40). Look at before
+   and after: skin still natural, bright parts still with detail, horizon
+   straight. Correct once or twice, not endlessly.
+4. They like it: the same for the others with `copy_from` (light and color
+   only), all in one call. Look at two or three of them: other light may
+   need other values.
+5. A crop, `parts` and `spots` belong to one photo; do them one by one.
+   Never cut off heads, hands or feet.
+6. Not right? `undo_photo_change` with the name of your step.
+7. `save_photos` only when they ask for files; ask where to.
+
+Choosing for them: propose the best few with a reason and mark them with
+`mark_photos` (a label like "Claude's picks"), so that they decide. Set
+`rejected` only when they ask for it.
+
+## Photos in a video
+
+`save_photos` with `project_id` makes copies with the edits and puts them
+at the end of the video (`photo_duration_ms`, usual 3000 to 4000).
+`move_clip` puts them in place. To give the video clips the mood of an edited
+photo: `set_clip_properties` with `look_from_photo` (as close as the clip's
+four color sliders come), dry run first.

@@ -46,7 +46,7 @@ class UpdateBanner extends ConsumerWidget {
                           size: 20, color: AppColors.textDim),
                       const SizedBox(width: 10),
                       Flexible(
-                        child: Text('Version ${info.version} is available',
+                        child: Text('Version ${info.label} is available',
                             style: text.bodyMedium),
                       ),
                     ],
@@ -80,7 +80,7 @@ class UpdateBanner extends ConsumerWidget {
                             await c.skip();
                             if (context.mounted) {
                               _say(context,
-                                  'Version ${info.version} will not be offered '
+                                  'Version ${info.label} will not be offered '
                                   'again. "Check for updates" still shows it.');
                             }
                           } else {
@@ -190,7 +190,7 @@ Future<void> checkForUpdatesNow(BuildContext context) async {
   final text = answer ??
       (c.available == null
           ? null
-          : 'Version ${c.available!.version} is available: see the top of '
+          : 'Version ${c.available!.label} is available: see the top of '
               'the project list.');
   if (text == null) return;
   messenger
@@ -308,7 +308,7 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Version ${info.version} is downloaded and checked. One '
+              Text('Version ${info.label} is downloaded and checked. One '
                   'step is left: ClipForge closes, the old version is '
                   'swapped for the new one, and ClipForge opens again. This '
                   'takes a few seconds. Your projects are not touched.',
@@ -384,7 +384,7 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
           final can = _canInstall;
           content = Text(can == false
               ? 'This copy of ClipForge cannot update itself. The download '
-                  'page has version ${info.version}: get it there and '
+                  'page has version ${info.label}: get it there and '
                   'install it over this one.'
               : _intro);
           actions
@@ -409,7 +409,7 @@ class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
           child: AlertDialog(
             title: Text(info == null
                 ? 'Update'
-                : 'Update to version ${info.version}'),
+                : 'Update to version ${info.label}'),
             content: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
               child: SingleChildScrollView(child: content),
@@ -453,6 +453,12 @@ Future<void> showUpdateOutcome(BuildContext context, UpdateController c,
   if (result.updated) {
     // [quietSuccess]: the project list already shows "Updated to X".
     if (quietSuccess && note == null) return;
+    // Two test builds often have the same version: name the build too.
+    final version = result.version.isEmpty
+        ? 'the new version'
+        : c.build.testBuild && result.version == c.build.version
+            ? c.build.versionLabel
+            : result.version;
     ScaffoldMessenger.maybeOf(context)
       ?..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
@@ -460,7 +466,7 @@ Future<void> showUpdateOutcome(BuildContext context, UpdateController c,
         duration: Duration(seconds: note == null ? 6 : 14),
         persist: false,
         content: Text(
-            'Updated to ${result.version.isEmpty ? 'the new version' : result.version}.'
+            'Updated to $version.'
             '${note == null ? '' : ' $note'}'),
         action: whatsNew == null
             ? null

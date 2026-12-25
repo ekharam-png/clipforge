@@ -57,6 +57,10 @@ const String kUpdatedLineSeenText = 'updatedLineSeen';
 /// was installed by hand).
 const String kLastRunVersionText = 'lastRunVersion';
 
+/// [AppPrefs.flag] that turns the Photos page off (Settings > Photos). On
+/// unless it is there; Windows and Macs only.
+const String kPhotosOffFlag = 'photosOff';
+
 /// `hint.<id>.off`: the suggestion [id] is never shown again.
 String hintOffFlag(String id) => 'hint.$id.off';
 
@@ -83,7 +87,24 @@ class AppSettings extends ChangeNotifier {
   bool _suggestions = true;
   bool _tips = true;
   bool _sidePanel = true;
+  bool _photos = true;
   final Map<String, bool> _sections = {};
+
+  /// The Photos page is on the project list.
+  bool get photos => _photos;
+
+  Future<void> setPhotos(bool on) async {
+    if (_photos == on) return;
+    _photos = on;
+    notifyListeners();
+    try {
+      await (on
+          ? prefs.clearFlag(kPhotosOffFlag)
+          : prefs.setFlag(kPhotosOffFlag));
+    } catch (_) {
+      // Kept for this run at least.
+    }
+  }
 
   /// One tip on the project list.
   bool get tips => _tips;
@@ -154,6 +175,7 @@ class AppSettings extends ChangeNotifier {
       _suggestions = !await prefs.flag(kSuggestionsOffFlag);
       _tips = !await prefs.flag(kTipsOffFlag);
       _sidePanel = !await prefs.flag(kSidePanelOffFlag);
+      _photos = !await prefs.flag(kPhotosOffFlag);
       for (final part
           in (await prefs.text(kPanelSectionsText) ?? '').split(',')) {
         final i = part.lastIndexOf('=');

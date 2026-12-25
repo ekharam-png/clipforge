@@ -15,6 +15,27 @@ class MainFlutterWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutterViewController)
 
+    // Choosing a folder to save into, with the "New Folder" button (the
+    // file_picker plugin's folder window has none). lib/ui/publish_service.dart
+    FlutterMethodChannel(
+      name: "clipforge/folder", binaryMessenger: flutterViewController.engine.binaryMessenger
+    ).setMethodCallHandler { [weak self] call, result in
+      guard let self, call.method == "chooseFolder" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      let panel = NSOpenPanel()
+      panel.canChooseDirectories = true
+      panel.canChooseFiles = false
+      panel.allowsMultipleSelection = false
+      panel.canCreateDirectories = true
+      panel.message = (call.arguments as? [String: Any])?["title"] as? String ?? ""
+      panel.prompt = "Choose"
+      panel.beginSheetModal(for: self) { response in
+        result(response == .OK ? panel.url?.path : nil)
+      }
+    }
+
     super.awakeFromNib()
   }
 }

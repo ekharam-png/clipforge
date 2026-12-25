@@ -63,7 +63,7 @@ void main() {
 
   group('help file', () {
     test('every article parses and has what it needs', () {
-      expect(library.articles.length, inInclusiveRange(25, 80));
+      expect(library.articles.length, inInclusiveRange(25, 90));
       for (final a in library.articles) {
         expect(a.title, isNotEmpty, reason: a.id);
         expect(a.keywords, isNotEmpty, reason: a.id);
@@ -102,6 +102,14 @@ void main() {
         if (f is File && f.path.endsWith('.dart')) {
           ui.write(f.readAsStringSync());
         }
+      }
+      // Labels that are kept next to the data they belong to.
+      for (final f in [
+        'lib/core/photos/photo_edit.dart',
+        'lib/core/photos/photo_area.dart',
+        'lib/media/photos/photo_save.dart',
+      ]) {
+        ui.write(File(f).readAsStringSync());
       }
       final code = ui.toString();
       final missing = <String>{};
@@ -180,8 +188,8 @@ Last.''');
     test('as you type: the start of a word is enough', () {
       expect(top('expo'), 'export');
       expect(top('freez'), 'freeze-frame');
-      // (Not "m": M is a key since 1.14, and the help says so.)
-      expect(search.search('x').length, 0, reason: 'one letter: no guess');
+      // (Not "m" or "x": they are keys, and the help says so.)
+      expect(search.search('g').length, 0, reason: 'one letter: no guess');
     });
 
     test('a word that exists is not read as a typo of another', () {

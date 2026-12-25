@@ -22,6 +22,9 @@ import '../help/tour.dart';
 import '../help/whats_new.dart' show kChangelogAsset, kWhatsNewId;
 import '../help/what_moved.dart';
 import '../app_settings.dart';
+import '../photos/photo_session.dart' show photosSupportedProvider;
+import '../photos/photo_to_video.dart';
+import '../photos/photos_screen.dart';
 import '../settings/settings_screen.dart';
 import '../help/tour_sample.dart';
 import '../services.dart';
@@ -393,6 +396,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         if (mounted) await _open(project.id, drop: drop, start: start);
       });
 
+  /// Comes back with a video when photos were put in one.
+  Future<void> _openPhotos() async {
+    final video = await Navigator.of(context).push(
+        MaterialPageRoute<PhotosForVideo>(builder: (_) => const PhotosScreen()));
+    if (video != null && mounted) await _open(video.projectId, drop: video.drop);
+  }
+
   /// "Make a short" on the Start row: which video is it from? Then that
   /// project opens with "Make a short from here".
   Future<void> _startShort() async {
@@ -708,7 +718,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   icon: Icons.movie_creation_outlined,
                   title: 'Welcome to ClipForge',
                   detail: 'Your videos will be listed here. Start with one '
-                      'of the three above'
+                      'of the buttons above'
                       '${ref.read(fileDropServiceProvider).supported ? ', or drop a video file on this window' : ''}.',
                   action: TourAnchor(
                     id: TourIds.openProjectFile,
@@ -843,6 +853,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               detail: 'An upright piece of a video you have here',
               onTap: _busy ? null : _startShort,
             ),
+            if (_settings.photos && ref.read(photosSupportedProvider))
+              StartChoice(
+                id: 'photos',
+                icon: Icons.photo_library_outlined,
+                title: 'Photos',
+                detail: 'Choose and edit the pictures of a shoot',
+                onTap: _busy ? null : _openPhotos,
+              ),
           ],
         ),
         if (_settings.tips) ...[

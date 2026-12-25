@@ -90,6 +90,21 @@ class LinksTest(unittest.TestCase):
         self.assertEqual(win["sha256"], hashlib.sha256(FILES["ClipForge-windows.zip"]).hexdigest())
         self.assertEqual(win["size"], 10)
 
+    def test_a_test_build_says_so(self):
+        run, latest = make_latest(["--test"])
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIs(latest["test"], True)
+        run, latest = make_latest([])
+        self.assertNotIn("test", latest)
+
+    def test_the_app_and_the_workflow_use_the_same_pre_release(self):
+        with open(os.path.join(HERE, "..", "..", "lib", "core", "links.dart"), encoding="utf-8") as f:
+            app = f.read()
+        with open(os.path.join(HERE, "..", "..", "..", ".github", "workflows", "video-editor-build.yml"), encoding="utf-8") as f:
+            workflow = f.read()
+        self.assertIn("kTestBuildsTag = 'test-builds'", app)
+        self.assertIn("      TAG: test-builds\n", workflow)
+
     def test_no_links_and_bad_links(self):
         run, latest = make_latest(["--no-links"])
         self.assertEqual(run.returncode, 0, run.stderr)

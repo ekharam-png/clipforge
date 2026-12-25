@@ -17,13 +17,16 @@ import 'package:share_plus/share_plus.dart';
 final publishServiceProvider =
     Provider<PublishService>((ref) => PlatformPublishService());
 
+const String kChooseKitFolder = 'Choose the folder for the files';
+
 abstract class PublishService {
   /// True on phones: finished files are handed to the share sheet.
   bool get canShare;
 
   /// Computers: lets the user pick the folder a kit goes into (once per
   /// kit). Null when cancelled.
-  Future<String?> chooseFolder();
+  /// [title]: the headline of the system's window.
+  Future<String?> chooseFolder({String title = kChooseKitFolder});
 
   /// Phones: a folder in the app's own storage for the kit of the project
   /// called [name] (videos are then copied into the gallery).
@@ -48,15 +51,21 @@ abstract class PublishService {
 
 class PlatformPublishService implements PublishService {
   static const _channel = MethodChannel('clipforge/update');
+  static const _folderChannel = MethodChannel('clipforge/folder');
 
   @override
   bool get canShare => Platform.isAndroid || Platform.isIOS;
 
   @override
-  Future<String?> chooseFolder() async {
-    if (Platform.isMacOS) await FilePicker.skipEntitlementsChecks();
+  Future<String?> chooseFolder({String title = kChooseKitFolder}) async {
+    // A place to save into: the window needs a New Folder button, which the
+    // plugin's does not have on a Mac (macos/Runner/MainFlutterWindow.swift).
+    if (Platform.isMacOS) {
+      return _folderChannel
+          .invokeMethod<String>('chooseFolder', {'title': title});
+    }
     return FilePicker.getDirectoryPath(
-        dialogTitle: 'Choose the folder for the files');
+        dialogTitle: title);
   }
 
   @override

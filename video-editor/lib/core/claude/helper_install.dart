@@ -14,7 +14,10 @@
 //                                       config); a copy of the helper that
 //                                       hands over to the current version
 //   <folder>/current.json               which version is current, and where
-//   <folder>/versions/<key>/clipforge-mcp(.exe), fonts/, CLAUDE.md
+//   <folder>/versions/<key>/clipforge-mcp(.exe), fonts/, CLAUDE.md, and the
+//                                       app's photo engine (a copy: on
+//                                       Windows one in use could not be
+//                                       replaced by an update of the app)
 //
 // Why versioned folders plus a hand-over (decision): on Windows a running
 // program file cannot be overwritten or deleted, and Claude keeps the
@@ -42,6 +45,21 @@ const String kHelperCurrentFile = 'current.json';
 /// "clipforge-mcp.exe" on Windows, else "clipforge-mcp".
 String helperExeName(String os) =>
     os == 'windows' ? 'clipforge-mcp.exe' : 'clipforge-mcp';
+
+/// The photo engine as a file next to the helper.
+String photoEngineName(String os) => switch (os) {
+      'windows' => 'photo_engine.dll',
+      'macos' => 'libphoto_engine.dylib',
+      _ => 'libphoto_engine.so',
+    };
+
+/// Where the app that runs as [exe] keeps its photo engine.
+String photoEngineInApp(String os, String exe) => switch (os) {
+      'windows' => p.windows.join(p.windows.dirname(exe), 'photo_engine.dll'),
+      'macos' => p.posix.join(p.posix.dirname(p.posix.dirname(exe)),
+          'Frameworks', 'photo_engine.framework', 'photo_engine'),
+      _ => p.posix.join(p.posix.dirname(exe), 'lib', 'libphoto_engine.so'),
+    };
 
 /// The fixed per-user folder of the Claude helper on [os], or null when it
 /// cannot be worked out (no home folder; phones).
@@ -179,6 +197,7 @@ void _makeExecutable(String path) {
 /// when that exact bundle is already current. Never throws for a file in
 /// use; throws a [FileSystemException] / [FormatException] only when the
 /// new version itself cannot be unpacked (the old one then stays current).
+/// [photoEngine] is the app's own, for the photo tools.
 Future<HelperInstallResult> installClaudeHelper({
   required String stableDir,
   required List<int> bundleBytes,
@@ -186,6 +205,7 @@ Future<HelperInstallResult> installClaudeHelper({
   required int build,
   required String os,
   String display = '',
+  String? photoEngine,
   DateTime? now,
 }) async {
   final exe = helperExeName(os);
@@ -253,6 +273,21 @@ Future<HelperInstallResult> installClaudeHelper({
     temp.writeAsStringSync(jsonEncode(current.toJson()), flush: true);
     temp.renameSync(file.path);
     changed = true;
+  }
+
+  // The photo engine, once per version. Without it the photo tools say so.
+  final engine = File(p.join(p.dirname(currentPath), photoEngineName(os)));
+  if (photoEngine != null && !engine.existsSync()) {
+    final temp = File('${engine.path}.tmp-$pid');
+    try {
+      File(photoEngine).copySync(temp.path);
+      temp.renameSync(engine.path);
+    } catch (e) {
+      notes.add('The photo tools are not in place ($e).');
+      try {
+        temp.deleteSync();
+      } catch (_) {}
+    }
   }
 
   // The stable-path copy. In use (Windows) -> rename it away, then copy.
