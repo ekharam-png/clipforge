@@ -1123,7 +1123,7 @@ jobs:
             test -n "$file" || { echo "::error::no $system zip in this run"; exit 1; }
             cp "$file" "$out/ClipForge-$system.zip"
           done
-          python3 video-editor/tool/ci/make_latest_json.py --test --allow-missing \
+          python3 tool/ci/make_latest_json.py --test --allow-missing \
             --dir "$out" --version "$CF_VERSION" --build "$CF_BUILD" \
             --base-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --tag "$TAG" --out "$out/latest.json"
           {
