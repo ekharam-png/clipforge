@@ -2482,6 +2482,24 @@ degrees, 45 can be typed.
 `photos_page_test.dart`, two ORIGINALS tests and the forced stop in
 `photo_safety_test.dart`, and "editing" in `photos_app_test.dart`.
 
+Measured with the largest sample (45 megapixels), debug build, no graphics
+card: a slider step 0.14 to 0.28 s in the middle on GitHub's Windows machine,
+0.16 s on its Mac, 0.23 s in the Linux container (the engine alone needs
+0.04 s; the rest is mostly drawing the screen without a graphics card); sharp
+0.2 to 0.4 s after letting go; opening the edit view 1.0 to 1.5 s; saving one
+24 megapixel photo in full size about 4 to 6 s with the clicks. Not measured
+on a normal computer.
+
+The first screen of a new folder took 6 to 16 s on GitHub's Windows machine
+in this phase, against 2.5 to 3 s in phase 1. It is the machine, not the code:
+the program of phase 1, run in turn with this one on the same machine, took
+8.5 and 6.0 s, this one 6.7 and 6.2 s (in the Linux container 3.2 and 3.0 s).
+The likely reason, not proven, is that building the engine keeps Windows busy
+with the new files. The speed test now also times plain reading.
+
+A push of `photos-phase-2` followed by a new run cancels the run before it:
+wait for the Mac jobs first, they are often short of machines.
+
 ## A real Mac test; the side panel; the project list (1.18.0, 21 Nov 2026)
 
 1.17.0 (build 136) was tested on a real Mac (MacBook Air, Apple silicon,
