@@ -4231,6 +4231,8 @@ folder for each test build.
   branch with **publish_test** ticked. Not from main, not from a tag, never by
   itself. **The owner has to say yes to publishing.** `publish` (a real
   release) is something else and still only works on main.
+- A finished build goes there unchanged with **publish_test_run** = its run id: nothing is built,
+  the number stays (first used for build 158, run 51797577559, on the owner's yes of 25 Dec 2026).
 - `BuildInfo.testBuild` (define `CLIPFORGE_TEST_BUILD`, "true" for a build of
   a branch) decides whether Settings > Updates > **Also offer test builds**
   starts on; the flags `testBuildsOn` / `testBuildsOff` hold what the user

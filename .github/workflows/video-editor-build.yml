@@ -88,6 +88,8 @@
 # "test-builds" (the files are replaced each time). Only apps with Settings >
 # Updates > Also offer test builds read it; a pre-release is never GitHub's
 # "latest", so the site and everyone else's Update button do not see it.
+# With "publish_test_run" nothing is built: the zips of that finished run (of
+# this workflow and this branch) go there as they are, with their own number.
 name: ClipForge builds
 
 on:
@@ -101,6 +103,10 @@ on:
         description: "Not main: offer this build to apps that ask for test builds (replaces the files of the pre-release test-builds)"
         type: boolean
         default: false
+      publish_test_run:
+        description: "Not main: build nothing, offer the finished build of this run id as the test build"
+        type: string
+        default: ""
   push:
     branches: [main]
     tags: ["v*"]
@@ -125,6 +131,7 @@ defaults:
 jobs:
   check:
     name: Analyze and test
+    if: ${{ !inputs.publish_test_run }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
@@ -378,7 +385,7 @@ jobs:
     needs: check
     # Windows and macOS runners use up build minutes quickly, so these only
     # run when the workflow is started by hand or for a release tag.
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    if: ${{ !inputs.publish_test_run && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')) }}
     runs-on: windows-latest
     timeout-minutes: 60
     env:
@@ -677,7 +684,7 @@ jobs:
     needs: check
     # Windows and macOS runners use up build minutes quickly, so these only
     # run when the workflow is started by hand or for a release tag.
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    if: ${{ !inputs.publish_test_run && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')) }}
     runs-on: macos-latest
     timeout-minutes: 60
     env:
@@ -875,7 +882,7 @@ jobs:
   # in the repository or in this run's files.
   photos:
     name: Photos page (${{ matrix.os }})
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    if: ${{ !inputs.publish_test_run && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')) }}
     strategy:
       fail-fast: false
       matrix:
@@ -1051,9 +1058,12 @@ jobs:
     name: Test build for the app's Update button
     needs: [check, windows, macos]
     # Only by hand, only with "publish_test" ticked, never from main or a tag.
+    # With "publish_test_run" the jobs above are skipped.
     if: >-
-      github.event_name == 'workflow_dispatch' && inputs.publish_test && !inputs.publish &&
-      needs.check.outputs.test_build == 'true'
+      !cancelled() && github.event_name == 'workflow_dispatch' && !inputs.publish &&
+      github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') &&
+      (inputs.publish_test_run || (inputs.publish_test && needs.check.outputs.test_build == 'true' &&
+      needs.windows.result == 'success' && needs.macos.result == 'success'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -1061,17 +1071,49 @@ jobs:
       actions: read
     env:
       GH_TOKEN: ${{ github.token }}
-      CF_VERSION: ${{ needs.check.outputs.version }}
-      CF_BUILD: ${{ needs.check.outputs.build }}
-      CF_NAME: ClipForge-${{ needs.check.outputs.version }}-build${{ needs.check.outputs.build }}
       # lib/core/links.dart: kTestBuildsTag.
       TAG: test-builds
     steps:
       - uses: actions/checkout@v7
+      - name: Which build
+        env:
+          RUN: ${{ inputs.publish_test_run || github.run_id }}
+          NEW_VERSION: ${{ needs.check.outputs.version }}
+          NEW_BUILD: ${{ needs.check.outputs.build }}
+        run: |
+          [[ "$RUN" =~ ^[0-9]+$ ]] || { echo "::error::not a run id"; exit 1; }
+          echo "SOURCE_RUN=$RUN" >> "$GITHUB_ENV"
+          {
+            echo "SOURCE_SHA=$GITHUB_SHA"
+            echo "CF_VERSION=$NEW_VERSION"
+            echo "CF_BUILD=$NEW_BUILD"
+            echo "CF_NAME=ClipForge-$NEW_VERSION-build$NEW_BUILD"
+          } >> "$GITHUB_ENV"
+          if [ "$RUN" != "$GITHUB_RUN_ID" ]; then
+            # Only a finished, good run of this workflow on this branch.
+            api="repos/$GITHUB_REPOSITORY/actions/runs/$RUN"
+            gh api "$api" > "$RUNNER_TEMP/run.json"
+            jq -e --arg b "$GITHUB_REF_NAME" '.conclusion == "success" and .head_branch == $b and
+              .path == ".github/workflows/video-editor-build.yml"' "$RUNNER_TEMP/run.json" ||
+              { echo "::error::not a good build of this branch"; exit 1; }
+            build=$(( $(jq .run_number "$RUNNER_TEMP/run.json") + 100 ))
+            name="$(gh api "$api/artifacts?per_page=100" --jq '.artifacts[].name' |
+              grep -E "^ClipForge-[0-9.]+-build$build-windows\.zip$")"
+            version="${name#ClipForge-}"
+            version="${version%%-build*}"
+            {
+              echo "SOURCE_SHA=$(jq -r .head_sha "$RUNNER_TEMP/run.json")"
+              echo "CF_VERSION=$version"
+              echo "CF_BUILD=$build"
+              echo "CF_NAME=ClipForge-$version-build$build"
+            } >> "$GITHUB_ENV"
+          fi
       - uses: actions/download-artifact@v8
         with:
           path: ${{ runner.temp }}/artifacts
           skip-decompress: true
+          run-id: ${{ env.SOURCE_RUN }}
+          github-token: ${{ github.token }}
       - name: The two zips and their latest.json
         run: |
           out="$RUNNER_TEMP/publish"
@@ -1087,7 +1129,7 @@ jobs:
           {
             echo "For trying out, not a finished version. ClipForge offers it only where **Settings > Updates > Also offer test builds** is on."
             echo
-            echo "ClipForge $CF_VERSION, build $CF_BUILD. Source: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$GITHUB_SHA ($GITHUB_REF_NAME)"
+            echo "ClipForge $CF_VERSION, build $CF_BUILD. Source: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$SOURCE_SHA ($GITHUB_REF_NAME)"
           } > "$RUNNER_TEMP/notes.md"
       - name: Put them into the pre-release
         working-directory: ${{ runner.temp }}/publish
@@ -1097,7 +1139,7 @@ jobs:
             # The tag follows the build, so that its source is the right one.
             # (GitHub refuses this to a workflow when the branch changed a
             # workflow file; the notes name the exact source anyway.)
-            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true --silent ||
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$SOURCE_SHA" -F force=true --silent ||
               echo "::warning::the tag $TAG stays where it was; the notes name the source of this build"
             # latest.json last: until then the apps see the build before, and
             # the size and SHA-256 in it keep them from using a wrong file.
@@ -1110,7 +1152,7 @@ jobs:
                 --title "$title" --notes-file "$RUNNER_TEMP/notes.md" \
                 ClipForge-windows.zip ClipForge-macos.zip latest.json
             }
-            create "$GITHUB_SHA" || {
+            create "$SOURCE_SHA" || {
               echo "::warning::the tag $TAG is made on main; the notes name the source of this build"
               create main
             }
