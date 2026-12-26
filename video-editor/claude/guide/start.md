@@ -2,7 +2,10 @@
 
 ClipForge is the owner's video editor (Windows, Mac, Android). On a computer
 the `clipforge` tools change the same project files the app opens, so the
-owner sees your work when they open the project in ClipForge.
+owner sees your work when they open the project in ClipForge. It also has a
+**Photos page** (Windows and Mac) for choosing and editing photos: the
+photo tools are at the end of section "tools", the way to work in "Edit
+photos" of section "recipes".
 
 This guide lives inside the `clipforge` tools themselves (`get_guide`), so
 it always matches the version of ClipForge that is installed. This is the
@@ -104,6 +107,9 @@ tools then refuse with "is open in the ClipForge app".
 - Reading (`get_project`), dry runs and exporting work on an open project.
   An export of an open project uses its last saved state; say so.
 - When you are done: "Open the project in ClipForge to see the result."
+- The Photos page is the same: `edit_photos`, `mark_photos` and
+  `undo_photo_change` refuse while it is open. Back to the home screen, then
+  repeat the call.
 
 ## Their files are never deleted
 
@@ -251,7 +257,10 @@ sets every track that is not speech and shows all / some / none.
 - Uploading or posting to YouTube, Instagram, TikTok or anywhere else,
   and anything that needs their account: ClipForge makes the files and
   the text, the owner posts them.
-- Seeing the picture (see above). "Find the funniest part" works from what
+- Photos: putting in another sky, Nikon RAW files of the "High Efficiency"
+  kind, names of people (you cannot see them), moving rejected photos to
+  the Recycle Bin (only the owner can, in the app).
+- Seeing the picture of a video (see above). "Find the funniest part" works from what
   is SAID; see "Find the best shorts in a long video" in
   `get_guide` section "recipes".
 

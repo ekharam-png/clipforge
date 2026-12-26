@@ -67,6 +67,28 @@ clears itself about 3 minutes after the app stopped; try again then.
 Something else (the app) saved the project in between. `get_project` again,
 then redo the edit. Never force it.
 
+## Photos
+
+- **"Nobody has used the Photos page…"** or **"… is not in a folder that was
+  opened on the Photos page"**: the owner opens that folder once: home
+  screen > Photos > Open folder, then back to the home screen. (No Photos
+  button there: Settings > Photos page. It is on Windows and Mac only.)
+- **"The Photos page is open in ClipForge"**: they go back to the home
+  screen; then repeat the same call.
+- **"This helper cannot show or edit photos"**: start ClipForge once on this
+  computer, then close and open Claude again.
+- **A folder "cannot be opened"**: it was moved, or its drive is not
+  connected. In the app, a click on "Not there. Where is it now?" shows the
+  new place.
+- **A RAW photo "was left out"**: this kind of Nikon RAW (High Efficiency)
+  cannot be edited. Use the JPEG (`edit_file` "jpeg"), when there is one.
+- **"It was edited as RAW; that file is gone"**: the edits are kept and come
+  back with the file. Do not redo them on the JPEG without asking.
+- **`undo_photo_change` says the last step has another name**: the owner did
+  something after you. Ask before you take that back.
+- **`save_photos` refuses a folder "with original photos"**: name another
+  folder; new files never go among the originals.
+
 ## No projects found, or the wrong ones
 
 `get_status` shows the projects folder. The app keeps projects in

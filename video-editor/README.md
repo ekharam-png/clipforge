@@ -47,6 +47,15 @@ media_kit (mpv) and exports use FFmpeg.
   another sound track of the file. Shown only for files where it applies.
 - **Remove silences** cuts the quiet gaps out of a clip; **freeze frame**
   holds the picture at the playhead.
+- **Photos** (Windows and Mac; in the test builds, not in an official
+  release yet): a page of its own for the pictures of a shoot, JPEG and
+  Nikon RAW. Choose the best (stars, colors, labels, albums, compare, move
+  rejects to the Recycle Bin after a question), edit them (light, color,
+  crop, parts such as the sky, a person, grass or snow, removing and
+  duplicating things, skin, HDR), name people, save new JPEGs, or put the
+  photos into a video. The original files are only read, never changed, and
+  marks and edits live in ClipForge's own folder. All of it is in
+  [docs/FEATURES.md](docs/FEATURES.md) and in the app's Help under Photos.
 - **Music** with volume, fade in and fade out, and "lower music under speech"
   for the whole project. Music that runs past the end of the video fades out
   at the video's end; that part is greyed out on the timeline.
@@ -264,6 +273,11 @@ and **Open the download page** are under the three dots). **Help > Check for
 updates…** (or Settings > **Check now**; phones: the three dots on the
 project list) asks right now; **Check for updates automatically** in
 Settings switches the daily check off.
+
+Test builds (Windows and Mac): with Settings > **Also offer test builds** on,
+the check also reads the `latest.json` of the pre-release `test-builds` and
+offers the newer of the two. The switch is off in a finished version and on
+in a test build.
 
 Privacy: the check reads one small file, `latest.json`, from the newest
 GitHub Release. That is the only request the app makes by itself; nothing
@@ -598,12 +612,18 @@ either the extension or this entry, not both.
 | Publishing and shorts (1.14) | candidate passages for shorts (whole sentences with times and signals, for Claude to judge), shorts with the Short caption look and a title, publishing notes and chapters, a publishing kit for several destinations as one background job, good-moment markers |
 | Music | add, move, trim, volume, fades, remove |
 | Voice | add a separately recorded voice lined up with the video; line up, nudge or unlink a sound that is already there |
+| Photos (test builds) | list the photos of folders opened on the Photos page, look at small copies, edit (light, color, crop, parts, spots, duplicating), mark, undo, save new JPEGs or HDR, put photos into a video; a photo's look on a clip |
 | Output | export an MP4 in full or small (720p) quality, with progress; the export keeps running when Claude is closed (1.12: also on Windows) |
 | Help for Claude (1.12) | `get_guide` (the guide inside the helper), `self_test` (checks the installation), `get_status` (which helper runs, and where) |
 
 Titles and captions stay on the picture they were put on when clips are cut,
 moved or sped up, exactly as in the app. Music stays where it is on the
 timeline.
+
+When Claude looks at a photo, a small copy (1600 pixels at most) goes to
+Claude's service as part of the conversation. Nothing else of ClipForge sends
+pictures anywhere. A script to try all 80 tools on a real computer:
+[docs/testing/claude-control-test-7.md](docs/testing/claude-control-test-7.md).
 
 ### For developers
 
@@ -756,5 +776,9 @@ root of the repository). It is built with:
   (GPL build, GPL-3.0) for export and media analysis.
 - [media_kit](https://github.com/media-kit/media-kit) with libmpv for video
   playback (MIT; libmpv LGPL-2.1 or later).
+- LightCraft (GPL-3.0), in one fixed version, with the Rust packages it needs,
+  for editing photos and Nikon RAW, and the YuNet model for finding faces
+  (MIT). All their licences: `native/photo_engine/LICENSES.txt` and
+  `native/photo_engine/models/LICENSE`.
 - Title fonts DejaVu Sans, Rubik, Bona Nova and Amatic SC (see "Licence
   note" above; licence files in `assets/fonts`).

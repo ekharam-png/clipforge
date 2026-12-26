@@ -17,7 +17,10 @@ const Map<String, String> kGuideSections = {
 
 ClipForge is the owner's video editor (Windows, Mac, Android). On a computer
 the `clipforge` tools change the same project files the app opens, so the
-owner sees your work when they open the project in ClipForge.
+owner sees your work when they open the project in ClipForge. It also has a
+**Photos page** (Windows and Mac) for choosing and editing photos: the
+photo tools are at the end of section "tools", the way to work in "Edit
+photos" of section "recipes".
 
 This guide lives inside the `clipforge` tools themselves (`get_guide`), so
 it always matches the version of ClipForge that is installed. This is the
@@ -119,6 +122,9 @@ tools then refuse with "is open in the ClipForge app".
 - Reading (`get_project`), dry runs and exporting work on an open project.
   An export of an open project uses its last saved state; say so.
 - When you are done: "Open the project in ClipForge to see the result."
+- The Photos page is the same: `edit_photos`, `mark_photos` and
+  `undo_photo_change` refuse while it is open. Back to the home screen, then
+  repeat the call.
 
 ## Their files are never deleted
 
@@ -266,7 +272,10 @@ sets every track that is not speech and shows all / some / none.
 - Uploading or posting to YouTube, Instagram, TikTok or anywhere else,
   and anything that needs their account: ClipForge makes the files and
   the text, the owner posts them.
-- Seeing the picture (see above). "Find the funniest part" works from what
+- Photos: putting in another sky, Nikon RAW files of the "High Efficiency"
+  kind, names of people (you cannot see them), moving rejected photos to
+  the Recycle Bin (only the owner can, in the app).
+- Seeing the picture of a video (see above). "Find the funniest part" works from what
   is SAID; see "Find the best shorts in a long video" in
   `get_guide` section "recipes".
 
@@ -635,10 +644,28 @@ false`. Music keeps its place: say so when the project has music.
 4. They like it: the same for the others with `copy_from` (light and color
    only), all in one call. Look at two or three of them: other light may
    need other values.
-5. A crop, `parts` and `spots` belong to one photo; do them one by one.
+5. A crop, `parts`, `spots` and `copies` belong to one photo; do them one
+   by one.
    Never cut off heads, hands or feet.
 6. Not right? `undo_photo_change` with the name of your step.
 7. `save_photos` only when they ask for files; ask where to.
+
+Common wishes (values to start from, then look):
+
+- "The sky is too bright": `parts` "sky", exposure -0.5, highlights -30.
+- "Greener grass": `parts` "grass", saturation 20, temperature -5. "Whiter
+  snow": `parts` "snow", exposure 0.3, temperature -10.
+- "Blur the background": `parts` "background" with a `box` around the
+  person, blur 40.
+- "Brighten the face": `parts` "circle" over the face, exposure 0.3, shadows 15.
+- "Take that away": `spots` with `rebuild: true`, a little larger than the thing.
+  It works best on calm places (grass, sky, wall). Look at the result with
+  a larger `side` and say so when a trace is left.
+- "Put it in twice" / "move it": `copies`; to move, also `spots` on the old
+  place, both in one call.
+- "One photo from the dark and the bright ones": `save_photos` with `hdr`.
+
+You see a small copy only. For fine edges ask the owner to look in the app.
 
 Choosing for them: propose the best few with a reason and mark them with
 `mark_photos` (a label like "Claude's picks"), so that they decide. Set
@@ -650,12 +677,14 @@ Choosing for them: propose the best few with a reason and mark them with
 at the end of the video (`photo_duration_ms`, usual 3000 to 4000).
 `move_clip` puts them in place. To give the video clips the mood of an edited
 photo: `set_clip_properties` with `look_from_photo` (as close as the clip's
-four color sliders come), dry run first.
+four color sliders come), dry run first. Only for
+the video clips, one `clip_id` at a time: the photos have their edits already.
 ''',
   'tools': r'''
 # ClipForge tools
 
-All 80 tools of the `clipforge` MCP server (ClipForge 1.18). A test in the
+All 80 tools of the `clipforge` MCP server (74 for video, 6 for photos: see
+"Photos" at the end). A test in the
 ClipForge repository fails when a tool is missing from this file.
 
 General rules:
@@ -735,7 +764,10 @@ General rules:
   bigger than it (fill, zoom). Position does nothing with "fit" and no zoom.
 - Colour: `brightness`, `contrast`, `saturation`, `filter` ("warm", "cool",
   "black_and_white", "vintage", "vivid", "none"), `warmth` (-1 cooler .. 1
-  warmer).
+  warmer). `look_from_photo` (path of a photo edited on the Photos page)
+  sets brightness, contrast, saturation and warmth as close to that
+  photo's light and color as they come; run it with `dry_run` first. For
+  video clips only: photos put in with `save_photos` have their edits already.
 - Fades and transition: `fade_in_ms` / `fade_out_ms` (this clip's picture
   and own sound, from / to black; the way to start the first clip from
   black), `transition` INTO this clip ("none", "crossfade", "fadeBlack",
@@ -986,16 +1018,59 @@ The Photos page of ClipForge: choosing and editing photos (JPEG and Nikon
 RAW). These tools use the same marks and edits as the page, so the owner
 sees and can undo everything there. A photo file is never changed, moved or
 deleted, and no tool could. Only folders the owner opened on the Photos page
-can be used. The page must be closed for changes, not for looking.
+can be used. The Photos page must be closed for `edit_photos`,
+`mark_photos` and `undo_photo_change`, not for listing, looking and saving.
 
 | Tool | What it does | Arguments worth knowing |
 |---|---|---|
 | `list_photos` | Without `folder`: the folders opened on the Photos page. With it: the photos, their stars, color, labels, albums, keywords and edits. | `folder`, `inside`, `min_stars`, `color`, `label`, `album`, `keyword`, `edited`, `rejected`, `offset` / `limit` |
 | `look_at_photos` | Shows YOU small copies of up to 6 photos as edited now. They become part of the conversation: only photos the owner asked about. | `paths`, `before`, `side` |
-| `edit_photos` | Edits one photo or many the same way as one undo step, and shows the first before and after. | `adjust` (sliders, absolute), `crop_shape` / `crop_box`, `turn`, `angle`, `auto_level`, `parts` (sky, subject, background, circle, gradient), `spots`, `copy_from`, `edit_file` ("raw" / "jpeg"), `reset` |
+| `edit_photos` | Edits one photo or many the same way as one undo step, and shows the first before and after. | `adjust` (sliders, absolute), `crop_shape` / `crop_box`, `turn`, `angle`, `auto_level`, `parts`, `clear_parts`, `spots`, `copies`, `clear_spots`, `copy_from`, `edit_file` ("raw" / "jpeg"), `reset`, `show`. See below. |
 | `mark_photos` | Stars, color, rejected or not, labels, albums, keywords, as one undo step. | `stars`, `color`, `rejected`, `add_labels`, `add_albums`, `add_keywords`; the same with "remove" |
 | `undo_photo_change` | Takes back the last step on the Photos page, or brings it back. The last step can be the owner's own: pass `expected`. | `expected`, `redo` |
 | `save_photos` | New JPEG files with the edits, never over a file and never among the originals; or straight into a video project. | `to_folder`, `size` ("social" 2048 pixels, "full"), `hdr` (2 to 9 photos of one scene, darker and brighter, become one), `project_id`, `photo_duration_ms` |
+
+Rules that are easy to get wrong:
+
+- Places (`crop_box`, `box`, `from`, `to`, `x` / `y`) are fractions 0..1 from
+  the left and the top of the picture as `look_at_photos` shows it now, with
+  its crop. Look first, then give places.
+- `adjust`: `shadows`, `saturation`, `clarity`, `exposure` (-5..5), `contrast`,
+  `highlights`, `whites`, `blacks`, `temperature`, `tint`, `vibrance`,
+  `texture`, `dehaze`; all but exposure -100..100. Absolute, not added.
+- `parts`, each `{kind, adjust, name?, invert?}` and its place:
+  - "sky", "grass", "snow": found by itself, no place needed;
+  - "subject" and "background": `box` around the person or thing, a little
+    larger than it;
+  - "circle": fills `box`; "gradient": full at `from`, gone at `to`.
+  - Only in a part: `sharpness` and `blur`.
+  - When nothing was found the answer has a NOTE: read it, do not report it
+    as done. Trees can come along with grass, white walls and bright roads
+    with snow: look at the result. You cannot paint; the owner corrects an
+    edge with the brush (Parts, then Paint more or Erase).
+- `spots`, each `{x, y, size?, rebuild?}`: `size` is the WIDTH, a fraction of the
+  long side (0.02 when left out, at most 0.2), a little larger than the
+  thing. `rebuild: true` for more than a small spot.
+- `copies`, each `{box, to, blend?}`: the thing in `box` is seen once more with
+  its middle at `to`. What is right around it comes along, so grass on grass,
+  snow on snow. `blend: true` takes on the light of the new place.
+- To MOVE a thing: `copies`, and in the same call `spots` with `rebuild` over
+  the old place (several next to each other when it is long).
+- Parts, spots and copies are ADDED to those that are there. `clear_parts`
+  takes all parts away first, `clear_spots` all spots and copies: also the
+  owner's own, so ask before you use them on a photo the owner edited.
+- One call is one undo step. Its name is `step` in the answer ("Edit by
+  Claude", "Edit by Claude (2 photos)", "Marks by Claude"); pass exactly that
+  as `expected` to `undo_photo_change`.
+- A copy brings the edge of its old place along: draw its `box` close around
+  the thing.
+- Edits belong to the file they were made on. With a RAW and a JPEG,
+  `edited_file` in `list_photos` says when the RAW is the one that is edited.
+- `hdr` starts from the originals: edits of the photos are not in it, and
+  the tool has no sliders for it. For sliders the owner uses Edits > HDR in
+  the app.
+- Not here: names of people (you cannot see them), moving photos to the
+  Recycle Bin, brush strokes. The owner does those in the app.
 ''',
   'troubleshooting': r'''
 # When something does not work
@@ -1066,6 +1141,28 @@ clears itself about 3 minutes after the app stopped; try again then.
 
 Something else (the app) saved the project in between. `get_project` again,
 then redo the edit. Never force it.
+
+## Photos
+
+- **"Nobody has used the Photos page…"** or **"… is not in a folder that was
+  opened on the Photos page"**: the owner opens that folder once: home
+  screen > Photos > Open folder, then back to the home screen. (No Photos
+  button there: Settings > Photos page. It is on Windows and Mac only.)
+- **"The Photos page is open in ClipForge"**: they go back to the home
+  screen; then repeat the same call.
+- **"This helper cannot show or edit photos"**: start ClipForge once on this
+  computer, then close and open Claude again.
+- **A folder "cannot be opened"**: it was moved, or its drive is not
+  connected. In the app, a click on "Not there. Where is it now?" shows the
+  new place.
+- **A RAW photo "was left out"**: this kind of Nikon RAW (High Efficiency)
+  cannot be edited. Use the JPEG (`edit_file` "jpeg"), when there is one.
+- **"It was edited as RAW; that file is gone"**: the edits are kept and come
+  back with the file. Do not redo them on the JPEG without asking.
+- **`undo_photo_change` says the last step has another name**: the owner did
+  something after you. Ask before you take that back.
+- **`save_photos` refuses a folder "with original photos"**: name another
+  folder; new files never go among the originals.
 
 ## No projects found, or the wrong ones
 

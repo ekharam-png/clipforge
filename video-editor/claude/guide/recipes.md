@@ -342,10 +342,28 @@ false`. Music keeps its place: say so when the project has music.
 4. They like it: the same for the others with `copy_from` (light and color
    only), all in one call. Look at two or three of them: other light may
    need other values.
-5. A crop, `parts` and `spots` belong to one photo; do them one by one.
+5. A crop, `parts`, `spots` and `copies` belong to one photo; do them one
+   by one.
    Never cut off heads, hands or feet.
 6. Not right? `undo_photo_change` with the name of your step.
 7. `save_photos` only when they ask for files; ask where to.
+
+Common wishes (values to start from, then look):
+
+- "The sky is too bright": `parts` "sky", exposure -0.5, highlights -30.
+- "Greener grass": `parts` "grass", saturation 20, temperature -5. "Whiter
+  snow": `parts` "snow", exposure 0.3, temperature -10.
+- "Blur the background": `parts` "background" with a `box` around the
+  person, blur 40.
+- "Brighten the face": `parts` "circle" over the face, exposure 0.3, shadows 15.
+- "Take that away": `spots` with `rebuild: true`, a little larger than the thing.
+  It works best on calm places (grass, sky, wall). Look at the result with
+  a larger `side` and say so when a trace is left.
+- "Put it in twice" / "move it": `copies`; to move, also `spots` on the old
+  place, both in one call.
+- "One photo from the dark and the bright ones": `save_photos` with `hdr`.
+
+You see a small copy only. For fine edges ask the owner to look in the app.
 
 Choosing for them: propose the best few with a reason and mark them with
 `mark_photos` (a label like "Claude's picks"), so that they decide. Set
@@ -357,4 +375,5 @@ Choosing for them: propose the best few with a reason and mark them with
 at the end of the video (`photo_duration_ms`, usual 3000 to 4000).
 `move_clip` puts them in place. To give the video clips the mood of an edited
 photo: `set_clip_properties` with `look_from_photo` (as close as the clip's
-four color sliders come), dry run first.
+four color sliders come), dry run first. Only for
+the video clips, one `clip_id` at a time: the photos have their edits already.

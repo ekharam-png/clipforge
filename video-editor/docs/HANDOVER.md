@@ -2316,7 +2316,7 @@ so neither class could show.
   remove list with non-ASCII paths in the cmd script (CI uses ASCII
   there); the 15 s wait on a slow PC with a scanner.
 
-## Photos, phase 1 (branch `photos-phase-1`, 24 Dec 2026, not released)
+## Photos, phase 1 (branch `photos-phase-1`, 24 Dec 2026; in main since 25 Dec, no official release)
 
 The owner photographs people, comes home with about 400 pictures (JPEG,
 sometimes NEF of the same picture) and wants to stop paying for Lightroom.
@@ -2429,7 +2429,7 @@ again. Nobody has looked at the screenshots made on Windows and the Mac;
 those looked at came from Linux, also at both window
 sizes (`PHOTOS_SIZE=1028x749`, `1024x642`).
 
-## Photos, phase 2 (branch `photos-phase-2`, 24 Dec 2026, not released)
+## Photos, phase 2 (branch `photos-phase-2`, 24 Dec 2026; in main since 25 Dec, no official release)
 
 Editing the JPEGs: light, color, crop, the same edits on many photos, saving
 new JPEGs in two sizes. The owner rules of phase 1 hold. Not built, on
@@ -4553,3 +4553,19 @@ object, gradient, change sky, snow or grass".
 - Test builds are refused from main on purpose: start them from a branch.
 - Before an official release: the owner's hand test on Windows and a Mac, a new
   version number (still 1.18.0), its release notes and what's-new text.
+
+## Texts and the Claude test for build 162 (25 Dec 2026)
+
+- **What's new without a version number.** `CHANGELOG.md` starts with "## Next version (now in
+  the test builds)". Only the app shows it (`nextVersion` in `lib/ui/help/whats_new.dart`); the
+  website, the release notes, "Read me first" and the card after an update read numbered versions
+  only. For a release: give that heading the number and the date, take the "since test build 158"
+  points out, bump `pubspec.yaml`, and change "test" in the Photos table of `docs/FEATURES.md` and
+  the words "test builds" in both READMEs. The switch in Settings still says "(being tested)".
+- **Build 162 was made before these texts.** Its Help is right about the photos, but its What's new
+  and the guide inside its Claude helper are the old ones. The next build has the new ones.
+- **`docs/testing/claude-control-test-7.md`**: all 80 tools; section P is the photos, A to L are
+  test 6. Section P was tried with the real helper on Linux with public sample photos (P2, P19 and
+  the export in P18 need the app or a person and were not). NOT yet run on the owner's computer.
+- Give `look_from_photo` only to video clips: photos put in a video have their edits already, so
+  with `clip_id` "all" they get them twice.

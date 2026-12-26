@@ -1,6 +1,7 @@
 # ClipForge tools
 
-All 80 tools of the `clipforge` MCP server (ClipForge 1.18). A test in the
+All 80 tools of the `clipforge` MCP server (74 for video, 6 for photos: see
+"Photos" at the end). A test in the
 ClipForge repository fails when a tool is missing from this file.
 
 General rules:
@@ -80,7 +81,10 @@ General rules:
   bigger than it (fill, zoom). Position does nothing with "fit" and no zoom.
 - Colour: `brightness`, `contrast`, `saturation`, `filter` ("warm", "cool",
   "black_and_white", "vintage", "vivid", "none"), `warmth` (-1 cooler .. 1
-  warmer).
+  warmer). `look_from_photo` (path of a photo edited on the Photos page)
+  sets brightness, contrast, saturation and warmth as close to that
+  photo's light and color as they come; run it with `dry_run` first. For
+  video clips only: photos put in with `save_photos` have their edits already.
 - Fades and transition: `fade_in_ms` / `fade_out_ms` (this clip's picture
   and own sound, from / to black; the way to start the first clip from
   black), `transition` INTO this clip ("none", "crossfade", "fadeBlack",
@@ -331,13 +335,56 @@ The Photos page of ClipForge: choosing and editing photos (JPEG and Nikon
 RAW). These tools use the same marks and edits as the page, so the owner
 sees and can undo everything there. A photo file is never changed, moved or
 deleted, and no tool could. Only folders the owner opened on the Photos page
-can be used. The page must be closed for changes, not for looking.
+can be used. The Photos page must be closed for `edit_photos`,
+`mark_photos` and `undo_photo_change`, not for listing, looking and saving.
 
 | Tool | What it does | Arguments worth knowing |
 |---|---|---|
 | `list_photos` | Without `folder`: the folders opened on the Photos page. With it: the photos, their stars, color, labels, albums, keywords and edits. | `folder`, `inside`, `min_stars`, `color`, `label`, `album`, `keyword`, `edited`, `rejected`, `offset` / `limit` |
 | `look_at_photos` | Shows YOU small copies of up to 6 photos as edited now. They become part of the conversation: only photos the owner asked about. | `paths`, `before`, `side` |
-| `edit_photos` | Edits one photo or many the same way as one undo step, and shows the first before and after. | `adjust` (sliders, absolute), `crop_shape` / `crop_box`, `turn`, `angle`, `auto_level`, `parts` (sky, subject, background, circle, gradient), `spots`, `copy_from`, `edit_file` ("raw" / "jpeg"), `reset` |
+| `edit_photos` | Edits one photo or many the same way as one undo step, and shows the first before and after. | `adjust` (sliders, absolute), `crop_shape` / `crop_box`, `turn`, `angle`, `auto_level`, `parts`, `clear_parts`, `spots`, `copies`, `clear_spots`, `copy_from`, `edit_file` ("raw" / "jpeg"), `reset`, `show`. See below. |
 | `mark_photos` | Stars, color, rejected or not, labels, albums, keywords, as one undo step. | `stars`, `color`, `rejected`, `add_labels`, `add_albums`, `add_keywords`; the same with "remove" |
 | `undo_photo_change` | Takes back the last step on the Photos page, or brings it back. The last step can be the owner's own: pass `expected`. | `expected`, `redo` |
 | `save_photos` | New JPEG files with the edits, never over a file and never among the originals; or straight into a video project. | `to_folder`, `size` ("social" 2048 pixels, "full"), `hdr` (2 to 9 photos of one scene, darker and brighter, become one), `project_id`, `photo_duration_ms` |
+
+Rules that are easy to get wrong:
+
+- Places (`crop_box`, `box`, `from`, `to`, `x` / `y`) are fractions 0..1 from
+  the left and the top of the picture as `look_at_photos` shows it now, with
+  its crop. Look first, then give places.
+- `adjust`: `shadows`, `saturation`, `clarity`, `exposure` (-5..5), `contrast`,
+  `highlights`, `whites`, `blacks`, `temperature`, `tint`, `vibrance`,
+  `texture`, `dehaze`; all but exposure -100..100. Absolute, not added.
+- `parts`, each `{kind, adjust, name?, invert?}` and its place:
+  - "sky", "grass", "snow": found by itself, no place needed;
+  - "subject" and "background": `box` around the person or thing, a little
+    larger than it;
+  - "circle": fills `box`; "gradient": full at `from`, gone at `to`.
+  - Only in a part: `sharpness` and `blur`.
+  - When nothing was found the answer has a NOTE: read it, do not report it
+    as done. Trees can come along with grass, white walls and bright roads
+    with snow: look at the result. You cannot paint; the owner corrects an
+    edge with the brush (Parts, then Paint more or Erase).
+- `spots`, each `{x, y, size?, rebuild?}`: `size` is the WIDTH, a fraction of the
+  long side (0.02 when left out, at most 0.2), a little larger than the
+  thing. `rebuild: true` for more than a small spot.
+- `copies`, each `{box, to, blend?}`: the thing in `box` is seen once more with
+  its middle at `to`. What is right around it comes along, so grass on grass,
+  snow on snow. `blend: true` takes on the light of the new place.
+- To MOVE a thing: `copies`, and in the same call `spots` with `rebuild` over
+  the old place (several next to each other when it is long).
+- Parts, spots and copies are ADDED to those that are there. `clear_parts`
+  takes all parts away first, `clear_spots` all spots and copies: also the
+  owner's own, so ask before you use them on a photo the owner edited.
+- One call is one undo step. Its name is `step` in the answer ("Edit by
+  Claude", "Edit by Claude (2 photos)", "Marks by Claude"); pass exactly that
+  as `expected` to `undo_photo_change`.
+- A copy brings the edge of its old place along: draw its `box` close around
+  the thing.
+- Edits belong to the file they were made on. With a RAW and a JPEG,
+  `edited_file` in `list_photos` says when the RAW is the one that is edited.
+- `hdr` starts from the originals: edits of the photos are not in it, and
+  the tool has no sliders for it. For sliders the owner uses Edits > HDR in
+  the app.
+- Not here: names of people (you cannot see them), moving photos to the
+  Recycle Bin, brush strokes. The owner does those in the app.

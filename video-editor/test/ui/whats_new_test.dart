@@ -100,10 +100,34 @@ Plain.
         if (b.kind == HelpBlockKind.heading) b.text,
     ];
     expect(headings, [
+      ?nextVersion(changelog)?.title,
       for (final e in entries) '${e.version} – ${e.date}',
     ]);
     expect(article.plainBody.contains('**'), isFalse);
     expect(whatsNewArticle('nothing'), isNull);
+  });
+
+  test('what has no version yet comes first, and is no version', () {
+    const notes = '''
+# Title
+
+Intro.
+
+## Next version (now in the test builds)
+
+- Photos.
+
+## 2.0.0 – 1 December 2026
+
+- New thing.
+''';
+    expect(nextVersion(notes),
+        (title: 'Next version (now in the test builds)', body: '- Photos.'));
+    expect([for (final e in parseChangelog(notes)) e.version], ['2.0.0']);
+    expect(whatsNewArticle(notes)!.body,
+        startsWith('## Next version (now in the test builds)\n- Photos.'));
+    expect(nextVersion('## 2.0.0 – 1 December 2026\n\n- New.'), isNull);
+    expect(nextVersion('## Next version\n\n## 2.0.0 – 1 May 2026\n- A.'), isNull);
   });
 
   test('Help gets the article second, after Getting started', () {

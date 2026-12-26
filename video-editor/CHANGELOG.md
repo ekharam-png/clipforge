@@ -4,6 +4,32 @@ Newest first. The version you have is in Help > About ClipForge (and at the
 bottom of the project list). This file is also the "What's new" page in the
 app's Help.
 
+## Next version (now in the test builds)
+
+A page for photos: find the best pictures of a shoot, edit them, and put them in a video. For Windows and Mac. It has no version number yet; this is what test build 162 has.
+
+- **Photos** in the Start row of the project list opens a folder with your pictures (JPEG and Nikon RAW). Your photos stay where they are and are never changed. Nothing is uploaded. **Settings** > **Photos page (being tested)** turns the page off.
+- Choosing: small pictures, one large picture, two side by side with **Compare (C)**, and a RAW and JPEG of the same name as one photo. Stars, colors, reject, labels, albums and keywords, with a key or a button, on many photos at once. **Show** lists only the ones you want. Undo works also after ClipForge was closed.
+- Rejected photos stay until you say so. One button moves them to the Recycle Bin (the Trash on a Mac), after a question that shows how many photos and files. Where there is no Recycle Bin, nothing is moved.
+- Editing: shadows, saturation, clarity, exposure, contrast, highlights, whites, blacks, temperature, tint, vibrance, texture and dehaze; crop, straighten, turn. On the JPEG or on the Nikon RAW file. Copy the edits of one photo and paste them on many.
+- Parts of a photo with **Parts (M)**: the sky, grass, snow, a person or a thing, or what you paint, a gradient or a circle, each with its own sliders. Ready-made: **Softer skin**, **Whiter teeth**, **Brighter eyes** and **Blur the background**.
+- **Spots (H)** takes spots and things away. **Duplicate** puts a thing in twice; together they move a thing.
+- **Save as new JPEG…** makes new files for social media (2048 pixels) or in full size, in a folder you choose. No file is ever written over.
+- HDR: 2 to 9 photos of one scene, darker and brighter, become one new photo.
+- People: **Find faces…** looks for faces in a folder, only when you ask. You name a person once, then ClipForge shows the faces that look alike and you say yes or no. It all stays on your computer. It needs one more file (37 MB) that you download yourself; the page says how.
+- Photos and video together: **Put in a video…** puts the photos with their edits into a new video or one you have. In a video, **Look** > **Like photo** gives a clip the light and color of a photo, as close as it comes.
+- Claude has six new tools for photos: it can list, look at, edit, mark and save them, and take its last change back. Only in folders you opened on the Photos page, and it changes nothing while that page is open. When it looks at a photo, a small copy goes to Claude, like a picture you put into a chat. Claude cannot change, move or delete your photo files.
+- **Settings** > **Also offer test builds** (Windows and Mac): a test build updates to the next test build with the **Update** button.
+- Put right since test build 158, from a test by hand:
+  - A photo that is deleted, replaced or added while its folder is open is noticed within seconds, and before anything is marked, edited or saved.
+  - Marks and edits never go to another photo with the same name.
+  - Edits of a RAW file that is gone are not put on the JPEG by themselves; a button does it.
+  - Undo after moving photos to the Recycle Bin says that they are restored from there.
+  - **Stop** ends saving at once and leaves no half file.
+  - Closing ClipForge while it saves photos asks first.
+- New since test build 158: grass and snow as parts, and **Duplicate**. The circle of the brush now shows its true size.
+- Not possible yet: Nikon RAW files saved as "High Efficiency", another sky from a different photo, and photos on phones.
+
 ## 1.18.0 – 21 November 2026
 
 Fixes from a real test on a Mac, a side panel that folds away, and a project list with more on it.

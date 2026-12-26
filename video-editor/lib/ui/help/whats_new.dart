@@ -9,6 +9,11 @@
 //
 //   - What changed, in plain words. **Bold** only for the app's own labels.
 //
+// Before them there may be one section for what has no version number yet,
+// only in the test builds: "## Next version (now in the test builds)". The
+// app shows it; the website, the release notes and the card after an update
+// only know versions. For a release its heading becomes "## 1.19.0 – date".
+//
 // The section text uses the help body format (help_content.dart).
 
 import 'help_content.dart';
@@ -64,6 +69,16 @@ List<ChangelogEntry> parseChangelog(String source) {
   return entries;
 }
 
+/// What has no version number yet: heading and text of the "## Next version"
+/// section. Null when there is none.
+({String title, String body})? nextVersion(String source) {
+  final m = RegExp(r'^## (Next version\b.*)\n((?:(?!## ).*(?:\n|$))*)',
+          multiLine: true)
+      .firstMatch(source.replaceAll('\r\n', '\n'));
+  final body = m?[2]!.trim() ?? '';
+  return body.isEmpty ? null : (title: m![1]!.trim(), body: body);
+}
+
 /// The help article listing every version, newest first. Null when
 /// [changelog] has no version sections.
 HelpArticle? whatsNewArticle(String changelog, {String? currentVersion}) {
@@ -75,6 +90,12 @@ HelpArticle? whatsNewArticle(String changelog, {String? currentVersion}) {
       ..writeln('You have ClipForge $currentVersion. Help > **About ClipForge** '
           'shows the exact build; **Copy version info** copies it for a bug '
           'report.')
+      ..writeln();
+  }
+  if (nextVersion(changelog) case final next?) {
+    out
+      ..writeln('## ${next.title}')
+      ..writeln(next.body)
       ..writeln();
   }
   for (final e in entries) {

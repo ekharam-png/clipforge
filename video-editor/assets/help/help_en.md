@@ -37,6 +37,8 @@ On the project list, the three dots on a project give you **Rename**, **Duplicat
 - **Podcast**: for a recording with one sound file per speaker. ClipForge asks for the video first and then for the sound files, and lines them up with the video by their sound (see Voice recorded separately).
 - **Make a short**: choose one of your videos; it opens with **Make a short from here** (see Make a short).
 
+- **Photos** (Windows and Mac): choose and edit the pictures of a shoot (see Photos: choosing the best pictures).
+
 Under the row there is one tip, a new one each day. **Don't show tips** turns them off; **Settings** > **Show a tip on the project list** turns them back on. After an update a card says what is new in a few lines; **All release notes** opens the whole list. None of this comes from the internet.
 
 Want the quick tour again? Open Help (the **?** at the top) and tap **Show the tour**.
@@ -681,7 +683,7 @@ Since 1.8 the editor also draws much less while playing (titles and the picture 
 title: Keyboard shortcuts
 section: Computer
 keywords: keyboard, shortcuts, keys, hotkeys, in and out, mark in, mark out, i o, q w, escape, space, play, pause, ctrl z, cmd z, undo, redo, delete key, arrow keys, frame by frame, home, end, j k l, jkl, shuttle, in point, out point, duplicate, ctrl d, copy settings, paste settings, zoom, f1, quit, export
-related: menus, undo-and-saving, split, timeline, snapping, select-a-part
+related: menus, undo-and-saving, split, timeline, snapping, select-a-part, photos
 
 On a Mac use **Cmd** where this says Ctrl. Every shortcut is also in the menu bar at the top, next to its menu item (see **Menus**).
 
@@ -711,6 +713,14 @@ The shortcuts work wherever you last clicked: on the timeline, in the Text windo
 - **Ctrl+E**: export.
 - Hold **Alt** (Option on a Mac) while dragging on the timeline: no snapping for that drag.
 - **Shift** and drag on the time ruler: select a part. **Shift** and click: stretch the part to there.
+
+## On the Photos page
+- Arrow keys: the next or previous photo. **Enter**: one large photo, or back to all. **Esc**: one step back.
+- 1 to 5: stars, 0: no stars. X: reject, U: clear the reject.
+- C: compare two. Z: zoom. R: RAW and JPEG side by side. F5: look at the folder again.
+- E: edit. While editing: R crop, M parts, H spots, B before, [ and ] the size of the brush, O shows a part in red.
+- **Ctrl+C** and **Ctrl+V**: copy and paste the edits; **Ctrl+Shift+V**: with the crop. Ctrl+A: select all. Ctrl+S: save as new JPEG.
+- **Ctrl+Z** and **Ctrl+Y**: undo and redo.
 
 ## Everywhere
 - **F1** (Windows and Linux) or **Cmd+?** (Mac): this help.
@@ -843,8 +853,8 @@ There is no menu bar. With nothing selected the bar at the bottom has **Add**, *
 === settings
 title: Settings
 section: Getting started
-keywords: settings, preferences, options, configure, snapping, sound waves, smooth preview, text window position, graphics card, suggestions, updates, automatic update, claude, about, version, licences, where are the settings
-related: menus, suggestions, snapping, who-is-speaking, updates
+keywords: settings, preferences, options, configure, snapping, sound waves, smooth preview, text window position, graphics card, suggestions, updates, automatic update, claude, about, version, licences, where are the settings, photos
+related: menus, suggestions, snapping, who-is-speaking, updates, photos
 
 All the app's settings are on one page.
 
@@ -856,6 +866,7 @@ What is there:
 - **Editing**: **Snap to playhead and edges**, **Show sound waves**, on a computer **Show the side panel**, and on a phone **Smooth preview**. The first three are also in the **View** menu; it is the same switch.
 - **Text window** (computer): whether it opens at the right or below the picture.
 - **Export**: **Use graphics card (faster)**. It is remembered between exports; the switch in the Export window is the same one.
+- **Photos** (Windows and Mac): **Photos page (being tested)** shows or hides **Photos** in the Start row, and **Empty the small pictures** frees the space of the small copies (see Photos).
 - **Suggestions**: **Show suggestions**, **Show a tip on the project list**, and a button that brings back the ones you told not to show again.
 - **Updates**: **Check for updates automatically**, on Windows and the Mac **Also offer test builds** (see Updates), **Check now**, and which version you have.
 - **Claude** (computer): whether the helper for Claude is on this computer, and **Connect…**.
@@ -901,7 +912,7 @@ To turn all suggestions off, or to bring back the ones you hid: **Settings** > *
 title: Claude control (computer only)
 section: Computer
 keywords: claude, ai, assistant, mcp, claude desktop, claude code, edit with claude, ask claude, automation, chat
-related: connect-claude, claude-self-test, assistant, where-files-go, export
+related: connect-claude, claude-self-test, assistant, where-files-go, export, photos-claude
 
 On Windows and Mac you can ask Claude, the AI assistant, to edit your ClipForge projects in plain words. For example: "Cut the silences out of my Podcast project and export it upright."
 
@@ -916,6 +927,7 @@ Good to know:
 - Before a big change, such as removing silences, Claude can first tell you what it would do (how many cuts, how much time) without changing anything.
 - Give it full file locations, like C:\Users\me\Videos\clip.mp4.
 - Connecting Claude is done once: **Help** > **Connect to Claude…** (see "Connect Claude"). ClipForge keeps the connection up to date by itself after that.
+- It can also work on your photos, in the folders you opened on the Photos page (see Photos: let Claude look and edit).
 - To check that everything works, ask Claude to "run the ClipForge self-test".
 
 === mac-cant-open
@@ -1233,6 +1245,7 @@ Claude then makes a small sample video in a temporary folder and tries everythin
 It takes under a minute and ends with a list: PASS or FAIL for each check, with how long it took.
 
 - Your own projects and files are not used and not changed. The temporary folder is deleted at the end.
+- It checks the video tools. To try the photo tools, ask Claude to look at one of your photos (see Photos: let Claude look and edit).
 - A FAIL comes with a short reason. Most often FFmpeg is missing: "Claude control needs the free program FFmpeg on this Mac" (or PC), with the one line to install it. **Help** > **Connect to Claude…** shows the same, with **Copy the command**.
 - "What is the ClipForge status?" shows which version of the helper Claude is using and where it is.
 
