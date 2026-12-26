@@ -4,9 +4,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../mcp/environment.dart' show ffmpegInstallCommand, ffmpegNeededMessage;
+import '../../mcp/environment.dart'
+    show ffmpegInstallCommand, ffmpegNeededMessage, kFfmpegDownloadUrl;
 import '../../core/claude/connect.dart';
 import '../../core/claude/helper_install.dart';
+import '../about.dart' show openOutsidePage;
 import '../help/help_screen.dart';
 import '../services.dart';
 import '../theme.dart';
@@ -354,7 +356,9 @@ class _ConnectClaudeState extends ConsumerState<ConnectClaudeScreen> {
       children = [
         Text(
           'Claude can edit your ClipForge videos when you ask it in plain '
-          'words ("cut the pauses out of my podcast and add music"). '
+          'words ("cut the pauses out of my podcast and add music"). It can '
+          'also look at your photos, edit them, give them stars and save '
+          'them as new files, in folders you opened on the Photos page. '
           'Connect it once with the buttons below; after that ClipForge '
           'keeps the connection up to date by itself every time the app is '
           'updated.',
@@ -381,6 +385,13 @@ class _ConnectClaudeState extends ConsumerState<ConnectClaudeScreen> {
                         _copy(ffmpegInstallCommand(), 'The command was'),
                     icon: const Icon(Icons.copy, size: 18),
                     label: const Text('Copy the command'),
+                  ),
+                  TextButton.icon(
+                    key: const ValueKey('claude-ffmpeg-download'),
+                    onPressed: () =>
+                        openOutsidePage(context, kFfmpegDownloadUrl),
+                    icon: const Icon(Icons.open_in_new, size: 18),
+                    label: const Text('Download page'),
                   ),
                   TextButton.icon(
                     key: const ValueKey('claude-ffmpeg-recheck'),

@@ -33,7 +33,10 @@ String noBackendExplanation(String os) {
   final ffmpeg = switch (os) {
     'windows' => 'On Windows the simplest is FFmpeg: open PowerShell and '
         'run  winget install ffmpeg  (version 8 or newer; the usual build '
-        'includes speech recognition), then restart ClipForge.',
+        'includes speech recognition), then restart ClipForge. If Windows '
+        'does not know winget: get FFmpeg at '
+        'https://ffmpeg.org/download.html and unpack it so that ffmpeg.exe '
+        r'is in C:\ffmpeg\bin.',
     'macos' => 'On a Mac the simplest is Terminal:  brew install '
         'whisper-cpp  (or an FFmpeg 8 build that includes the whisper '
         'filter), then restart ClipForge.',

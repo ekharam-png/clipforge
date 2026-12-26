@@ -1238,6 +1238,7 @@ class ProjectEditor {
         sourceClipId: c.id,
         linked: true,
         quiet: c.quiet,
+        cameraMuted: c.muted,
       );
       final prev = i > 0 ? clips[i - 1].id : null;
       final placed = mirrorClip(p, i, base,
@@ -1260,7 +1261,9 @@ class ProjectEditor {
 
   /// Puts a separated sound back on its video clip: the sound clip is
   /// deleted and the clip plays its own sound again, with the sound clip's
-  /// volume, clean-up, voice focus, track and side. Returns false (changing
+  /// volume, clean-up, voice focus, track and side. A clip that was muted
+  /// before stays muted ([AudioClip.cameraMuted]): its voices play from
+  /// their own files. Returns false (changing
   /// nothing) when [audioId] is not a separated sound or its clip is gone.
   bool reattachSound(String audioId) {
     final p = _project;
@@ -1273,7 +1276,7 @@ class ProjectEditor {
         (p) => p.copyWith(
               tracks: p.soundTracks,
               clips: [...p.clips]..[i] = _normalizeAudioSource(c.copyWith(
-                  muted: false,
+                  muted: a.cameraMuted && c.muted,
                   volume: a.volume,
                   denoise: a.denoise,
                   voiceFocus: a.voiceFocus,

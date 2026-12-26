@@ -4282,7 +4282,8 @@ Not verified:
   (today: https + SHA-256 from the same release page); update for the
   Linux build; MCP prompts.
 - Searchable music library — built in 1.8 (Openverse); Jamendo direct needs a client_id.
-- Voiceover recording — no microphone in the build container.
+- Recording a voice-over with the microphone inside the app — no microphone in the
+  build container. (Adding a finished recording is built: Add > Voice recording….)
 - Saved (user-made) title styles and intro / outro templates (one-tap filters and built-in title styles exist since 1.7).
 - iPhone (needs $99/year Apple account), stickers, keyframes, green screen.
 - Camera-angle sync by sound for overlay items (see "Crop and position,
@@ -4569,3 +4570,26 @@ object, gradient, change sky, snow or grass".
   the export in P18 need the app or a person and were not). NOT yet run on the owner's computer.
 - Give `look_from_photo` only to video clips: photos put in a video have their edits already, so
   with `clip_id` "all" they get them twice.
+
+## Fixes after the hand test of build 162 (26 Dec 2026)
+
+On branch `claude/clever-hypatia-5vb5iv`; not merged, no test build published.
+
+- **Speed of a part** stays absolute (0.5x is 0.5x of the original, whatever the clip had). Only the
+  promise was wrong: `partLengthAtSpeed` tries the real edit on a scratch project and measures it.
+- **Put sound back**: `AudioClip.cameraMuted` (JSON only when true) remembers that the camera was
+  muted before or because of a separate voice. Older projects lack it: there the sound comes on.
+- **Tour from Help**: `HomeScreen._busy` stays true while a project just made is open, and a tour
+  asked for then was dropped. `_run` and `_openPhotos` look for a waiting tour when they end.
+- **Subject** (`select.rs`): a prior toward the middle of the box that fades round by round, holes
+  filled, far pieces dropped. **Grass**: a color model of the surest low, even green; roughness
+  counts less at the bottom, where single blades show. **Snow**: pieces that touch the sky more
+  than rock are clouds. **Sky edge**: `between_twigs` counts sky pixels in the edge cells.
+- Known: a subject can take a piece of the wall behind it; snow marks bright roads or white fur
+  where there is no snow; sky can take sunlit pale leaves; a large gap in a blurred tree stays
+  bright. The photo of the report (picsum p1027) could not be fetched here; a public-domain
+  close-up portrait was used and is not in the repository.
+- **Export guess**: a video counts by its own size on disk, a photo as nearly still
+  (`export_estimate.dart`). **Shorts**: a rest of a clip under 0.4 s is left out (`kSliverMs`).
+- FFmpeg advice names the download page for computers without winget
+  (`kFfmpegDownloadUrl`; opened only on a click). `C:\ffmpeg\bin` is a place the helper looks in.

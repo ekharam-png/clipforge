@@ -6,7 +6,7 @@ app's Help.
 
 ## Next version (now in the test builds)
 
-A page for photos: find the best pictures of a shoot, edit them, and put them in a video. For Windows and Mac. It has no version number yet; this is what test build 162 has.
+A page for photos: find the best pictures of a shoot, edit them, and put them in a video. For Windows and Mac. It has no version number yet. Test build 162 has all of it except the last list, which comes with the next build.
 
 - **Photos** in the Start row of the project list opens a folder with your pictures (JPEG and Nikon RAW). Your photos stay where they are and are never changed. Nothing is uploaded. **Settings** > **Photos page (being tested)** turns the page off.
 - Choosing: small pictures, one large picture, two side by side with **Compare (C)**, and a RAW and JPEG of the same name as one photo. Stars, colors, reject, labels, albums and keywords, with a key or a button, on many photos at once. **Show** lists only the ones you want. Undo works also after ClipForge was closed.
@@ -28,6 +28,17 @@ A page for photos: find the best pictures of a shoot, edit them, and put them in
   - **Stop** ends saving at once and leaves no half file.
   - Closing ClipForge while it saves photos asks first.
 - New since test build 158: grass and snow as parts, and **Duplicate**. The circle of the brush now shows its true size.
+- Put right since test build 162, from a test by hand:
+  - **Speed…** for a part of a video that already plays faster or slower promises the length the part really gets.
+  - **Blur the background** and picking a person: a face that fills the picture keeps its eyes and hair.
+  - **Put sound back** leaves the camera sound off when you had switched it off, so voices are not heard twice.
+  - **Show the tour** on the Help page works inside a new project too.
+  - Grass leaves the trees out, snow leaves white clouds out, and a darker sky no longer leaves a bright line above the trees.
+  - The headings in the side panel are whole on a small screen.
+  - A freeze frame is called "Freeze frame" instead of the name of its file.
+  - The guess of the file size before an export is closer when the picture is quiet.
+  - **Make a short from here…** no longer keeps a sliver of the clip before or after.
+  - "1 chapter" instead of "1 chapters", and a Hebrew title in the timeline has its exclamation mark on the right side.
 - Not possible yet: Nikon RAW files saved as "High Efficiency", another sky from a different photo, and photos on phones.
 
 ## 1.18.0 – 21 November 2026

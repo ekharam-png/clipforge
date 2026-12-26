@@ -41,7 +41,7 @@ On the project list, the three dots on a project give you **Rename**, **Duplicat
 
 Under the row there is one tip, a new one each day. **Don't show tips** turns them off; **Settings** > **Show a tip on the project list** turns them back on. After an update a card says what is new in a few lines; **All release notes** opens the whole list. None of this comes from the internet.
 
-Want the quick tour again? Open Help (the **?** at the top) and tap **Show the tour**.
+Want the quick tour again? Open Help (the **?** at the top) and tap **Show the tour**. The tour is on the project list: inside a project, ClipForge goes back there first.
 
 === importing
 title: Adding videos and photos
@@ -836,6 +836,8 @@ On a computer the menu bar has every command of the editor. On a Mac it is at th
 
 The shortcut of each item is shown next to it; where two keys do the same, both are shown (Windows and Linux). One thing moved in version 1.17: **I** and **O** now mark the start and end of a selected part, as in most editors; trimming the clip to the playhead is **Q** and **W**. Every other shortcut from earlier versions still works.
 
+**Photos** is in no menu: it is in the **Start** row of the project list, on Windows and the Mac.
+
 On the project list the editing items are grey and say "open a project first"; in a project **New project** and **Open project file…** say "go back to the projects first".
 
 ## Greyed-out items say why
@@ -1187,7 +1189,7 @@ section: Computer
 keywords: claude, connect, connection, disconnect, extension, mcpb, claude desktop, claude code, helper, mcp, install, setup, set up, skill, once, copy, command, terminal, restart claude, in use, running, test, microsoft store, light, status
 related: claude-control, claude-self-test, updates
 
-To let Claude edit your ClipForge projects, connect it once. Open **Help** > **Connect to Claude…** on your Windows PC or Mac.
+To let Claude edit your ClipForge projects and look at, edit, mark and save your photos, connect it once. Open **Help** > **Connect to Claude…** on your Windows PC or Mac.
 
 The page shows whether the Claude helper is installed (ClipForge puts it in place by itself every time it starts), and a row for each Claude program with a small light and one button.
 
@@ -1224,7 +1226,7 @@ If you connected Claude before version 1.12, press **Connect** once on this page
 Adding videos, finding silences and exporting through Claude need the free program FFmpeg installed on the computer. ClipForge itself does not need it (it has its own), but the Claude helper is a separate small program. When FFmpeg is missing, the page says so at the top, shows the one command that installs it and has **Copy the command**:
 
 - Mac: open Terminal and run "brew install ffmpeg" (this needs Homebrew from brew.sh).
-- Windows: open PowerShell and run "winget install ffmpeg".
+- Windows: open PowerShell and run "winget install ffmpeg". If Windows does not know winget, press **Download page** (ffmpeg.org/download.html), get FFmpeg there, and unpack it so that ffmpeg.exe and ffprobe.exe are in C:\ffmpeg\bin.
 
 Then quit and reopen Claude, and press **I installed it: check again** on the page.
 
@@ -1263,7 +1265,7 @@ ClipForge can turn what is said in a video into text, with the time of every wor
 
 ## What it needs
 
-ClipForge uses a speech program that is already on the computer and finds it by itself: FFmpeg (version 8 or newer, with its "whisper" filter), whisper.cpp, faster-whisper or OpenAI whisper. If none is there, the window says in plain words what to install. On Windows the simplest is FFmpeg: open PowerShell, run "winget install ffmpeg", then start ClipForge again.
+ClipForge uses a speech program that is already on the computer and finds it by itself: FFmpeg (version 8 or newer, with its "whisper" filter), whisper.cpp, faster-whisper or OpenAI whisper. If none is there, the window says in plain words what to install. On Windows the simplest is FFmpeg: open PowerShell, run "winget install ffmpeg", then start ClipForge again. If Windows does not know winget, get FFmpeg at ffmpeg.org/download.html and unpack it so that ffmpeg.exe is in C:\ffmpeg\bin.
 
 ## Language packs
 
@@ -1627,7 +1629,7 @@ section: Photos
 keywords: photo, photos, picture, pictures, foto, image, raw, nef, nikon, jpeg, jpg, lightroom, cull, culling, choose, select, pick, best, stars, rating, reject, color, label, album, keyword, tag, compare, side by side, shoot, recycle bin, trash
 related: photos-edit, photos-save, photos-marks, photos-rejects, photos-folders
 
-Photos helps you find the best pictures of a shoot. It is on Windows and Macs, and it is being tested: tap **Photos** in the **Start** row. If you do not need it, turn it off in **Settings** > **Photos page (being tested)**.
+Photos helps you find the best pictures of a shoot. It is on Windows and Macs, and it is being tested: tap **Photos** in the **Start** row of the project list. It is in no menu: inside a project, first go **Back to projects** (in the **File** menu). If you do not need it, turn it off in **Settings** > **Photos page (being tested)**.
 
 1. Tap **Open folder** and choose the folder with your photos.
 2. Go through them with the arrow keys. **Enter** or a double-click shows one large, **Esc** goes back to all of them.

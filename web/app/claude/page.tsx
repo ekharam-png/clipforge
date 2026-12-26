@@ -135,7 +135,9 @@ export default function Claude() {
                 <li>
                   <b>FFmpeg</b>, a free program Claude&rsquo;s helper uses to read and export videos. Windows: open{" "}
                   <b>Terminal</b> from the Start menu, type <code>winget install ffmpeg</code> and press Enter. Mac:{" "}
-                  <code>brew install ffmpeg</code> (needs Homebrew).
+                  <code>brew install ffmpeg</code> (needs Homebrew). If Windows does not know <code>winget</code>:
+                  download FFmpeg from <a href="https://ffmpeg.org/download.html">ffmpeg.org</a> and unpack it so that{" "}
+                  <code>ffmpeg.exe</code> and <code>ffprobe.exe</code> are in <code>C:\ffmpeg\bin</code>.
                 </li>
               </ul>
               <h3 style={{ marginTop: 18 }}>The steps</h3>

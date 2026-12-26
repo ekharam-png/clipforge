@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -91,14 +93,20 @@ class PanelSection extends ConsumerWidget {
                 },
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 11),
-                  child: Row(
+                  child: LayoutBuilder(builder: (context, box) => Row(
                     children: [
                       if (icon != null) ...[
                         Icon(icon, size: 20, color: AppColors.textDim),
                         const SizedBox(width: 12),
                       ],
-                      Flexible(
+                      // The heading gets the room it needs; what is set
+                      // there gets the rest.
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                            maxWidth: math.max(
+                                0, box.maxWidth - (icon == null ? 40 : 72))),
                         child: Text(title,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.titleSmall),
                       ),
@@ -117,19 +125,22 @@ class PanelSection extends ConsumerWidget {
                             ),
                           ),
                         ),
-                      const Spacer(),
-                      if (!open && summary.isNotEmpty)
-                        Flexible(
-                          child: Text(summary,
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 10),
+                          child: Text(open ? '' : summary,
+                              maxLines: 1,
+                              textAlign: TextAlign.end,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                   color: AppColors.textDim, fontSize: 13)),
                         ),
+                      ),
                       const SizedBox(width: 4),
                       Icon(open ? Icons.expand_less : Icons.expand_more,
                           size: 20, color: AppColors.textDim),
                     ],
-                  ),
+                  )),
                 ),
               ),
             ),

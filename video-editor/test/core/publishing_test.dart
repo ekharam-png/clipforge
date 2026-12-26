@@ -463,6 +463,29 @@ void main() {
           isFalse);
     });
 
+    test('a short keeps no sliver of another clip', () {
+      final p = project(clips: [
+        video('a', source: 10000),
+        video('b', source: 10000),
+        video('c', source: 10000),
+      ]);
+      expect(fileChanges(p), [10000, 20000]);
+      expect(withoutSlivers(p, 9850, 20150), (startMs: 10000, endMs: 20000));
+      // A real piece of a neighbour is wanted.
+      expect(withoutSlivers(p, 9000, 21000), (startMs: 9000, endMs: 21000));
+      final e = ProjectEditor(p);
+      expect(
+          buildShort(e, fromMs: 9850, toMs: 20150, newId: () => 'x').ok, isTrue);
+      expect(e.project.clips.map((c) => c.id), ['b']);
+      expect(e.project.durationMs, 10000);
+      // Moving out to a pause stops where another file begins.
+      final r = snapShortRange(10000, 20000,
+          pauses: const [(startMs: 8000, endMs: 9000), (startMs: 21000, endMs: 22000)],
+          cuts: fileChanges(p),
+          totalMs: 30000);
+      expect((r.fromMs, r.toMs), (10000, 20000));
+    });
+
     test('snapping moves outward to pauses and never into a word', () {
       const pauses = [
         (startMs: 0, endMs: 500),

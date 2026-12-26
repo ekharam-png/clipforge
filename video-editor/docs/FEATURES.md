@@ -35,9 +35,19 @@ Versions so far: 1.0.0, 1.1.0, 1.2.0, 1.3.0, 1.4.0, 1.5.0, 1.6.0, 1.7.0,
 
 ## Photos (in the test builds, no official release yet; Windows and Mac)
 
-Part of the main version since 25 December 2026 and in the public test build 162; it has no
-version number yet. "Since" is the test build a row came with ("test" = up to 158). On by default;
-Settings > Photos page (being tested) turns it off.
+Test build 162 has it (25 December 2026). That build still calls itself 1.18.0; the page gets its
+version number with the next release. "Since" is the test build a row came with ("test" = up to
+158). On by default; Settings > Photos page (being tested) turns it off.
+
+Built in seven phases, all done:
+
+1. Choosing: the page, RAW and JPEG as one photo, compare, stars and other marks, rejects.
+2. Editing: light, color, crop, copy and paste of edits, saving new JPEGs.
+3. Parts: sky, grass, snow, a subject, or what you paint, each with its own sliders.
+4. Spots and skin: taking things away, duplicating, ready-made skin, teeth and eyes.
+5. Faces and names: finding faces, naming people, showing one person.
+6. RAW: editing Nikon NEF files themselves.
+7. HDR: several photos of one scene, darker and brighter, as one.
 
 | Feature | Since | What it does |
 |---|---|---|
@@ -126,7 +136,7 @@ No new editing feature: the same commands, sorted so that they can be found. Eve
 
 | Feature | Since | Where | What it does |
 |---|---|---|---|
-| Menus by task | 1.15.0 | Computer | File, Edit, Add, Clip, Sound, Text and speech, View, Playback, Help. One tree for the macOS menu bar and the bar in the window on Windows and Linux. The full tree is in the README ("Where everything is") and in the "menus" help article. |
+| Menus by task | 1.15.0 | Computer | File, Edit, Add, Clip, Part (since 1.17.0), Sound, Text and speech, View, Playback, Help. One tree for the macOS menu bar and the bar in the window on Windows and Linux. The full tree is in the README ("Where everything is") and in the "menus" help article. |
 | Greyed-out items say why | 1.15.0 | Both | An item that cannot be used stays in place and its label (menus, context menu) or second line (phone sheets) or tooltip (panel buttons) gives the reason: "Fit music to video (select a music clip)". One source for menus, side panel, phone and context menu. |
 | Timeline context menu | 1.15.0 | Both | Right-click (computer) or hold (phone) a clip, sound, title or caption, overlay, marker or an empty place: the actions of that item. Holding and dragging a clip still moves it. |
 | Settings page | 1.15.0 | Both | One page: Editing (Snap to playhead and edges, Show sound waves, Smooth preview on phones), Text window position (computers), Export (Use graphics card, remembered), Suggestions, Updates (Check for updates automatically, Check now, version), Claude (computers), About (About, Copy version info, What's new, Licences). File > Settings… / Ctrl+comma; phones: the three dots on the project list and in a project. The View menu and the Export window use the same switches. |
@@ -392,7 +402,7 @@ From the roadmap in `docs/HANDOVER.md`; not built yet.
 - Signed and notarized Mac app, a signed Windows installer (the 1.14.1 installer is unsigned); updates for the Linux development build.
 - Transcript-based editing, then a local AI assistant (computers, experimental).
 - A separate personal "Publisher" helper that posts for the owner (on hold; see docs/HANDOVER.md). ClipForge itself will not upload or log in anywhere.
-- Voiceover recording.
+- Recording your voice with the microphone inside the app. (A recording you already have can be added and lined up today: Add > Voice recording….)
 - Saved title styles and intro / outro templates.
 - Skip back / forward 5 s buttons; zoom the preview; animated zoom and pan (Ken Burns).
 - Camera-angle sync by sound for overlay items; rounded picture-in-picture corners.

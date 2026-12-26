@@ -2285,7 +2285,13 @@ class ClipForgeTools {
           throw ToolError('The clip this sound came from is no longer in the '
               'project.');
         }
-        return _Done('The sound is back on clip ${audio.sourceClipId}.');
+        final clip = e.project.clips
+            .where((c) => c.id == audio.sourceClipId)
+            .firstOrNull;
+        return _Done('The sound is back on clip ${audio.sourceClipId}.'
+            '${clip?.muted ?? false ? ' The clip was muted before its sound '
+                'was separated, so it is muted again (set_clip_properties '
+                'muted false to hear it).' : ''}');
       }),
     ),
     ToolDef(

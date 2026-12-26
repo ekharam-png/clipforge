@@ -564,7 +564,15 @@ class VoiceProblem implements Exception {
                     ? c.copyWith(muted: true)
                     : c,
             ],
-      audio: [...p.audio, ...placed],
+      audio: [
+        for (final a in p.audio)
+          // The voice takes the camera's place, also when that sound was
+          // separated and is put back later.
+          a.isSeparated && a.path == mutedPath && !a.cameraMuted
+              ? a.copyWith(cameraMuted: true)
+              : a,
+        ...placed,
+      ],
     ),
     ids: [for (final m in placed) m.id],
     trackId: track,

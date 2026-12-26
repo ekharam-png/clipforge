@@ -465,7 +465,7 @@ exporting. One command does it:
 
 | Computer | What to do |
 | --- | --- |
-| Windows | Open **Terminal** (or PowerShell) from the Start menu, type `winget install ffmpeg` and press Enter. |
+| Windows | Open **Terminal** (or PowerShell) from the Start menu, type `winget install ffmpeg` and press Enter. If Windows does not know winget: download FFmpeg from <https://ffmpeg.org/download.html> and unpack it so that `ffmpeg.exe` and `ffprobe.exe` are in `C:\ffmpeg\bin`. |
 | Mac | Open **Terminal**, type `brew install ffmpeg` and press Enter. (This needs Homebrew; if the Mac says `brew` is not found, install it first from <https://brew.sh>.) |
 
 Then quit and reopen Claude. Without FFmpeg Claude can still rearrange, trim

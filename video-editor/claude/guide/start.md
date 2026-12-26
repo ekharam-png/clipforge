@@ -252,7 +252,8 @@ sets every track that is not speech and shows all / some / none.
 - AI music removal (separating a voice from music), lining up two CAMERAS
   by their sound (a separately recorded voice can be lined up:
   `add_voice`), stretching a voice that drifts, searching for music from
-  here, recording a voice-over, anything on the phone (the tools work on
+  here, recording a voice-over with the microphone (a finished recording can be
+  added: `add_voice`), anything on the phone (the tools work on
   the computer only).
 - Uploading or posting to YouTube, Instagram, TikTok or anywhere else,
   and anything that needs their account: ClipForge makes the files and

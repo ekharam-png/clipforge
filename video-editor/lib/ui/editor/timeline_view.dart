@@ -2004,6 +2004,8 @@ class _ClipBlock extends StatelessWidget {
                   child: Text(
                     missing ? 'Missing · $name' : name,
                     maxLines: 1,
+                    textDirection: textDirectionOf(name),
+                    textAlign: TextAlign.left,
                     softWrap: false,
                     overflow: TextOverflow.fade,
                     style: const TextStyle(fontSize: 11, color: Colors.white),
@@ -2270,6 +2272,8 @@ class _LaneBlock extends StatelessWidget {
                                   child: Text(
                                     label,
                                     maxLines: 1,
+                                    textDirection: textDirectionOf(label),
+                                    textAlign: TextAlign.left,
                                     softWrap: false,
                                     overflow: TextOverflow.fade,
                                     style: const TextStyle(
@@ -2299,6 +2303,8 @@ class _LaneBlock extends StatelessWidget {
                         child: Text(
                           label,
                           maxLines: 1,
+                          textDirection: textDirectionOf(label),
+                          textAlign: TextAlign.left,
                           softWrap: false,
                           overflow: TextOverflow.fade,
                           style: const TextStyle(

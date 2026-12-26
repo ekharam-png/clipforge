@@ -366,6 +366,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       if (mounted) setState(() => _busy = false);
     }
     await _reload();
+    // A project that was just made is open for as long as [action] runs: a
+    // tour asked for in it could not start before now.
+    _onTour();
   }
 
   Future<void> _open(String id,
@@ -401,6 +404,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final video = await Navigator.of(context).push(
         MaterialPageRoute<PhotosForVideo>(builder: (_) => const PhotosScreen()));
     if (video != null && mounted) await _open(video.projectId, drop: video.drop);
+    _onTour();
   }
 
   /// "Make a short" on the Start row: which video is it from? Then that

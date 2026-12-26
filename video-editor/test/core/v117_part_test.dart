@@ -629,6 +629,30 @@ void main() {
       expect(p.clips[1].outMs, 3000);
     });
 
+    test('the length it promises is the length it gets', () {
+      final e = ed(three(clips: [
+        video('a').copyWith(speed: 2),
+        video('b'),
+      ]).copyWith(audio: const [], titles: const [], markers: const []));
+      const part = TimelinePart(1000, 3000);
+      // The clip plays at 2x already: half speed is four times as long.
+      expect(partLengthAtSpeed(e.project, part, 0.5), 8000);
+      expect(partLengthAtSpeed(e.project, part, 2), 2000);
+      expect(partLengthAtSpeed(e.project, part, 1), 4000);
+      expect(e.history, isEmpty);
+      final r = e.speedPart(part, 0.5);
+      expect(r.part!.lengthMs, 8000);
+      // Across a cut: each clip from the speed it has.
+      final two = ed(three(clips: [
+        video('a').copyWith(speed: 2),
+        video('b'),
+      ]).copyWith(audio: const [], titles: const [], markers: const []));
+      const across = TimelinePart(4000, 6000);
+      final promised = partLengthAtSpeed(two.project, across, 0.5);
+      expect(promised, 6000);
+      expect(two.speedPart(across, 0.5).part!.lengthMs, promised);
+    });
+
     test('nothing to do: no step', () {
       final e = ed(three());
       expect(e.speedPart(const TimelinePart(12000, 14000), 1).problem,

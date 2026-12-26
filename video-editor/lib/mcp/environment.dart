@@ -309,6 +309,16 @@ String ffmpegInstallCommand([String? operatingSystem]) =>
       _ => 'sudo apt install ffmpeg',
     };
 
+/// Where FFmpeg can be downloaded by hand, for a computer without winget
+/// or Homebrew.
+const String kFfmpegDownloadUrl = 'https://ffmpeg.org/download.html';
+
+/// What to do on Windows where winget itself is missing (older Windows, or
+/// a computer managed by a company). The folder is one ClipForge looks in.
+const String kFfmpegWithoutWinget = 'If Windows says it does not know '
+    'winget: download FFmpeg from $kFfmpegDownloadUrl and unpack it so that '
+    r'ffmpeg.exe and ffprobe.exe are in C:\ffmpeg\bin';
+
 /// THE sentence for "the helper has no FFmpeg" (1.18): the same words on
 /// the Connect to Claude page, in the self-test and from every tool that
 /// reads media. The app itself carries its own FFmpeg; the helper is a
@@ -330,7 +340,8 @@ String ffmpegNeededMessage([String? operatingSystem]) {
   return 'Claude control needs the free program FFmpeg on $where: $how, '
       'then quit and reopen Claude. The ClipForge app itself works without '
       'it; only '
-      'Claude needs it, to read, render and export videos.';
+      'Claude needs it, to read, render and export videos.'
+      '${os == 'windows' ? ' $kFfmpegWithoutWinget.' : ''}';
 }
 
 /// One-line instruction for installing ffmpeg on [operatingSystem].
@@ -339,7 +350,7 @@ String ffmpegInstallHint([String? operatingSystem]) {
     case 'windows':
       return 'Install it by opening PowerShell (or Terminal) and running: '
           'winget install ffmpeg   — then close and reopen Claude so it '
-          'sees the new program.';
+          'sees the new program. $kFfmpegWithoutWinget.';
     case 'macos':
       return 'Install it by opening Terminal and running: brew install ffmpeg '
           '  (this needs Homebrew from https://brew.sh) — then quit and '

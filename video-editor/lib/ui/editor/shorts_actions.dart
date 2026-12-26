@@ -62,6 +62,7 @@ Span snapToPauses(EditorSession s, int fromMs, int toMs) {
   final r = snapShortRange(fromMs, toMs,
       pauses: pausesIn(s, spoken),
       words: [for (final x in spoken) (startMs: x.startMs, endMs: x.endMs)],
+      cuts: fileChanges(s.project),
       totalMs: s.project.durationMs);
   return (startMs: r.fromMs, endMs: r.toMs);
 }

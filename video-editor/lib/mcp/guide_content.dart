@@ -267,7 +267,8 @@ sets every track that is not speech and shows all / some / none.
 - AI music removal (separating a voice from music), lining up two CAMERAS
   by their sound (a separately recorded voice can be lined up:
   `add_voice`), stretching a voice that drifts, searching for music from
-  here, recording a voice-over, anything on the phone (the tools work on
+  here, recording a voice-over with the microphone (a finished recording can be
+  added: `add_voice`), anything on the phone (the tools work on
   the computer only).
 - Uploading or posting to YouTube, Instagram, TikTok or anywhere else,
   and anything that needs their account: ClipForge makes the files and
@@ -1126,7 +1127,10 @@ helper the next time Claude is started.
 ## "FFmpeg could not be found"
 
 `get_status` gives the one-line fix. Windows: `winget install ffmpeg` in
-Terminal; Mac: `brew install ffmpeg`. Then they must quit and reopen Claude.
+Terminal; where Windows does not know winget: download FFmpeg from
+https://ffmpeg.org/download.html and unpack it so that ffmpeg.exe and
+ffprobe.exe are in `C:\ffmpeg\bin`. Mac: `brew install ffmpeg`. Then they must
+quit and reopen Claude.
 Until then you can still rearrange, trim, title and change settings; adding
 files, finding silences, freeze frames and exporting need FFmpeg.
 
@@ -1236,7 +1240,8 @@ either; say so.
 itself (`get_status` lists what it found):
 
 - **FFmpeg 8 or newer with the whisper filter.** On Windows:
-  `winget install ffmpeg` in PowerShell, then restart Claude. This is the
+  `winget install ffmpeg` in PowerShell (no winget: see "FFmpeg could not be
+  found" above), then restart Claude. This is the
   simplest route and needs a language pack (below).
 - **whisper.cpp** (`whisper-cli`; on a Mac `brew install whisper-cpp`):
   times every word and keeps more "um"s. Uses the same language packs.

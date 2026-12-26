@@ -906,6 +906,9 @@ Future<void> showSpeedDialog(BuildContext context, EditorSession s) async {
   var speed = 0.5;
   bool? muteChoice;
   bool mute() => muteChoice ?? speed < 0.5;
+  final before = s.project;
+  final now0 = part.clampTo(before.durationMs).lengthMs;
+  final rows = s.partRows.value;
   final ok = await showDialog<bool>(
     context: context,
     builder: (dialog) => StatefulBuilder(
@@ -943,8 +946,9 @@ Future<void> showSpeedDialog(BuildContext context, EditorSession s) async {
               ),
               Text(
                   '${formatSpeed(speed)}: this part will take '
-                  '${formatLength((part.clampTo(s.project.durationMs).lengthMs / speed).round())} '
-                  '(now ${formatLength(part.clampTo(s.project.durationMs).lengthMs)}).',
+                  '${formatLength(partLengthAtSpeed(before, part, speed, rows: rows))} '
+                  '(now ${formatLength(now0)}'
+                  '${_speedNow(before, part)}).',
                   key: const ValueKey('part-speed-result'),
                   style: const TextStyle(fontSize: 12.5)),
               CheckboxListTile(
@@ -992,6 +996,18 @@ Future<void> showSpeedDialog(BuildContext context, EditorSession s) async {
               '${mute() ? ', without its own sound' : ''}. '
               'Music and other sound stayed as they were.',
       undo: r.problem == null ? s.editor.undo : null);
+}
+
+/// ", at 2x": how fast the video in [part] plays already; nothing at
+/// normal speed or where the clips differ.
+String _speedNow(Project p, TimelinePart part) {
+  final speeds = {
+    for (final x in clipsInPart(p, part))
+      if (x.clip.type == ClipType.video) x.clip.speed,
+  };
+  return speeds.length == 1 && speeds.single != 1
+      ? ', at ${formatSpeed(speeds.single)}'
+      : '';
 }
 
 /// The levels "Only when speaking" offers between a speaker's turns.

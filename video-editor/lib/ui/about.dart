@@ -172,7 +172,8 @@ class AboutClipForgeDialog extends ConsumerWidget {
             children: [
               Text('ClipForge ${info.version}', style: text.headlineSmall),
               const SizedBox(height: 4),
-              const Text('A video editor for your phone and computer.',
+              const Text('A video editor for your phone and computer. On '
+                  'Windows and Mac also for choosing and editing photos.',
                   style: dim),
               const SizedBox(height: 10),
               row('Build', info.buildNumber ?? 'unknown'),

@@ -15,6 +15,7 @@ import '../../core/model/project.dart';
 import '../../core/music/openverse.dart' show creditsText;
 import '../../core/publish/chapters.dart';
 import '../help/help_screen.dart';
+import '../format.dart';
 import '../theme.dart';
 
 /// Who speaks when, for chapters of a project without titles or captions.
@@ -126,9 +127,10 @@ class _PublishingNotesPanelState extends State<PublishingNotesPanel> {
         context: context,
         builder: (d) => AlertDialog(
           title: const Text('Replace the chapters?'),
-          content: Text('The ${parseChapters(_chapters.text).length} '
-              'chapters you have now are replaced by '
-              '${built.chapters.length} new ones. Undo brings them back.'),
+          content: Text('The chapters you have now '
+              '(${parseChapters(_chapters.text).length}) are replaced by '
+              '${countChapters(built.chapters.length)} made new. '
+              'Undo brings them back.'),
           actions: [
             TextButton(
                 onPressed: () => Navigator.of(d).pop(false),
@@ -146,12 +148,12 @@ class _PublishingNotesPanelState extends State<PublishingNotesPanel> {
       _chapters.text = formatChapters(built.chapters);
       _chapterNote = switch (built.source) {
         ChapterSource.titles =>
-          '${built.chapters.length} chapters from your titles.',
+          '${countChapters(built.chapters.length)} from your titles.',
         ChapterSource.captions =>
-          '${built.chapters.length} chapters from the captions, named by '
+          '${countChapters(built.chapters.length)} from the captions, named by '
               'the first words said. Give them better names.',
         ChapterSource.speakers =>
-          '${built.chapters.length} chapters from who is speaking. Give '
+          '${countChapters(built.chapters.length)} from who is speaking. Give '
               'them names.',
         ChapterSource.none => null,
       };
