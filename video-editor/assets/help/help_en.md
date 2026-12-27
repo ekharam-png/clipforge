@@ -1867,6 +1867,23 @@ The row **Mark this photo** at the bottom has the same marks as buttons, and als
 
 The line **Show only** at the top, with the funnel, filters by stars, color and by RAW or JPEG. It changes no marks. **Rejected: shown**, **Rejected: hidden** and **Rejected: only these** say what happens to the photos you rejected. A click on an album, a label or a keyword at the left shows only those photos of the open folder; a blue dot on a folded list says that it does. **Show all** clears everything.
 
+=== photos-keys
+title: Photos: keyboard shortcuts
+section: Photos
+keywords: keyboard, shortcut, shortcuts, keys, hotkeys, arrow keys, zoom, before, stars, reject, crop, undo
+related: photos, photos-marks, photos-edit
+
+The keys work with any keyboard language. On a Mac, Ctrl is Cmd.
+
+- Arrow keys: the next and the previous photo. Enter: one photo large, or back to all. Esc: back.
+- 1 to 5: stars. 0: no stars. X: reject. U: clear the reject.
+- E: edit, and back. B: before and after. R: crop. M: a part of the picture. H: spots.
+- C: compare two photos. Z: zoom in and out. Tab: the other photo while you compare.
+- R, with one large photo: show the RAW and the JPEG next to each other.
+- Ctrl+A: select all. Ctrl+C and Ctrl+V: copy and paste the edits.
+- Ctrl+S: save as a new JPEG. Ctrl+O: open a photo folder. F5: read the folder again.
+- Ctrl+Z: undo. Ctrl+Y: redo.
+
 === photos-rejects
 title: Photos: moving rejected photos to the Recycle Bin
 section: Photos

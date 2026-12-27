@@ -508,6 +508,8 @@ class Clip {
     String? path,
     int? inMs,
     int? outMs,
+    int? width,
+    int? height,
     double? volume,
     bool? muted,
     FitMode? fit,
@@ -539,8 +541,8 @@ class Clip {
         sourceDurationMs: sourceDurationMs,
         inMs: inMs ?? this.inMs,
         outMs: outMs ?? this.outMs,
-        width: width,
-        height: height,
+        width: width ?? this.width,
+        height: height ?? this.height,
         hasAudio: hasAudio ?? this.hasAudio,
         volume: volume ?? this.volume,
         muted: muted ?? this.muted,
@@ -1883,6 +1885,14 @@ class Project {
   final String id;
   final String name;
   final DateTime createdAt;
+
+  /// No clip, sound, title or overlay, and no text for publishing.
+  bool get hasNothing =>
+      clips.isEmpty &&
+      audio.isEmpty &&
+      titles.isEmpty &&
+      overlays.isEmpty &&
+      publishing.isEmpty;
   final DateTime updatedAt;
   final CanvasAspect aspect;
   final List<Clip> clips;

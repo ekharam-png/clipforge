@@ -174,7 +174,9 @@ class PhotoSession extends ChangeNotifier {
   }
 
   /// Opens [path] and shows its photos.
-  Future<void> openFolder(String path, {bool? subfolders}) async {
+  /// [remember]: it goes on the list of folders.
+  Future<void> openFolder(String path,
+      {bool? subfolders, bool remember = true}) async {
     final key = folderKey(path);
     final known =
         marker.folders.where((f) => folderKey(f.path) == key).firstOrNull;
@@ -189,7 +191,7 @@ class PhotoSession extends ChangeNotifier {
     }
     view = PhotoView.grid;
     await _scan();
-    if (folderProblem == null && !_disposed && identical(folder, next)) {
+    if (remember && folderProblem == null && !_disposed && identical(folder, next)) {
       marker.openedFolder(next);
     }
     unawaited(checkFolders());

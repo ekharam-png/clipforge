@@ -70,13 +70,7 @@ class FakeProjectStore implements ProjectStore {
       ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
     return [
       for (final p in sorted)
-        ProjectInfo(
-          id: p.id,
-          name: p.name,
-          updatedAt: p.updatedAt,
-          durationMs: p.durationMs,
-          thumbnailSourcePath: p.clips.isEmpty ? null : p.clips.first.path,
-        ),
+        ProjectInfo.of(p),
     ];
   }
 

@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:io' show Platform;
+import 'dart:io' show File, Platform;
 import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/gestures.dart' show GestureBinding;
@@ -9,19 +9,26 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:path/path.dart' as p;
+
 import '../../core/editor/autosave.dart';
 import '../../core/editor/editor_controller.dart';
 import '../../core/model/project.dart';
 import '../../core/storage/media_import.dart' show relinkProject;
 import '../../core/perf_log.dart';
 import '../../core/storage/project_lock.dart' show AppProjectLock;
-import '../../core/storage/project_store.dart' show freeProjectName;
+import '../../core/photos/photo_edit.dart' show PhotoEdit;
+import '../../core/storage/project_store.dart' show FileProjectStore, freeProjectName;
+import '../../media/photos/photo_sources.dart';
 import '../app_menu.dart';
 import '../app_prefs.dart';
 import '../format.dart';
 import '../feedback/feedback_screen.dart';
 import '../help/help_screen.dart';
 import '../help/tour.dart';
+import '../photos/photo_session.dart' show photosSupportedProvider;
+import '../photos/photo_to_video.dart';
+import '../photos/photos_screen.dart';
 import '../playback/media_kit_backend.dart' show MediaKitBackend;
 import '../playback/playback_controller.dart';
 import '../file_drop.dart';
@@ -53,13 +60,13 @@ import 'timeline_view.dart';
 import 'tools.dart';
 
 /// What the editor starts with when it was opened from the "Start" row
-/// of the project list (1.18).
+/// of the start page (1.18).
 enum EditorStart {
   /// Nothing special.
   none,
 
   /// "Podcast": the video first, then one sound file per speaker (the
-  /// existing Add media and Add voice recording, one after the other).
+  /// existing Add videos or photos and Add voice recording, one after the other).
   podcast,
 
   /// "Make a short": the "Make a short from here" window of this project.
@@ -83,7 +90,7 @@ class EditorScreen extends ConsumerStatefulWidget {
   /// tools here, and closes the editor when it ends.
   final bool tour;
 
-  /// Files dropped on the project list to start this project with; added
+  /// Files dropped on the start page to start this project with; added
   /// as soon as the project is open.
   final FileDrop? initialDrop;
 
@@ -165,12 +172,13 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
   }
 
   /// The tour moved on (sample project), or was asked for from Help or the
-  /// menu bar (any other project: it starts on the project list, so this
+  /// menu bar (any other project: it starts on the start page, so this
   /// editor saves and closes).
   void _onTour() {
     if (!mounted) return;
     if (!widget.tour) {
-      if (_tour.startRequested) _close();
+      // The Photos page over it leaves first (see [_photos]).
+      if (_tour.startRequested && !_inPhotos) _close();
       return;
     }
     final s = _session;
@@ -187,6 +195,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
     final first = s.project.clips.firstOrNull;
     switch (step.setup) {
       case TourSetup.none:
+      case TourSetup.allPhotos:
+      case TourSetup.editPhoto:
         break;
       case TourSetup.nothingSelected:
         s.clearSelection();
@@ -283,6 +293,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
             ref.read(appSettingsProvider).setSidePanel(on);
           },
           scaffold: () => _scaffoldKey.currentState,
+          openPhotoFolder: _openPhotoFolder,
+          editInPhotos: _editInPhotos,
         );
       _suggestions = SuggestionController(
         session: _session!,
@@ -312,6 +324,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
       final settings = ref.read(appSettingsProvider);
       _settings = settings;
       settings.addListener(_onSettings);
+      _checkPhotos(settings);
       log.track('open: settings', settings.load).then((_) => _onSettings(),
           onError: (Object _) {});
       final prefs = ref.read(appPrefsProvider);
@@ -346,7 +359,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
     }
   }
 
-  /// The "Start" row of the project list: Podcast and Make a short.
+  /// The "Start" row of the start page: Podcast and Make a short.
   Future<void> _startWith(EditorSession s, EditorStart start) async {
     final actions = EditorActions(s);
     if (start == EditorStart.short) {
@@ -501,7 +514,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
     );
   }
 
-  /// File > Back to projects. While a file is being read ("Adding
+  /// File > Back to the start page. While a file is being read ("Adding
   /// file…", which can be cancelled) it cancels that first and then goes
   /// back: on a Mac the menu bar stays usable above such a window, and in
   /// the 1.17 test nothing led out of a probe that never answered.
@@ -553,6 +566,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
     if (s == null || !mounted || s.isDisposed) return;
     final settings = ref.read(appSettingsProvider);
     if (!settings.loaded) return;
+    _checkPhotos(settings);
     if (s.snapping.value != settings.snapping) {
       s.snapping.value = settings.snapping;
     }
@@ -568,6 +582,87 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
     if (Platform.isAndroid || Platform.isIOS) {
       MediaKitBackend.smoothPreview = settings.smoothPreview;
     }
+  }
+
+  void _checkPhotos(AppSettings settings) {
+    final why = !ref.read(photosSupportedProvider)
+        ? 'on Windows and Mac only'
+        : settings.photos
+            ? null
+            : 'turned off in Settings';
+    if (_session?.photosWhyNot == why) return;
+    _session?.photosWhyNot = why;
+    _updateMenu();
+  }
+
+  // The Photos page over the editor --------------------------------------------
+
+  bool _inPhotos = false;
+
+  /// Shows [page] on top of this editor, which stays as it is: the
+  /// playhead and what is selected are the same afterwards.
+  Future<Object?> _photos(PhotosScreen page) async {
+    if (_inPhotos) return null;
+    _stopReverse();
+    _session?.playback.pause();
+    _inPhotos = true;
+    try {
+      return await Navigator.of(context)
+          .push(MaterialPageRoute<Object>(builder: (_) => page));
+    } finally {
+      _inPhotos = false;
+      if (mounted) {
+        _keys.requestFocus();
+        _onTour();
+      }
+    }
+  }
+
+  Future<void> _openPhotoFolder() async {
+    final path =
+        await ref.read(publishServiceProvider).chooseFolder(title: kChoosePhotoFolder);
+    if (path == null || !mounted) return;
+    final back = await _photos(PhotosScreen(folder: path, inVideo: true));
+    final s = _session;
+    if (back is! PhotosForVideo || s == null || s.isDisposed || !mounted) return;
+    if (back.projectId == s.project.id) {
+      await addDroppedFiles(context, s, back.drop);
+    } else {
+      await _openOther(back.projectId, drop: back.drop);
+    }
+  }
+
+  Future<void> _editInPhotos(Clip clip) async {
+    final s = _session;
+    if (s == null) return;
+    final path = clip.path;
+    if (!await File(path).exists()) {
+      _say('"${p.basename(path)}" is not there any more, so it cannot be edited.');
+      return;
+    }
+    final store = s.store;
+    if (store is! FileProjectStore || !mounted) return;
+    final source = await photoSourceOf(path);
+    if (!mounted) return;
+    final back = await _photos(PhotosScreen(
+        inVideo: true,
+        edit: PhotoOfVideo(
+            source?.path ?? path,
+            source?.edit ?? PhotoEdit.none,
+            p.join(store.rootPath, s.project.id, 'photos'))));
+    if (back is! EditedForVideo || s.isDisposed || !mounted) return;
+    s.editor.replacePhoto(path, back.path,
+        width: back.width, height: back.height);
+    s.playback.recheckFiles();
+    _say('The photo in the video has your edits now. Undo puts the old one '
+        'back.');
+  }
+
+  void _say(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
   }
 
   /// [action], run only while the editor itself is in front: the menu bar
@@ -917,7 +1012,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
     return ok;
   }
 
-  /// Back to the project list (back arrow, Android back button). Saves
+  /// Back to the start page (back arrow, Android back button). Saves
   /// first; when the save fails the user is told and stays, unless they
   /// choose to leave without the latest changes.
   Future<void> _close() async {
@@ -959,7 +1054,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
 
   /// Opens another project (a short that was just made) in place of this
   /// one: saves, lets go of this project, and replaces the page.
-  Future<void> _openOther(String projectId) async {
+  Future<void> _openOther(String projectId, {FileDrop? drop}) async {
     if (_closing || _askingToQuit || !mounted) return;
     _closing = true;
     try {
@@ -967,7 +1062,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
       if (!ok || !mounted) return;
       _lock?.release();
       await Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
-          builder: (_) => EditorScreen(projectId: projectId)));
+          builder: (_) => EditorScreen(projectId: projectId, initialDrop: drop)));
     } finally {
       _closing = false;
     }
@@ -977,7 +1072,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
     final name = await promptText(context,
         title: 'Rename project', initial: s.project.name);
     if (name == null || name.trim() == s.project.name) return;
-    // A name another project has gets " (2)" (as on the project list).
+    // A name another project has gets " (2)" (as on the start page).
     var given = name.trim();
     try {
       given = await freeProjectName(
@@ -1396,7 +1491,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
             openFeedback(context);
           } else {
             s.playback.pause();
-            openHelp(context);
+            openHelp(context, about: HelpAbout.videos);
           }
         });
       },
@@ -1449,8 +1544,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
     return AppBar(
       titleSpacing: 0,
       leading: IconButton(
-        tooltip: 'Back to projects',
-        icon: const Icon(Icons.arrow_back, semanticLabel: 'Back to projects'),
+        tooltip: 'Back to the start page',
+        icon: const Icon(Icons.arrow_back,
+            semanticLabel: 'Back to the start page'),
         onPressed: _close,
       ),
       title: ListenableBuilder(
@@ -1624,7 +1720,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
                         const Icon(Icons.help_outline, semanticLabel: 'Help'),
                     onPressed: () {
                       s.playback.pause();
-                      openHelp(context);
+                      openHelp(context, about: HelpAbout.videos);
                     },
                   ),
                 ),

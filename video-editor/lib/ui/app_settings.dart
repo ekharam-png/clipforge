@@ -20,7 +20,7 @@ const String kSuggestionsOffFlag = 'suggestionsOff';
 /// back on. Each one also has its own flag, `hint.<id>.off`.
 const String kHintsOffListText = 'hintsOff';
 
-/// [AppPrefs.flag] that turns the tips on the project list off (Settings >
+/// [AppPrefs.flag] that turns the tips on the start page off (Settings >
 /// Suggestions, and "Don't show tips" next to a tip).
 const String kTipsOffFlag = 'tipsOff';
 
@@ -61,6 +61,9 @@ const String kLastRunVersionText = 'lastRunVersion';
 /// unless it is there; Windows and Macs only.
 const String kPhotosOffFlag = 'photosOff';
 
+/// [AppPrefs.text]: see [AppSettings.recent].
+const String kRecentShownText = 'recentShown';
+
 /// `hint.<id>.off`: the suggestion [id] is never shown again.
 String hintOffFlag(String id) => 'hint.$id.off';
 
@@ -88,9 +91,10 @@ class AppSettings extends ChangeNotifier {
   bool _tips = true;
   bool _sidePanel = true;
   bool _photos = true;
+  String _recent = 'all';
   final Map<String, bool> _sections = {};
 
-  /// The Photos page is on the project list.
+  /// The Photos page is on the start page.
   bool get photos => _photos;
 
   Future<void> setPhotos(bool on) async {
@@ -106,7 +110,19 @@ class AppSettings extends ChangeNotifier {
     }
   }
 
-  /// One tip on the project list.
+  /// What the Recent list of the start page shows: all, videos, photos.
+  String get recent => _recent;
+
+  Future<void> setRecent(String shown) async {
+    if (_recent == shown) return;
+    _recent = shown;
+    notifyListeners();
+    try {
+      await prefs.setText(kRecentShownText, shown);
+    } catch (_) {}
+  }
+
+  /// One tip on the start page.
   bool get tips => _tips;
 
   /// The editor's side panel is shown (wide windows).
@@ -176,6 +192,7 @@ class AppSettings extends ChangeNotifier {
       _tips = !await prefs.flag(kTipsOffFlag);
       _sidePanel = !await prefs.flag(kSidePanelOffFlag);
       _photos = !await prefs.flag(kPhotosOffFlag);
+      _recent = await prefs.text(kRecentShownText) ?? 'all';
       for (final part
           in (await prefs.text(kPanelSectionsText) ?? '').split(',')) {
         final i = part.lastIndexOf('=');

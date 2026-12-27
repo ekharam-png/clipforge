@@ -1,17 +1,24 @@
 import 'dart:async';
-import 'dart:ui' show AppExitResponse;
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' show AppExitResponse, ImageDescriptor, ImmutableBuffer;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 
 import '../../core/photos/photo_edit.dart';
 import '../../core/photos/photo_filter.dart';
 import '../../core/photos/photo_library.dart';
 import '../../core/photos/photo_scan.dart';
 import '../../media/photos/photo_engine.dart';
+import '../../media/photos/photo_save.dart';
+import '../../media/photos/photo_sources.dart';
 import '../app_menu.dart' show MenuNode, appMenu;
 import '../help/help_screen.dart';
+import '../help/tour.dart';
+import '../help/tour_photos.dart' show kTourPhotosFolder;
 import '../publish_service.dart';
 import '../services.dart';
 import '../theme.dart';
@@ -31,12 +38,31 @@ import 'photo_to_video.dart';
 
 /// Memory for decoded pictures while the Photos page is open (the app's
 /// usual 100 MB hold only one or two large photos).
+const String kChoosePhotoFolder = 'Choose a folder with photos';
 const int kPhotoMemoryBytes = 500 * 1024 * 1024;
 
 /// The Photos page: choose the best pictures of a shoot (phase 1) and edit
 /// the JPEGs (phase 2).
+///
+/// It is left with a [PhotosForVideo] (photos were put in a video), an
+/// [EditedForVideo] ([edit] got other edits), or nothing.
 class PhotosScreen extends ConsumerStatefulWidget {
-  const PhotosScreen({super.key, this.onSharp});
+  const PhotosScreen(
+      {super.key, this.onSharp, this.folder, this.edit, this.inVideo = false,
+      this.tourDir});
+
+  /// The folder to open; null: the one of last time.
+  final String? folder;
+
+  /// "Edit in Photos": a photo of the open video.
+  final PhotoOfVideo? edit;
+
+  /// It was opened from a video, which waits behind it.
+  final bool inVideo;
+
+  /// The tour: a folder with sample photos and data of its own, so that
+  /// nothing of it stays.
+  final String? tourDir;
 
   /// Tests: a large picture is on the screen.
   final void Function(PhotoFile file)? onSharp;
@@ -67,9 +93,34 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
   Timer? _ahead;
   String? _aheadFor;
 
+  late final TourController _tour = ref.read(tourControllerProvider);
+  late final TourEditorHooks _tourHooks = TourEditorHooks(close: () async {
+    await session?.saver.flush();
+    if (mounted) _go();
+  });
+
+  /// A step of the tour here, or a tour was asked for: it starts on the
+  /// start page, so this one is left.
+  void _onTour() {
+    if (!mounted) return;
+    if (widget.tourDir == null) {
+      if (_tour.startRequested) _leave();
+      return;
+    }
+    final s = session, step = _tour.step;
+    if (s == null || s.photos.isEmpty || step == null || !step.inEditor) return;
+    if (step.setup == TourSetup.allPhotos && s.view != PhotoView.grid) {
+      s.showGrid();
+    } else if (step.setup == TourSetup.editPhoto && s.view != PhotoView.edit) {
+      s.showEdit();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    if (widget.tourDir != null) _tour.attachEditor(_tourHooks);
+    _tour.addListener(_onTour);
     _exit = AppLifecycleListener(
       onExitRequested: () async => await _mayClose() && await _readyToLeave()
           ? AppExitResponse.exit
@@ -96,9 +147,9 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
   Future<void> _open() async {
     try {
       final s = await PhotoSession.open(
-        dataDir: await ref.read(photoDataDirProvider)(),
-        cacheDir: await ref.read(photoCacheDirProvider)(),
-        facesDir: await ref.read(photoFacesDirProvider)(),
+        dataDir: _tourData('data') ?? await ref.read(photoDataDirProvider)(),
+        cacheDir: _tourData('cache') ?? await ref.read(photoCacheDirProvider)(),
+        facesDir: _tourData('faces') ?? await ref.read(photoFacesDirProvider)(),
         bin: ref.read(recycleBinProvider),
       );
       if (!mounted) {
@@ -112,6 +163,22 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
         session = s;
         _error = null;
       });
+      final asked = widget.folder;
+      final edit = widget.edit;
+      if (asked != null) return await s.openFolder(asked);
+      if (widget.tourDir case final dir?) {
+        await s.openFolder(p.join(dir, kTourPhotosFolder));
+        return _onTour();
+      }
+      if (edit != null) {
+        await s.openFolder(p.dirname(edit.path), remember: false);
+        if (!mounted) return;
+        final photo = _asked(s);
+        if (photo == null) {
+          return _say('"${p.basename(edit.path)}" is not there any more.');
+        }
+        return s.showEdit(photo);
+      }
       await s.checkFolders();
       // The folder of last time, when it is still there.
       final last = s.marker.folders.firstOrNull;
@@ -123,6 +190,16 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
       if (mounted) setState(() => _error = e);
     }
   }
+
+  String? _tourData(String name) =>
+      widget.tourDir == null ? null : p.join(widget.tourDir!, name);
+
+  /// The photo of the video that is edited.
+  Photo? _asked(PhotoSession s) => s.photos
+      .where((f) => f.files.any((x) => p.equals(x.path, widget.edit!.path)))
+      .firstOrNull;
+
+  String get _back => widget.inVideo ? 'Back to the video' : 'Back to the start page';
 
   void _changed() {
     if (!mounted) return;
@@ -146,6 +223,8 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
   @override
   void dispose() {
     appMenu.detachPhotos(this);
+    _tour.removeListener(_onTour);
+    _tour.detachEditor(_tourHooks);
     FocusManager.instance.removeListener(_keepKeys);
     _exit.dispose();
     _ahead?.cancel();
@@ -204,18 +283,65 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
   Future<void> _leave() async {
     if (_leaving) return;
     _leaving = true;
-    final ok = await _readyToLeave();
-    _leaving = false;
-    if (ok && mounted) _go();
+    try {
+      final (stay, edited) = await _editedForVideo();
+      if (!stay && await _readyToLeave() && mounted) _go(edited);
+    } finally {
+      _leaving = false;
+    }
+  }
+
+  /// "Edit in Photos": a new copy for the video when the photo has other
+  /// edits now than the one that is there. True: it was stopped, so stay.
+  Future<(bool, EditedForVideo?)> _editedForVideo() async {
+    final s = session, asked = widget.edit;
+    if (s == null || asked == null) return (false, null);
+    final photo = _asked(s);
+    if (photo == null || s.draft.value != null) return (false, null);
+    final edit = s.editsOf(photo);
+    if (jsonEncode(edit.toJson()) == jsonEncode(asked.madeWith.toJson())) {
+      return (false, null);
+    }
+    await Directory(asked.dir).create(recursive: true);
+    if (!mounted) return (true, null);
+    final result = await showDialog<SavedPhotos>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => SavingPhotos(
+            photos: [PhotoToSave(s.fileOf(photo), edit)],
+            dir: asked.dir,
+            size: PhotoSize.video,
+            idle: [s.engine]));
+    if (result == null || result.stopped || !mounted) return (true, null);
+    if (result.saved.isEmpty) {
+      await showDialog<void>(
+          context: context,
+          builder: (_) => SavedPhotosNote(
+              result: result, of: 1, system: ref.read(publishServiceProvider)));
+      return (false, null);
+    }
+    await notePhotoSources(asked.dir, result);
+    final file = result.saved.single;
+    final size = await _sizeOf(file);
+    return (false, EditedForVideo(file, size.$1, size.$2));
+  }
+
+  static Future<(int, int)> _sizeOf(String path) async {
+    final data = await ImmutableBuffer.fromFilePath(path);
+    final picture = await ImageDescriptor.encoded(data);
+    final size = (picture.width, picture.height);
+    picture.dispose();
+    data.dispose();
+    return size;
   }
 
   bool _gone = false;
 
-  /// Back to the start page; its own menus come back at once.
-  void _go([PhotosForVideo? video]) {
+  /// Back to where it was opened; the menus of that page come back at once.
+  void _go([Object? result]) {
     _gone = true;
     appMenu.detachPhotos(this);
-    Navigator.of(context).pop(video);
+    Navigator.of(context).pop(result);
   }
 
   void _say(String text) {
@@ -224,7 +350,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
 
   Future<void> _chooseFolder() async {
     final path = await ref.read(publishServiceProvider).chooseFolder(
-        title: 'Choose a folder with photos');
+        title: kChoosePhotoFolder);
     if (path != null) await session?.openFolder(path);
     _focus.requestFocus();
   }
@@ -381,7 +507,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
           ? _crop(false)
           : local
               ? _escapeLocal()
-              : grid
+              : grid || editing && widget.edit != null
               ? unawaited(_leave())
               : s.showGrid();
     } else if (logical == LogicalKeyboardKey.f5) {
@@ -556,7 +682,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
               },
               zoom: _toggleZoom,
               keywords: () => showKeywords(context, session!),
-            )))
+            ), back: _back))
           MenuNode.submenu(m.label, [for (final n in m.children!) _guarded(n)]),
       ]);
 
@@ -602,7 +728,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
                                 },
                                 child: const Text('Try again')))
                     : switch (s.view) {
-                        PhotoView.grid => _grid(s),
+                        PhotoView.grid => TourAnchor(id: TourIds.photosGrid, child: _grid(s)),
                         PhotoView.one => _one(s),
                         PhotoView.compare => _compare(s),
                         PhotoView.edit => _edit(s),
@@ -615,7 +741,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
               ? null
               : SafeArea(
                   top: false,
-                  child: PhotoMarkBar(
+                  child: TourAnchor(id: TourIds.photosMarks, child: PhotoMarkBar(
                       session: s,
                       onEdit: s.showEdit,
                       onSave: _save,
@@ -625,7 +751,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
                       // Over a large picture they are at the top: a second row
                       // here for some photos would make the picture jump.
                       trailing:
-                          s.view == PhotoView.grid ? _trailing(s) : const []),
+                          s.view == PhotoView.grid ? _trailing(s) : const [])),
                 ),
         ),
       ),
@@ -635,7 +761,10 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
   Widget _top(PhotoSession? s) {
     final folder = s?.folder;
     final m = s?.marker;
-    final grid = s == null || s.view == PhotoView.grid;
+    // "Edit in Photos" goes straight back to the video.
+    final grid = s == null || s.view == PhotoView.grid ||
+        widget.edit != null && s.view == PhotoView.edit;
+    final all_ = s == null || s.view == PhotoView.grid;
     final shown = s?.visible.length ?? 0, all = s?.photos.length ?? 0;
     return SizedBox(
       height: 52,
@@ -643,9 +772,9 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
         const SizedBox(width: 4),
         IconButton(
           key: const ValueKey('photos-back'),
-          tooltip: grid ? 'Back to the start page' : 'Back to all photos (Esc)',
+          tooltip: grid ? _back : 'Back to all photos (Esc)',
           icon: Icon(Icons.arrow_back,
-              semanticLabel: grid ? 'Back to the start page' : 'Back to all photos'),
+              semanticLabel: grid ? _back : 'Back to all photos'),
           onPressed: grid ? _leave : s.showGrid,
         ),
         const SizedBox(width: 4),
@@ -653,10 +782,10 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
           child: Row(children: [
         Flexible(
           child: Text(
-            grid
+            all_
                 ? folder == null
                     ? 'Photos'
-                    : folderName(folder.path)
+                    : 'Photos · ${folderName(folder.path)}'
                 : s.view == PhotoView.compare
                     ? 'Compare'
                     : s.current?.title ?? '',
@@ -683,7 +812,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
           ]),
         ),
         const SizedBox(width: 8),
-        if (!grid) ..._trailing(s),
+        if (!all_) ..._trailing(s),
         if (m != null) ...[
           IconButton(
             key: const ValueKey('photos-undo'),
@@ -697,7 +826,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
             icon: const Icon(Icons.redo, semanticLabel: 'Redo'),
             onPressed: m.canRedo ? s!.redo : null,
           ),
-          if (grid) ...[
+          if (all_) ...[
             const SizedBox(width: 8),
             if (folder != null) ...[
               Tooltip(
@@ -725,9 +854,18 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
               key: const ValueKey('photos-open-folder'),
               onPressed: _chooseFolder,
               icon: const Icon(Icons.folder_open, size: 18),
-              label: const Text('Open folder'),
+              label: const Text('Open photo folder'),
             ),
           ],
+        ],
+        if (widget.inVideo) ...[
+          const SizedBox(width: 8),
+          FilledButton.icon(
+            key: const ValueKey('photos-to-video'),
+            onPressed: _leave,
+            icon: const Icon(Icons.movie_outlined, size: 18),
+            label: const Text('Back to the video'),
+          ),
         ],
         IconButton(
           tooltip: 'Help',
@@ -796,7 +934,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
         FilledButton.icon(
             onPressed: _chooseFolder,
             icon: const Icon(Icons.folder_open, size: 18),
-            label: const Text('Open folder')),
+            label: const Text('Open photo folder')),
       );
     } else if (s.scanning && s.photos.isEmpty) {
       middle = const Center(child: CircularProgressIndicator());
@@ -939,7 +1077,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
       ),
       SizedBox(
         width: 272,
-        child: PhotoEditPanel(
+        child: TourAnchor(id: TourIds.photosPanel, child: PhotoEditPanel(
           key: ValueKey('edit-panel ${photo.id}'),
           session: s,
           photo: photo,
@@ -950,7 +1088,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
           onCropping: _crop,
           onSave: _save,
           onSay: _say,
-        ),
+        )),
       ),
     ]);
   }

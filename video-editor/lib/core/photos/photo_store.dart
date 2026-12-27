@@ -76,6 +76,23 @@ class PhotoStore {
     return LoadedPhotos(PhotoLibraryData.fresh(), damagedFile: damaged);
   }
 
+  /// The folders that were opened, the last one first: for the start page.
+  /// Only looks; nothing is put in order or written.
+  Future<List<PhotoFolder>> folders() async {
+    try {
+      final text = await file.readAsString();
+      Object? read() => (jsonDecode(text) as Map)['folders'];
+      final list =
+          text.length > 200000 ? await Isolate.run(read) : read();
+      return [
+        for (final f in list as List? ?? const [])
+          PhotoFolder.fromJson((f as Map).cast()),
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
   /// Null when [f] is damaged.
   Future<PhotoLibraryData?> _read(File f) async {
     final bytes = await f.readAsBytes();

@@ -17,7 +17,7 @@ import '../update/update_controller.dart';
 import '../update/update_ui.dart';
 
 // The ONE Settings page (1.15). Computers: File > Settings… (Ctrl/Cmd+,),
-// a window; phones: the three dots on the project list and the editor's
+// a window; phones: the three dots on the start page and the editor's
 // project menu, a page. Every switch here is the app's setting itself
 // (AppSettings over AppPrefs, and the update controller for the automatic
 // check), so the View menu and this page can never disagree.
@@ -252,7 +252,7 @@ class _SettingsBodyState extends ConsumerState<SettingsBody> {
               articleId: 'suggestions'),
           toggle(
               'settings-tips',
-              'Show a tip on the project list',
+              'Show a tip on the start page',
               'One line about something that is easy to miss, a new one '
                   'each day.',
               settings.tips,

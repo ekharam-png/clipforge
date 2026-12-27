@@ -82,7 +82,7 @@ const List<(String, String)> kWhatMovedPhone = [
   ('Add', 'One button at the bottom lists everything you can add'),
   ('Text', 'Has its own button at the bottom'),
   ('Shape, fades, notes, History', 'The three dots at the top of a project'),
-  ('Settings', 'One page: the three dots on the project list or in a '
+  ('Settings', 'One page: the three dots on the start page or in a '
       'project'),
   ('Sound waves, smooth preview', 'Settings > Editing'),
   ('More', 'Now grouped: Clip, Sound, Text'),

@@ -7,9 +7,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import '../../core/model/project.dart';
+import '../../core/photos/photo_edit.dart';
 import '../../core/storage/project_store.dart';
 import '../../media/photos/photo_engine.dart';
 import '../../media/photos/photo_save.dart';
+import '../../media/photos/photo_sources.dart';
 import '../format.dart';
 import '../publish_service.dart';
 import '../services.dart';
@@ -23,6 +25,27 @@ class PhotosForVideo {
   const PhotosForVideo(this.projectId, this.drop);
   final String projectId;
   final FileDrop drop;
+}
+
+/// "Edit in Photos": the photo of a video that is edited.
+class PhotoOfVideo {
+  const PhotoOfVideo(this.path, this.madeWith, this.dir);
+
+  /// The photo itself, not the copy in the video (when it is known).
+  final String path;
+
+  /// The edits the photo in the video has now.
+  final PhotoEdit madeWith;
+
+  /// Where the copy with the new edits goes.
+  final String dir;
+}
+
+/// The photo of the video with its new edits.
+class EditedForVideo {
+  const EditedForVideo(this.path, this.width, this.height);
+  final String path;
+  final int width, height;
 }
 
 /// Asks which video, and makes the copies. Null: nothing to open.
@@ -76,6 +99,7 @@ Future<PhotosForVideo?> photosToVideo(BuildContext context, PhotoSession s,
     if (to.project == null) await store.delete(id);
     return null;
   }
+  await notePhotoSources(dir.path, result);
   return PhotosForVideo(
       id, FileDrop(
           files: [for (final f in saved) DroppedFile(f)],

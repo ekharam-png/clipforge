@@ -1931,6 +1931,24 @@ class ProjectEditor {
         );
       });
 
+  /// Shows the photo [newPath] ([width] x [height]) wherever the photo
+  /// [oldPath] is: the same photo with other edits in it. One undo step.
+  void replacePhoto(String oldPath, String newPath,
+          {required int width, required int height}) =>
+      transaction(() {
+        Clip swap(Clip c) => c.type == ClipType.photo && c.path == oldPath
+            ? c.copyWith(path: newPath, width: width, height: height)
+            : c;
+        _edit((p) => oldPath == newPath
+            ? null
+            : p.copyWith(
+                clips: [for (final c in p.clips) swap(c)],
+                overlays: [
+                  for (final o in p.overlays) o.copyWith(clip: swap(o.clip)),
+                ],
+              ));
+      }, label: 'Edited a photo in Photos');
+
   /// Groups the edits made inside [body] into one undo step (used while
   /// dragging a trim handle or a slider).
   ///

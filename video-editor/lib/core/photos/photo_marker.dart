@@ -342,7 +342,9 @@ class PhotoMarker {
   void openedFolder(PhotoFolder folder) {
     final key = folderKey(folder.path);
     _folders = [
-      folder,
+      PhotoFolder(folder.path,
+          subfolders: folder.subfolders,
+          openedMs: DateTime.now().millisecondsSinceEpoch),
       for (final f in _folders)
         if (folderKey(f.path) != key) f,
     ].take(kPhotoRecentFolders).toList();

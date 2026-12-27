@@ -228,7 +228,7 @@ class ExportDialog extends StatefulWidget {
   final ValueChanged<PublishingNotes>? onNotes;
 
   /// "Make a copy in this shape": saves [variant] as a new project called
-  /// [name] in the project list and returns it. Null: shape copies exist
+  /// [name] on the start page and returns it. Null: shape copies exist
   /// only for the export.
   final Future<Project?> Function(Project variant, String name)? onKeepCopy;
 
@@ -292,7 +292,7 @@ class _ExportDialogState extends State<ExportDialog> {
   String? _textPath;
 
   /// What the finished file(s) were made for (upload pages, short-form
-  /// text), and shape copies that were added to the project list.
+  /// text), and shape copies that were added to the start page.
   List<KitChoice> _made = const [];
   final List<Project> _copies = [];
   String? _copyNote;
@@ -551,7 +551,7 @@ class _ExportDialogState extends State<ExportDialog> {
         processedSound: widget.processedSound?.call() ?? const {});
     if (!await _roomFor(path, options) || !mounted) return;
     // A destination: the project in its shape and size. "Make a copy in
-    // this shape" adds that copy to the project list (it can then be
+    // this shape" adds that copy to the start page (it can then be
     // opened to keep the person in shot with Crop and position); the
     // project itself is never changed by an export.
     var project = _project;
@@ -1501,7 +1501,7 @@ class _ExportDialogState extends State<ExportDialog> {
               title: const Text('Keep the shape copies as projects'),
               subtitle: Text(
                   'To adjust Crop and position in them later. Otherwise '
-                  'nothing is added to your project list.',
+                  'nothing is added to the start page.',
                   style: text.bodySmall?.copyWith(color: AppColors.textDim)),
             ),
         ],
@@ -1795,7 +1795,7 @@ class _ExportDialogState extends State<ExportDialog> {
         Padding(
           padding: const EdgeInsets.only(top: 8),
           child: Text(
-              'The copy "${c.name}" is in your project list: open it to '
+              'The copy "${c.name}" is on the start page: open it to '
               'adjust Crop and position.',
               key: const ValueKey('export-copy-made'),
               style: const TextStyle(fontSize: 12)),

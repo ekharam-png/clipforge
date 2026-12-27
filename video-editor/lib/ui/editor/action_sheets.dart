@@ -508,6 +508,7 @@ class TimelineTarget {
 List<Act?> contextActs(TimelineTarget target, EditorSession s) {
   switch (target.kind) {
     case ItemKind.clip:
+      final photo = s.selectedClip?.type == ClipType.photo;
       return [
         Act.split,
         Act.startAtPlayhead,
@@ -517,12 +518,16 @@ List<Act?> contextActs(TimelineTarget target, EditorSession s) {
         Act.copySettings,
         Act.pasteSettings,
         null,
-        Act.freezeFrame,
-        Act.removeSilences,
+        // A photo shows only what works on a photo.
+        if (photo) ...[
+          if (s.photosWhyNot == null) Act.editInPhotos,
+        ] else ...[
+          Act.freezeFrame,
+          Act.removeSilences,
+        ],
         Act.crop,
         Act.rotateRight,
-        Act.separateSound,
-        Act.putSoundBack,
+        if (!photo) ...[Act.separateSound, Act.putSoundBack],
         null,
         Act.moveEarlier,
         Act.moveLater,
@@ -559,6 +564,9 @@ List<Act?> contextActs(TimelineTarget target, EditorSession s) {
         Act.editItem,
         Act.crop,
         Act.rotateRight,
+        if (s.photosWhyNot == null &&
+            s.selectedOverlay?.clip.type == ClipType.photo)
+          Act.editInPhotos,
         Act.partOfItem,
         null,
         Act.delete,

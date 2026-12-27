@@ -45,6 +45,8 @@ class EditorHooks {
     required this.setSoundWaves,
     this.setSidePanel,
     this.scaffold,
+    this.openPhotoFolder,
+    this.editInPhotos,
   });
   final void Function({bool several}) export;
   final VoidCallback rename;
@@ -56,6 +58,10 @@ class EditorHooks {
 
   /// Shows or hides the side panel and remembers it.
   final ValueChanged<bool>? setSidePanel;
+
+  /// The Photos page, on top of the editor.
+  final VoidCallback? openPhotoFolder;
+  final ValueChanged<Clip>? editInPhotos;
 
   /// The editor page's scaffold (the crop sheet is shown on it).
   final Object? Function()? scaffold;
@@ -479,7 +485,7 @@ class EditorSession {
   /// "Add music" > "Find free music" (Openverse).
   final MusicSearch music;
 
-  /// The project list (1.14: shorts and shape copies are new projects in
+  /// The start page (1.14: shorts and shape copies are new projects in
   /// it). Null when there is none to add to.
   final ProjectStore? store;
 
@@ -766,6 +772,9 @@ class EditorSession {
   }
 
   bool _disposed = false;
+
+  /// Why photos cannot be opened in the Photos page; null: they can.
+  String? photosWhyNot = 'on Windows and Mac only';
 
   /// True once [dispose] ran (callbacks after a frame check this).
   bool get isDisposed => _disposed;

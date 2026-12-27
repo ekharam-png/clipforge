@@ -171,7 +171,7 @@ List<ToolAction> buildAddActions(
 }) {
   final actions = EditorActions(s);
   return [
-    ToolAction(Icons.add_photo_alternate_outlined, 'Add media',
+    ToolAction(Icons.add_photo_alternate_outlined, 'Add videos or photos',
         () => actions.run(context, Act.addMedia),
         tourId: TourIds.addMedia),
     if (s.project.clips.isNotEmpty) ...[

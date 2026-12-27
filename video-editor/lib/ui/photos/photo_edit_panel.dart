@@ -8,6 +8,7 @@ import '../../core/photos/photo_scan.dart';
 import '../../media/photos/photo_engine.dart';
 import '../app_menu.dart' show shortcutText;
 import '../editor/panel_sections.dart';
+import '../help/tour.dart';
 import '../theme.dart';
 import 'photo_bars.dart';
 import 'photo_cropper.dart';
@@ -203,11 +204,14 @@ class PhotoEditPanel extends StatelessWidget {
                   ),
                 ),
             ]),
-            FilledButton.icon(
-              key: const ValueKey('edit-save'),
-              onPressed: onSave,
-              icon: const Icon(Icons.save_alt, size: 18),
-              label: const Text('Save as a new JPEG…'),
+            TourAnchor(
+              id: TourIds.photosSave,
+              child: FilledButton.icon(
+                key: const ValueKey('edit-save'),
+                onPressed: onSave,
+                icon: const Icon(Icons.save_alt, size: 18),
+                label: const Text('Save as a new JPEG…'),
+              ),
             ),
           ],
         ),

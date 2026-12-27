@@ -60,6 +60,9 @@ class SavedPhotos {
   /// The new files.
   final List<String> saved = [];
 
+  /// New file -> what it was made of.
+  final Map<String, PhotoToSave> of = {};
+
   /// File name and why, for what could not be saved.
   final List<(String, String)> failed = [];
   bool stopped = false;
@@ -101,7 +104,9 @@ Future<SavedPhotos> savePhotos(
       }
       // Read while it was being replaced?
       if (gone() case final why?) throw PhotoEngineError(why);
-      result.saved.add(await writeNewFile(dir, photo.fileName(size), bytes));
+      final file = await writeNewFile(dir, photo.fileName(size), bytes);
+      result.saved.add(file);
+      result.of[file] = photo;
     } on PhotoEngineError catch (e) {
       if (stop?.call() ?? false) {
         result.stopped = true;

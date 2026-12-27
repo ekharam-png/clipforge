@@ -49,6 +49,7 @@ import '../media/photos/photo_engine.dart';
 import '../media/photos/photo_hdr.dart';
 import '../media/photos/photo_look.dart';
 import '../media/photos/photo_save.dart';
+import '../media/photos/photo_sources.dart';
 import '../media/sound_align.dart';
 import '../media/sound_peaks_job.dart';
 import '../media/speech_map.dart';
@@ -685,7 +686,7 @@ class ClipForgeTools {
         '${info.openedAt.toLocal().toString().split('.').first}, app process '
         '${info.pid}). The app keeps its own copy and autosaves it, which '
         'would overwrite these edits. Ask the user to close the project in '
-        'the app (back to the project list), then repeat the edit. Reading '
+        'the app (back to the start page), then repeat the edit. Reading '
         '(get_project, export_video, export_srt) works while it is open.');
   }
 

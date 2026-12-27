@@ -345,6 +345,11 @@ class EditorController extends ChangeNotifier {
   void relinkMedia(String oldPath, String newPath) =>
       editor.relinkMedia(oldPath, newPath);
 
+  /// The same photo with other edits in it. See [ProjectEditor.replacePhoto].
+  void replacePhoto(String oldPath, String newPath,
+          {required int width, required int height}) =>
+      editor.replacePhoto(oldPath, newPath, width: width, height: height);
+
   // Crop and position (a main-track clip or an overlay item) ------------------
   /// See [ProjectEditor.setFraming].
   void setFraming(String itemId, Framing framing) =>

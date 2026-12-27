@@ -129,6 +129,9 @@ final mediaRescueProvider =
 class OncePerRun {
   bool mediaCleaned = false;
 
+  /// Old videos that nothing was ever put in were removed.
+  bool emptyRemoved = false;
+
   /// The first-launch tour question was looked at.
   bool tourOffered = false;
 }
@@ -565,7 +568,7 @@ class ProjectBundles {
 
 /// Asks the [MediaEngine] for timeline thumbnails, a couple at a time, and
 /// remembers the answers. A failed thumbnail resolves to null.
-/// Thumbnails of media files for the timeline and the project list,
+/// Thumbnails of media files for the timeline and the start page,
 /// made by the [MediaEngine] at most [maxParallel] at a time, newest
 /// request first (what is on screen now was asked for last, so it comes
 /// before what has been scrolled away).

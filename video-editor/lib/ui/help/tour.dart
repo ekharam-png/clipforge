@@ -39,6 +39,11 @@ abstract final class TourIds {
   static const shape = 'shape';
   static const saveStatus = 'save-status';
   static const export = 'export';
+  static const photosStart = 'photos-start';
+  static const photosGrid = 'photos-grid';
+  static const photosMarks = 'photos-marks';
+  static const photosPanel = 'photos-panel';
+  static const photosSave = 'photos-save';
 }
 
 // Anchors ---------------------------------------------------------------------
@@ -129,7 +134,19 @@ abstract final class TourAnchors {
 // Steps -------------------------------------------------------------------------
 
 /// What the editor does before a step is shown.
-enum TourSetup { none, nothingSelected, selectFirstClip, openSoundTools }
+enum TourSetup {
+  none,
+  nothingSelected,
+  selectFirstClip,
+  openSoundTools,
+
+  /// The Photos page: all photos, or one with its light and color.
+  allPhotos,
+  editPhoto,
+}
+
+/// The app has two tours.
+enum TourKind { videos, photos }
 
 class TourStep {
   const TourStep({
@@ -149,7 +166,8 @@ class TourStep {
   final String title;
   final String body;
 
-  /// Shown in the sample project (the editor) rather than the home screen.
+  /// Shown in the sample (a video in the editor, or a folder on the Photos
+  /// page) rather than on the start page.
   final bool inEditor;
   final TourSetup setup;
 }
@@ -183,9 +201,8 @@ List<TourStep> buildTourSteps({required bool wide, required bool canDrop}) => [
     setup: TourSetup.nothingSelected,
     title: 'Add videos and photos',
     body: wide
-        ? '"Add media" puts videos and photos into your video, after the '
-            'selected clip or at the end. The Add menu at the top lists '
-            'everything else you can add.'
+        ? '"Add" lists everything you can put into your video: videos and '
+            'photos, music, a voice recording, titles and captions.'
         : '"Add" lists everything you can put into your video: videos '
             'and photos, music, a voice recording, titles and captions.',
   ),
@@ -231,7 +248,7 @@ List<TourStep> buildTourSteps({required bool wide, required bool canDrop}) => [
     title: wide ? 'Shape' : 'Shape, and the project menu',
     body: wide
         ? 'Make the whole video upright for phones (9:16), wide (16:9) '
-            'or square. The same choices are in the View menu; '
+            'or square. The same choices are in the File menu; '
             'File > Settings… has the app\'s settings.'
         : 'The three dots open the project menu. "Shape and size" makes '
             'the whole video upright for phones (9:16), wide (16:9) or '
@@ -247,6 +264,61 @@ List<TourStep> buildTourSteps({required bool wide, required bool canDrop}) => [
         'Every change is saved by itself; the cloud sign shows '
         '"Saved". When you are happy, tap "Export" to make the video '
         'file.',
+  ),
+];
+
+/// The tour of the Photos page (computers only).
+const List<TourStep> kPhotoTourSteps = [
+  TourStep(
+    id: 'photos-start',
+    anchors: [TourIds.photosStart],
+    title: 'Start with a folder',
+    body:
+        '"Open photo folder" shows the photos of a shoot. They stay where '
+        'they are: nothing is copied, and your photos are never changed. '
+        'Next, we open a few sample pictures.',
+  ),
+  TourStep(
+    id: 'photos-grid',
+    anchors: [TourIds.photosGrid],
+    inEditor: true,
+    setup: TourSetup.allPhotos,
+    title: 'All photos of the folder',
+    body:
+        'Click a photo to select it, double-click to see it large. With '
+        'the arrow keys you go from one to the next.',
+  ),
+  TourStep(
+    id: 'photos-marks',
+    anchors: [TourIds.photosMarks],
+    inEditor: true,
+    setup: TourSetup.allPhotos,
+    title: 'Pick the best ones',
+    body:
+        'Give stars with the keys 1 to 5, and reject with X. Rejecting '
+        'only marks a photo; nothing is deleted.',
+  ),
+  TourStep(
+    id: 'photos-edit',
+    anchors: [TourIds.photosPanel],
+    inEditor: true,
+    setup: TourSetup.editPhoto,
+    title: 'Light and color',
+    body:
+        '"Edit" opens the light, the color and the crop. The photo itself '
+        'stays as it is: ClipForge only remembers your edits, and Undo '
+        'takes them back.',
+  ),
+  TourStep(
+    id: 'photos-save',
+    anchors: [TourIds.photosSave],
+    inEditor: true,
+    setup: TourSetup.editPhoto,
+    title: 'Save, or put in a video',
+    body:
+        '"Save as new JPEG" makes a new file with your edits, for '
+        'Facebook or in full size. "Put in a video", under the three dots '
+        'below, makes a video of the photos you selected.',
   ),
 ];
 
@@ -277,16 +349,15 @@ class TourHomeHooks {
     required this.closeSample,
   });
 
-  /// Makes the sample project; returns its id (null when it failed, after
-  /// telling the user).
-  final Future<String?> Function() makeSample;
+  /// Makes the sample; returns its project id, or for photos its folder
+  /// (null when it failed, after telling the user).
+  final Future<String?> Function(TourKind kind) makeSample;
 
-  /// Opens the editor with the sample project (does not wait for it to
-  /// close).
-  final void Function(String projectId) openSample;
+  /// Opens the sample (does not wait for it to close).
+  final void Function(TourKind kind, String id) openSample;
 
-  /// After the editor closed: deletes the sample unless [keep].
-  final Future<void> Function(String projectId, {required bool keep})
+  /// After it closed: deletes the sample unless [keep].
+  final Future<void> Function(TourKind kind, String id, {required bool keep})
   closeSample;
 }
 
@@ -294,7 +365,7 @@ class TourHomeHooks {
 class TourEditorHooks {
   const TourEditorHooks({required this.close});
 
-  /// Saves and goes back to the project list.
+  /// Saves and goes back to the start page.
   final Future<void> Function() close;
 }
 
@@ -303,6 +374,8 @@ class TourController extends ChangeNotifier {
   List<TourStep> _steps = const [];
   int _index = 0;
   bool _startRequested = false;
+  TourKind? _requested;
+  TourKind _kind = TourKind.videos;
   String? _sampleId;
   TourHomeHooks? _home;
   TourEditorHooks? _editor;
@@ -311,6 +384,12 @@ class TourController extends ChangeNotifier {
   bool get active => _phase != TourPhase.idle;
   List<TourStep> get steps => _steps;
   int get index => _index;
+
+  /// Which tour it is.
+  TourKind get kind => _kind;
+
+  /// The tour that was asked for; null: the start page asks which.
+  TourKind? get requested => _requested;
 
   /// The step on screen (also while the next one is being prepared).
   TourStep? get step =>
@@ -332,8 +411,9 @@ class TourController extends ChangeNotifier {
   /// once it is in front ([takeStartRequest]).
   bool get startRequested => _startRequested;
 
-  void requestStart() {
+  void requestStart([TourKind? kind]) {
     if (active) return;
+    _requested = kind;
     _startRequested = true;
     notifyListeners();
   }
@@ -356,10 +436,18 @@ class TourController extends ChangeNotifier {
   }
 
   /// Starts at the first step (on the home screen).
-  void start({required bool wide, required bool canDrop}) {
+  void start({
+    required bool wide,
+    required bool canDrop,
+    TourKind kind = TourKind.videos,
+  }) {
     if (active) return;
     _startRequested = false;
-    _steps = buildTourSteps(wide: wide, canDrop: canDrop);
+    _requested = null;
+    _kind = kind;
+    _steps = kind == TourKind.photos
+        ? kPhotoTourSteps
+        : buildTourSteps(wide: wide, canDrop: canDrop);
     _index = 0;
     _sampleId = null;
     _phase = TourPhase.running;
@@ -379,13 +467,13 @@ class TourController extends ChangeNotifier {
       notifyListeners();
       String? id;
       try {
-        id = await _home?.makeSample();
+        id = await _home?.makeSample(_kind);
       } catch (_) {
         id = null;
       }
       if (_phase != TourPhase.preparing) {
         // Skipped meanwhile.
-        if (id != null) await _home?.closeSample(id, keep: false);
+        if (id != null) await _home?.closeSample(_kind, id, keep: false);
         return;
       }
       if (id == null) {
@@ -393,7 +481,7 @@ class TourController extends ChangeNotifier {
         return;
       }
       _sampleId = id;
-      _home?.openSample(id);
+      _home?.openSample(_kind, id);
     }
     _index++;
     _phase = TourPhase.running;
@@ -420,7 +508,7 @@ class TourController extends ChangeNotifier {
     try {
       if (id != null) {
         await _editor?.close();
-        await _home?.closeSample(id, keep: keep);
+        await _home?.closeSample(_kind, id, keep: keep);
       }
     } catch (_) {
       // The tour ends anyway.
@@ -607,7 +695,9 @@ class _TourLayer extends StatelessWidget {
           TourPhase.running => _StepCard(tour: tour),
           TourPhase.preparing => _BusyCard(
             tour: tour,
-            text: 'Opening a sample project…',
+            text: tour.kind == TourKind.photos
+                ? 'Opening sample photos…'
+                : 'Opening a sample project…',
           ),
           TourPhase.ending => _EndCard(tour: tour),
           TourPhase.closing || TourPhase.idle => const SizedBox.shrink(),
@@ -873,7 +963,9 @@ class _EndCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final sample = tour.sampleProjectId != null;
+    // Of the sample photos nothing is kept.
+    final sample =
+        tour.sampleProjectId != null && tour.kind == TourKind.videos;
     return _CardFrame(
       child: Column(
         key: const ValueKey('tour-card-end'),

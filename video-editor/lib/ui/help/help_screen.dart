@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/build_info.dart';
 import '../about.dart';
 import '../feedback/feedback_screen.dart';
+import '../photos/photo_session.dart' show photosSupportedProvider;
 import '../theme.dart';
 import 'help_content.dart';
 import 'help_search.dart';
@@ -67,11 +68,39 @@ const List<String> kPopularHelp = [
   'phone-and-computer',
 ];
 
-/// Opens Help, optionally at [articleId].
-Future<void> openHelp(BuildContext context, {String? articleId}) {
+/// The two halves of Help. What is about neither (Settings, updates, …)
+/// is in both.
+enum HelpAbout {
+  photos('Photos', 'Choose the best pictures of a shoot and edit them',
+      Icons.photo_library_outlined),
+  videos('Videos', 'Put videos, photos and music together',
+      Icons.movie_outlined);
+
+  const HelpAbout(this.label, this.detail, this.icon);
+  final String label;
+  final String detail;
+  final IconData icon;
+
+  static const _both = {
+    "What's new",
+    'Computer',
+    'Troubleshooting',
+    'Getting started',
+  };
+
+  /// The part has [section] of the help file.
+  bool has(String section) => this == photos
+      ? section == 'Photos' || section != 'Getting started' && _both.contains(section)
+      : section != 'Photos';
+}
+
+/// Opens Help, optionally at [articleId]. [about]: photos or videos; null:
+/// Help asks (where the app has the Photos page).
+Future<void> openHelp(BuildContext context,
+    {String? articleId, HelpAbout? about}) {
   return Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => HelpScreen(initialArticle: articleId),
+      builder: (_) => HelpScreen(initialArticle: articleId, about: about),
     ),
   );
 }
@@ -252,8 +281,9 @@ class _ArticlePopupState extends State<_ArticlePopup> {
 /// that is open. Side by side on a computer, one after the other on a
 /// phone.
 class HelpScreen extends ConsumerStatefulWidget {
-  const HelpScreen({super.key, this.initialArticle});
+  const HelpScreen({super.key, this.initialArticle, this.about});
   final String? initialArticle;
+  final HelpAbout? about;
 
   @override
   ConsumerState<HelpScreen> createState() => _HelpScreenState();
@@ -267,6 +297,18 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
   HelpSearch? _search;
   final _articleScroll = ScrollController();
   late final TourController _tour = ref.read(tourControllerProvider);
+
+  /// Phones have no Photos page, so there is nothing to ask.
+  late final bool _two = ref.read(photosSupportedProvider);
+  late HelpAbout? _about = !_two
+      ? HelpAbout.videos
+      : widget.about ??
+          switch (widget.initialArticle) {
+            null => null,
+            final id => id.startsWith('photos')
+                ? HelpAbout.photos
+                : HelpAbout.videos,
+          };
 
   @override
   void initState() {
@@ -289,7 +331,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
     super.dispose();
   }
 
-  /// The tour was asked for (menu bar): make way for the project list.
+  /// The tour was asked for (menu bar): make way for the start page.
   void _onTour() {
     if (_tour.startRequested && mounted && !_leaving) {
       _leaving = true;
@@ -309,7 +351,11 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
   void _showTour() {
     _leaving = true;
     Navigator.of(context).pop();
-    _tour.requestStart();
+    _tour.requestStart(switch (_two ? _about : null) {
+      HelpAbout.photos => TourKind.photos,
+      HelpAbout.videos => TourKind.videos,
+      null => null,
+    });
   }
 
   void _select(String id, Set<String> highlight) {
@@ -365,6 +411,8 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
             }
             final search = _search ??= HelpSearch(library);
             final list = _ArticleList(
+              about: _about,
+              onAbout: _two ? (a) => setState(() => _about = a) : null,
               library: library,
               search: search,
               query: _query,
@@ -545,6 +593,8 @@ class _ArticlePageState extends State<_ArticlePage> {
 /// The search field and the list of articles or results.
 class _ArticleList extends StatelessWidget {
   const _ArticleList({
+    required this.about,
+    required this.onAbout,
     required this.library,
     required this.search,
     required this.query,
@@ -552,6 +602,10 @@ class _ArticleList extends StatelessWidget {
     required this.autofocus,
     required this.onSelect,
   });
+  final HelpAbout? about;
+
+  /// Null: there is only one half.
+  final ValueChanged<HelpAbout?>? onAbout;
   final HelpLibrary library;
   final HelpSearch search;
   final TextEditingController query;
@@ -588,9 +642,27 @@ class _ArticleList extends StatelessWidget {
             ),
           ),
         ),
+        // Searching looks everywhere.
+        if (hits == null && onAbout != null && about != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            child: SegmentedButton<HelpAbout>(
+              key: const ValueKey('help-about'),
+              showSelectedIcon: false,
+              segments: [
+                for (final a in HelpAbout.values)
+                  ButtonSegment(
+                      value: a, icon: Icon(a.icon, size: 18), label: Text(a.label)),
+              ],
+              selected: {about!},
+              onSelectionChanged: (v) => onAbout!(v.single),
+            ),
+          ),
         Expanded(
           child: hits == null
-              ? _sections(context)
+              ? about == null
+                  ? _question(context)
+                  : _sections(context)
               : hits.isEmpty
               ? _noResults(context, text)
               : ListView(
@@ -622,13 +694,46 @@ class _ArticleList extends StatelessWidget {
     );
   }
 
+  /// "Photos or videos?" before the list.
+  Widget _question(BuildContext context) => ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        children: [
+          Text('What do you need help with?',
+              style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 12),
+          for (final a in HelpAbout.values)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Material(
+                color: AppColors.panel,
+                borderRadius: BorderRadius.circular(12),
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  key: ValueKey('help-about-${a.name}'),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  leading: Icon(a.icon, color: AppColors.accent, size: 28),
+                  title: Text(a.label),
+                  subtitle: Text(a.detail),
+                  onTap: () => onAbout!(a),
+                ),
+              ),
+            ),
+        ],
+      );
+
   Widget _sections(BuildContext context) {
     final style = Theme.of(context).textTheme.labelLarge
         ?.copyWith(color: AppColors.accent, letterSpacing: 0.4);
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
       children: [
-        for (final section in library.sections) ...[
+        // About photos, those come first.
+        for (final section in [
+          ...library.sections.where((s) => about == HelpAbout.photos && s == 'Photos'),
+          ...library.sections.where((s) => (about?.has(s) ?? true) &&
+              !(about == HelpAbout.photos && s == 'Photos')),
+        ]) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
             child: Text(section, style: style),

@@ -40,7 +40,7 @@ class PhotoMenuDoes {
 /// answers them itself, so that a letter typed in a text box stays there.
 /// A Mac's menu bar would take a key it shows, so there they are in the name.
 List<MenuNode> photoMenus(PhotoSession? s, PhotoMenuDoes does,
-    {TargetPlatform? platform}) {
+    {TargetPlatform? platform, String back = 'Back to the start page'}) {
   final mac = (platform ?? defaultTargetPlatform) == TargetPlatform.macOS;
   // [no]: why it cannot be done now.
   MenuNode item(String id, String label, VoidCallback run,
@@ -90,7 +90,7 @@ List<MenuNode> photoMenus(PhotoSession? s, PhotoMenuDoes does,
 
   return [
     MenuNode.submenu('File', [
-      item('open-folder', 'Open folder…', does.openFolder,
+      item('open-folder', 'Open photo folder…', does.openFolder,
           keys: ctrl(LogicalKeyboardKey.keyO)),
       item('read-again', 'Read the folder again', () => s!.reload(),
           keys: plain(LogicalKeyboardKey.f5),
@@ -122,7 +122,7 @@ List<MenuNode> photoMenus(PhotoSession? s, PhotoMenuDoes does,
               : s!.scanning
                   ? 'the folder is being read'
                   : null),
-      item('leave', 'Back to the start page', does.leave),
+      item('leave', back, does.leave),
     ]),
     MenuNode.submenu('Edit', [
       item('undo', m?.undoName == null ? 'Undo' : 'Undo: ${m!.undoName}',

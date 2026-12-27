@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/editor/editor_controller.dart';
 import '../../core/editor/sound_tracks.dart';
 import '../../core/model/project.dart';
+import '../../core/photos/photo_scan.dart' show isJpegOrRaw;
 import '../app_prefs.dart';
 import '../app_settings.dart';
 import '../help/help_screen.dart';
@@ -68,6 +69,13 @@ class EditorActions {
   /// "Rotate right" work on.
   String? get pictureId => s.selectedClip?.id ?? s.selectedOverlay?.id;
 
+  /// The photo "Edit in Photos" opens: the selected one, else the one under
+  /// the playhead.
+  Clip? get photoToEdit {
+    final c = s.selectedOverlay?.clip ?? _settingsClip;
+    return c?.type == ClipType.photo ? c : null;
+  }
+
   static const _needVideo = 'add a video first';
 
   /// Why [a] cannot be done now; null when it can.
@@ -93,6 +101,13 @@ class EditorActions {
       case Act.shortcuts:
       case Act.shapeAndSize:
         return null;
+      case Act.openPhotoFolder:
+        return s.photosWhyNot;
+      case Act.editInPhotos:
+        final photo = photoToEdit;
+        if (photo == null) return 'select a photo';
+        return s.photosWhyNot ??
+            (isJpegOrRaw(photo.path) ? null : 'only for JPEG and NEF photos');
       case Act.export:
       case Act.exportSeveral:
       case Act.addMusic:
@@ -300,6 +315,10 @@ class EditorActions {
         openPublishingNotes(context, s);
       case Act.backToProjects:
         hooks?.backToProjects();
+      case Act.openPhotoFolder:
+        hooks?.openPhotoFolder?.call();
+      case Act.editInPhotos:
+        hooks?.editInPhotos?.call(photoToEdit!);
       case Act.export:
         hooks?.export();
       case Act.exportSeveral:

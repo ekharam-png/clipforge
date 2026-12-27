@@ -8,7 +8,7 @@
 //
 //  * ONE run at a time in the lane.
 //  * What the user is waiting for ([LanePriority.user]: a frame, a
-//    thumbnail of the project list, Remove silences, Line up by sound)
+//    thumbnail of the start page, Remove silences, Line up by sound)
 //    goes before background work ([LanePriority.background]: sound
 //    pictures, thumbnail strips).
 //  * Background work is PRE-EMPTED: when a user run arrives while a
