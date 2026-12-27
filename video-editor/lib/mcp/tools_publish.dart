@@ -890,13 +890,23 @@ extension _PublishTools on ClipForgeTools {
         'textFiles': [for (final pl in plans) pl.textFileName],
       },
     );
+    return _startKitJob(
+        record,
+        {
+          'parts': [for (final part in parts) part.toJson()],
+        },
+        a,
+        call);
+  }
+
+  /// Writes the plan of a kit job and its record, starts the worker and
+  /// waits like export_video does (export_kit and export_parts).
+  Future<ToolResult> _startKitJob(ExportJobRecord record,
+      Map<String, dynamic> plan, Map<String, dynamic> a, ToolCall call) async {
+    final id = record.id;
     try {
       Directory(jobs.dir).createSync(recursive: true);
-      jobs.kitFileOf(id).writeAsStringSync(
-          jsonEncode({
-            'parts': [for (final part in parts) part.toJson()],
-          }),
-          flush: true);
+      jobs.kitFileOf(id).writeAsStringSync(jsonEncode(plan), flush: true);
       jobs.write(record);
     } on FileSystemException catch (e) {
       throw ToolError('The kit could not be set up in ${jobs.dir}: ${e.message}');
@@ -939,6 +949,9 @@ extension _PublishTools on ClipForgeTools {
     final notes = r.notes.isEmpty
         ? ''
         : '\nWarnings:\n${r.notes.map((n) => '- $n').join('\n')}';
+    if (r.details['parts'] == true) {
+      return _partsResult(v, files, planned, notes, started: started);
+    }
     final String text;
     switch (v.status) {
       case kJobFinished:

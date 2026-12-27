@@ -226,6 +226,7 @@ List<(String heading, List<Act> acts)> moreGroups(EditorSession s) {
       Act.markMoment,
       Act.shortFromHere,
       Act.goodMoments,
+      Act.inspectInstagram,
     ]),
     part,
     ('Sound', [
@@ -253,6 +254,7 @@ String? _phoneLabel(Act a) => switch (a) {
       Act.crop => 'Crop and position',
       Act.textWindow => 'Text',
       Act.goodMoments => 'Shorts and good moments',
+      Act.inspectInstagram => 'Inspect my video for Instagram',
       Act.selectPart => 'Select part',
       Act.clearPart => 'Clear the part',
       _ => null,

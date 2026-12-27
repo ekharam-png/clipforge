@@ -5,6 +5,7 @@ import '../../core/editor/editor_controller.dart';
 import '../../core/editor/part.dart';
 import '../../core/editor/snapping.dart';
 import '../../core/model/project.dart';
+import '../../core/publish/parts.dart' show TimelineSound;
 import '../../core/background_work.dart';
 import '../../core/perf_log.dart';
 import '../../core/storage/project_store.dart';
@@ -15,6 +16,7 @@ import '../../media/sound_peaks_job.dart';
 import '../../media/speech_gate.dart';
 import '../../media/speech_gate_job.dart';
 import '../../media/speech_map.dart';
+import '../../media/timeline_sound.dart';
 import '../playback/playback_controller.dart';
 import '../playback/timeline_player.dart';
 import '../gallery_search.dart';
@@ -45,7 +47,12 @@ class EditorHooks {
     required this.setSoundWaves,
     this.setSidePanel,
     this.scaffold,
+    this.inspectInstagram,
   });
+
+  /// "Inspect for Instagram…" after the checks an export makes (every
+  /// file there); null: the window opens without them.
+  final VoidCallback? inspectInstagram;
   final void Function({bool several}) export;
   final VoidCallback rename;
   final VoidCallback backToProjects;
@@ -423,20 +430,66 @@ class EditorSession {
 
   /// [gates] for an export: complete even when some pictures were not
   /// drawn yet (they are read now; the engine keeps them on disk).
-  Future<Map<String, List<QuietRange>>> exportGates() async {
-    final now = project;
+  Future<Map<String, List<QuietRange>>> exportGates([Project? of]) async {
+    final now = of ?? project;
     final e = engine;
     if (!now.soundTracks.any((t) => t.gate) || e is! SoundPeaksEngine) {
       return const {};
     }
-    String? dir;
-    try {
-      dir = p.join(p.dirname(await documents.mediaDir()), 'peaks');
-    } catch (_) {
-      dir = null;
-    }
     return computeProjectGates(now, e as SoundPeaksEngine,
-        cacheDir: dir, known: pictures.peaksFor);
+        cacheDir: await _peaksDir(), known: pictures.peaksFor);
+  }
+
+  /// Where the sound pictures are kept (next to the media folder).
+  Future<String?> _peaksDir() async {
+    try {
+      return p.join(p.dirname(await documents.mediaDir()), 'peaks');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // "Inspect my video for Instagram" --------------------------------------
+
+  /// Where the timeline pauses (media/timeline_sound.dart): from the
+  /// sound pictures the timeline has drawn; the ones it has not are read
+  /// now (the user is waiting for this) and kept on disk.
+  Future<TimelineSound> listenToTimelineSound() async {
+    final now = project;
+    final e = engine;
+    if (e is! SoundPeaksEngine) {
+      return timelineSoundOf(now, pictures.peaksFor);
+    }
+    return listenToTimeline(now, e as SoundPeaksEngine,
+        cacheDir: await _peaksDir(), known: pictures.peaksFor);
+  }
+
+  VoidCallback? _stopRange;
+
+  /// Plays the timeline from [fromMs] and pauses at [toMs] (a few seconds
+  /// around a proposed cut).
+  void playRange(int fromMs, int toMs) {
+    stopRange();
+    hooks?.stopReverse();
+    playback.pause();
+    playback.seek(fromMs);
+    playback.play();
+    void watch() {
+      if (playback.positionMs >= toMs || !playback.playing) stopRange();
+    }
+
+    playback.position.addListener(watch);
+    _stopRange = () {
+      playback.position.removeListener(watch);
+      playback.pause();
+    };
+  }
+
+  /// Ends [playRange].
+  void stopRange() {
+    final stop = _stopRange;
+    _stopRange = null;
+    stop?.call();
   }
 
   Project? _gatesFor;
@@ -776,6 +829,7 @@ class EditorSession {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    _stopRange = null;
     PerfLog.instance.removeGapListener(_onGap);
     BackgroundWork.instance.removeListener(_onBackgroundPaused);
     BackgroundWork.instance.remove(_background);

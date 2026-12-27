@@ -390,6 +390,7 @@ List<MenuNode> buildMenuTree(
       divider,
       act(Act.export, 'export', shortcut: key(LogicalKeyboardKey.keyE)),
       act(Act.exportSeveral, 'export-several'),
+      act(Act.inspectInstagram, 'inspect-instagram'),
       act(Act.exportSubtitles, 'export-subtitles'),
       divider,
       MenuNode.item('Settings…',

@@ -26,8 +26,13 @@ class KitItem {
     required this.fileName,
     this.warnings = const [],
     this.reshaped = false,
+    this.name,
   });
   final KitChoice choice;
+
+  /// What this file is called while it is made, when it is not simply
+  /// its destination ("Part 2 of 4", media/parts_export.dart).
+  final String? name;
 
   /// The project as this file needs it (maybe a shape copy in memory).
   final Project project;
@@ -40,7 +45,7 @@ class KitItem {
   /// [project] is a copy in another shape.
   final bool reshaped;
 
-  String get label => choice.label;
+  String get label => name ?? choice.label;
 }
 
 class KitPlan {

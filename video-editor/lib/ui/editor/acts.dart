@@ -49,6 +49,7 @@ enum Act {
   backToProjects,
   export,
   exportSeveral,
+  inspectInstagram,
   exportSubtitles,
   settings,
   // Edit
@@ -152,6 +153,7 @@ String actLabel(Act a) => switch (a) {
       Act.backToProjects => 'Back to projects',
       Act.export => 'Export…',
       Act.exportSeveral => 'Export several…',
+      Act.inspectInstagram => 'Inspect for Instagram…',
       Act.exportSubtitles => 'Export subtitles (.srt)…',
       Act.settings => 'Settings…',
       Act.undo => 'Undo',
@@ -248,6 +250,7 @@ IconData actIcon(Act a) => switch (a) {
       Act.publishingNotes => Icons.notes,
       Act.backToProjects => Icons.arrow_back,
       Act.export || Act.exportSeveral => Icons.ios_share,
+      Act.inspectInstagram => Icons.content_cut,
       Act.exportSubtitles => Icons.subtitles_outlined,
       Act.settings => Icons.settings_outlined,
       Act.undo => Icons.undo,
@@ -342,6 +345,8 @@ String? actHint(Act a) => switch (a) {
       Act.addFromPath => 'Type or paste a path instead of the file window',
       Act.addOverlay => 'A video or photo over the picture',
       Act.markMoment => 'A flag here, to make a short around later',
+      Act.inspectInstagram =>
+        'Parts of under a minute, cut where nobody is talking',
       Act.startAtPlayhead => 'The clip starts where the playhead is',
       Act.endAtPlayhead => 'The clip ends where the playhead is',
       Act.freezeFrame => 'Hold the picture at the playhead',

@@ -66,6 +66,20 @@ editing. Phase 3: parts of a photo. Phase 4: spots and skin. Phase 6: editing RA
 | Stop and close while saving | in test | Stop ends at once, without a half file. Closing the app asks first. |
 | A folder that moved | in test | Show where it is now: the marks come back by the content of the photos. |
 
+## A long video in parts for Instagram (not in a release yet)
+
+Tested on Linux with a real FFmpeg and with pretend engines; the Android share sheet and the
+Windows / Mac engines have not been tried by a person yet.
+
+| Feature | Since | Where | What it does |
+|---|---|---|---|
+| Inspect my video for Instagram | unreleased | Everywhere | File > Inspect for Instagram…, phone More, and the Export window next to the Instagram, Shorts and WhatsApp destinations. Listens for pauses in the talk (the sound pictures of the files mapped through the timeline; music on its own row left out; no AI, no network) and proposes cuts in the middle of pauses: "One-minute parts" (each under 60 s, about 55 s), "Natural breaks" (the longest pauses), "Longer parts" (each under 3 min; only for videos longer than that). Under a minute: "This video already fits in one part". A selected part of the timeline limits it. |
+| Check the cuts | unreleased | Everywhere | Every cut with its confidence (clear pause / weak pause / no pause found, cut at the quietest moment). Play a few seconds around it; move it by dragging a 10-second strip (snaps to a pause within 0.4 s) or by ±0.1 / ±0.5 s; Nearest pause; remove it (asks when the joined part is over the limit). Lengths update at once. |
+| Numbered parts | unreleased | Everywhere | "Name, part 1 of 4.mp4" as one job with "Part 2 of 4" progress and Cancel; never overwrites (a second set is "Name (2), part …"). Shape: keep, or upright 9:16 with blurred sides (proposed for Longer parts). Size: full 1080p or small (WhatsApp). The project is not changed; History has no step. Titles and captions are kept; one over a cut is in both parts. |
+| Sharing the parts | unreleased | Phone | "Next part" shares one at a time and shows which is next, Back goes back; "Share all" gives every part to the share sheet (WhatsApp). The text says that sharing all to Instagram Stories at once is untried. Computer: Show in folder, Open Instagram. |
+| Suggestion in the Export window | unreleased | Everywhere | Longer than a minute and Instagram chosen: one line that offers the inspection; ✕ closes it for the project, Don't show again for good (Settings > Show hidden suggestions again brings it back). Only with suggestions on. |
+| Claude: inspect_for_instagram, export_parts | unreleased | Computer | The proposals with cut times, confidence and part lengths; the numbered files as one background job (get_export_status, cancel_export), from a proposal or from a list of cut times. 82 tools. |
+
 ## Folding side panel, Start row, fixes from a Mac test (1.18.0)
 
 | Feature | Since | What it does |

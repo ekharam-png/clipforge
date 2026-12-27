@@ -4,6 +4,14 @@ Newest first. The version you have is in Help > About ClipForge (and at the
 bottom of the project list). This file is also the "What's new" page in the
 app's Help.
 
+## Unreleased
+
+- **Inspect my video for Instagram**: a long video for Instagram, Facebook or a WhatsApp status, in parts. ClipForge listens for the pauses in the talking and proposes where to cut, so that no part starts or ends in the middle of a word: parts of under a minute (recommended), cuts at the longest pauses, or parts of under three minutes for Reels. **Check the cuts** lists every cut and says how sure it is (a clear pause, a weak pause, or no pause found). Each cut can be played, moved on a small strip or with buttons, put back with **Nearest pause**, or removed; the lengths of the parts follow. The parts are saved as numbered files ("Ski day, part 1 of 4.mp4"), in the video's shape or upright with blurred sides, full quality or small for WhatsApp. Your project is not changed, and no file that is already there is replaced.
+  - Where: **File** > **Inspect for Instagram…**, on a phone **More**, and in the Export window when Instagram, Shorts or WhatsApp is the destination. A video longer than a minute that is going to Instagram gets one line that offers it, with **Don't show again**.
+  - On a phone, the parts are shared one at a time (**Next part** shows which one is next, **Back** goes back) or all at once with **Share all**, which is meant for WhatsApp. On a computer, **Show in folder** and a link to Instagram.
+  - No AI and nothing sent anywhere: ClipForge only looks at how loud the sound is. Music on its own sound row is left out, so pauses are found under music too.
+- Claude: two new tools, `inspect_for_instagram` (the proposals, with every cut's time and how sure it is) and `export_parts` (the numbered files as one background job, from a proposal or from Claude's own cut times).
+
 ## 1.18.0 – 21 November 2026
 
 Fixes from a real test on a Mac, a side panel that folds away, and a project list with more on it.

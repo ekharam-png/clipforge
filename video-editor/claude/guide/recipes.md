@@ -293,6 +293,29 @@ ASK. ClipForge never uploads: the owner posts the files themselves.
     with its own title". Pass on any warning with "check the site". Ask
     them to watch each file once before posting.
 
+## A long video in parts for Instagram, Facebook or a WhatsApp status
+
+Those places take about a minute at a time (Reels: three minutes). The
+finished video is cut into numbered parts where nobody is talking; the
+project itself is not cut.
+
+1. `inspect_for_instagram`. "Fits in one part": export it as it is
+   (`export_kit` with `"instagram"` or `"whatsapp"`) and stop.
+2. Tell the owner the proposals in one line each: how many parts, how
+   long. Recommend `one_minute`; `longer` only for Reels. Name every cut
+   that is not "clear" with its time: "weak" may clip a word, "none"
+   means no pause was found there (music or non-stop talk) and the cut
+   is at the quietest moment. The tool hears loudness, not words.
+3. ASK which one. If a cut worries them, move it: read the words around
+   it (`get_transcript` with `from_ms` / `to_ms`, when there is a
+   transcript) and pass your own `cuts` to `export_parts`.
+4. `export_parts` (`size: "small"` when the parts go to WhatsApp;
+   `shape: "upright"` for Reels of a wide video). Poll
+   `get_export_status` to the end and pass on the warnings.
+5. **Hand over**: the folder and the files by name, to be posted in
+   their order, one at a time. Ask them to watch the first and last
+   seconds of each part once.
+
 ## Take one thing out of one microphone (a cough, a remark)
 
 1. Find it: `get_speech_map` (who talks when) or `find_in_transcript`.

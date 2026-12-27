@@ -13,6 +13,7 @@ import 'add_from_path.dart';
 import 'clip_actions.dart';
 import 'history_panel.dart';
 import 'import_actions.dart';
+import 'instagram_parts.dart';
 import 'music_actions.dart';
 import 'part_actions.dart';
 import 'publishing_panel.dart';
@@ -95,6 +96,7 @@ class EditorActions {
         return null;
       case Act.export:
       case Act.exportSeveral:
+      case Act.inspectInstagram:
       case Act.addMusic:
       case Act.addTitle:
       case Act.addCaption:
@@ -304,6 +306,13 @@ class EditorActions {
         hooks?.export();
       case Act.exportSeveral:
         hooks?.export(several: true);
+      case Act.inspectInstagram:
+        final inspect = hooks?.inspectInstagram;
+        if (inspect != null) {
+          inspect();
+        } else {
+          inspectForInstagram(context, s);
+        }
       case Act.exportSubtitles:
         exportSubtitles(context, s);
       case Act.settings:

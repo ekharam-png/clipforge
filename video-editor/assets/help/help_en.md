@@ -1411,7 +1411,7 @@ Until then, on a computer you can use Claude control.
 title: Export for YouTube, Shorts, WhatsApp…
 section: Export and files
 keywords: youtube, shorts, reels, tiktok, instagram, whatsapp, telegram, podcast, destination, where is it going, preset, export several, kit, publishing kit, 9:16, vertical, upright, square, 4:5, upload, post, share, send, mp3, formats, folder, album
-related: export, export-options, publishing-notes, make-a-short, shape, crop-position
+related: export, export-options, publishing-notes, make-a-short, instagram-parts, shape, crop-position
 
 In the Export window, **Where is it going?** chooses the right kind of file for you:
 
@@ -1448,6 +1448,68 @@ The copies in another shape are only made for the export. Tick **Keep the shape 
 
 - Phone: **Share** hands the file to another app. Many apps ignore text sent along with a video, so **Copy title and description** stays on screen: copy, then paste it there.
 - Computer: **Show in folder**, **Copy title and description**, and a link that opens the site's own upload page in your browser.
+
+=== instagram-parts
+title: A long video in parts for Instagram
+section: Export and files
+keywords: instagram, facebook, whatsapp, status, story, stories, reels, parts, split, split video, cut in parts, one minute, 60 seconds, too long, long video, numbered, part 1, series, pauses, inspect, share all, next part
+related: export-destinations, export, make-a-short, select-a-part, publishing-notes
+
+Instagram, Facebook and a WhatsApp status take about a minute of video at a time. **Inspect my video for Instagram** looks at your finished video, finds the pauses in the talking and proposes where to cut, so that no part starts or ends in the middle of a word. Then it makes the parts as separate, numbered files.
+
+Your project is not changed. Nothing is cut in it and nothing is added to History. Nothing leaves your device and no AI is used: ClipForge only looks at how loud the sound is.
+
+Where to find it:
+
+- Computer: **File** > **Inspect for Instagram…**
+- Phone: **More** > **Inspect my video for Instagram** (with no clip selected: tap an empty place on the timeline first)
+- In the Export window, when Instagram, Shorts or WhatsApp is chosen under **Where is it going?**
+
+## What it proposes
+
+- "One-minute parts" (recommended): parts of about the same length, each under a minute.
+- "Natural breaks": cuts at the longest pauses. The parts differ in length; none is over a minute if that can be done.
+- "Longer parts": each under three minutes, for Reels. Only offered for a video longer than that.
+
+Each one says how many parts it makes and how long they are. A video under a minute already fits in one part: ClipForge says so and offers to export it as it is.
+
+If a part of the timeline is selected, only that part is inspected.
+
+## Check the cuts
+
+**Check the cuts** lists every cut, with how sure ClipForge is:
+
+- Clear pause: nobody is talking there.
+- Weak pause: a short pause, or one that hardly stands out, for example with music in the recording. It may clip a word.
+- No pause found: there was no pause near, so the cut is at the quietest moment. Listen to it.
+
+For each cut:
+
+- **Play** plays a few seconds around it.
+- Drag the line on the small strip to move it. Bright stretches of the strip are pauses, and the cut jumps into one that is near. The buttons move it by 0.1 or 0.5 seconds.
+- **Nearest pause** puts it back into a pause.
+- The bin removes the cut, so two parts become one. ClipForge asks first if that part would be too long.
+
+The lengths of the parts follow as you change the cuts.
+
+## Making the parts
+
+Choose the shape once (keep the video's shape, or upright 9:16 with blurred sides) and the size (full quality, or small files for WhatsApp). The files are called "Ski day, part 1 of 4.mp4" and so on. Files that are already there are never replaced. Titles and captions stay in the part they belong to; a title that runs over a cut is in both parts.
+
+- Computer: you choose the folder. Afterwards **Show in folder** opens it.
+- Phone: the parts go to your gallery, in an album named after the project.
+
+## Sharing on a phone
+
+- One at a time, for Instagram and Facebook: share the first part, post it, come back, **Next part**. ClipForge shows which part is next. **Back** goes to the one before.
+- **Share all** hands every part to the share sheet at once. That is good for WhatsApp. Sharing all parts to Instagram Stories at once has not been tried and Instagram may not take them.
+
+ClipForge does not post anything itself.
+
+## Good to know
+
+- Music on its own sound row is left out when ClipForge listens, so pauses in the talking are found under the music too. Music that is inside the recording cannot be left out: pauses there are weak or not found.
+- A video with no talking at all (only music) has no pauses to find. The cuts are then at equal distances and marked as not sure.
 
 === publishing-notes
 title: Publishing notes: title, description, hashtags, chapters

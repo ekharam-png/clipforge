@@ -28,6 +28,7 @@ import '../core/model/project.dart';
 import '../core/storage/project_lock.dart' show processAlive, localHostName;
 import '../media/destinations.dart';
 import '../media/export_kit.dart';
+import '../media/parts_export.dart';
 import '../media/sound_peaks_job.dart';
 import '../media/speech_gate_job.dart';
 import '../media/ffmpeg_command.dart' show exportSize;
@@ -794,6 +795,37 @@ class KitJobPart {
   }
 }
 
+/// The plan of an export_parts job ("Inspect for Instagram"): numbered
+/// parts of ONE project - ranges of its timeline between [bounds] - made
+/// by the kit job ([kKitFormat]; the plan file holds it under "split").
+class PartsJobPlan {
+  PartsJobPlan(this.project, this.bounds, this.fileNames,
+      {this.shape = PartsShape.keep, this.size = PartsSize.full});
+  final Project project;
+
+  /// Start, the cuts, end (timeline ms).
+  final List<int> bounds;
+  final List<String> fileNames;
+  final PartsShape shape;
+  final PartsSize size;
+
+  Map<String, dynamic> toJson() => {
+        'project': project.toJson(),
+        'bounds': bounds,
+        'fileNames': fileNames,
+        'shape': partsShapeId(shape),
+        'size': partsSizeId(size),
+      };
+
+  static PartsJobPlan fromJson(Map<String, dynamic> j) => PartsJobPlan(
+        Project.fromJson((j['project'] as Map).cast<String, dynamic>()),
+        [for (final b in j['bounds'] as List) (b as num).toInt()],
+        [for (final n in j['fileNames'] as List) '$n'],
+        shape: j['shape'] == 'upright' ? PartsShape.upright : PartsShape.keep,
+        size: j['size'] == 'small' ? PartsSize.small : PartsSize.full,
+      );
+}
+
 /// Renders the kit job [r] with [engine]: every file of every project
 /// into the kit folder ([ExportJobRecord.outputPath]), then the text
 /// files. Progress is over the whole kit. Files finished before a failure
@@ -822,13 +854,16 @@ Future<void> runKitJob(ExportJobStore store, ExportJobRecord r, MediaEngine engi
   try {
     save();
     final List<KitJobPart> parts;
+    PartsJobPlan? split;
     try {
       final raw = (jsonDecode(store.kitFileOf(id).readAsStringSync()) as Map)
           .cast<String, dynamic>();
       parts = [
-        for (final x in (raw['parts'] as List))
+        for (final x in (raw['parts'] as List?) ?? const [])
           ?KitJobPart.fromJson((x as Map).cast<String, dynamic>()),
       ];
+      final s = raw['split'];
+      if (s is Map) split = PartsJobPlan.fromJson(s.cast<String, dynamic>());
     } catch (e) {
       throw ExportException('The plan of this kit cannot be read: $e');
     }
@@ -838,6 +873,15 @@ Future<void> runKitJob(ExportJobStore store, ExportJobRecord r, MediaEngine engi
             fps: r.fps,
             useHardwareEncoder: r.hardware,
             gates: await jobGates(store, part.project, engine)),
+      // export_parts: ranges of one project, no text file.
+      if (split != null)
+        await planParts(split.project, split.bounds,
+            shape: split.shape,
+            size: split.size,
+            fileNames: split.fileNames,
+            fps: r.fps,
+            useHardwareEncoder: r.hardware,
+            gates: (part) => jobGates(store, part, engine)),
     ];
     final count = plans.fold<int>(0, (n, pl) => n + pl.items.length);
     var cancelling = false;
@@ -857,6 +901,7 @@ Future<void> runKitJob(ExportJobStore store, ExportJobRecord r, MediaEngine engi
       }
       final before = done;
       final run = runExportKit(engine, plan, r.outputPath,
+          writeText: split == null,
           lineEnd: Platform.isWindows ? '\r\n' : '\n',
           onFile: (f) async {
         MediaInfo? info;

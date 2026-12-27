@@ -1,6 +1,6 @@
 # ClipForge tools
 
-All 80 tools of the `clipforge` MCP server (ClipForge 1.18). A test in the
+All 82 tools of the `clipforge` MCP server (ClipForge 1.18). A test in the
 ClipForge repository fails when a tool is missing from this file.
 
 General rules:
@@ -208,6 +208,8 @@ the owner posts them. Tell them where the folder is and what to paste where.
 | `get_publishing_notes` | Title, description, hashtags, chapters, short-form title and description, music credits; as the text file shows them. | |
 | `set_publishing_notes` | Writes them (only the arguments given change; "" clears one). One undo step. | `title`, `description`, `hashtags`, `chapters` ("0:00 Title" lines), `short_title`, `short_description` |
 | `make_chapters` | A chapter list from the titles; without titles from the captions; without captions from who speaks when. Stored in the notes. | `dry_run`, `replace` |
+| `inspect_for_instagram` | Where a long video can be cut into PARTS for Instagram, Facebook or a WhatsApp status without cutting into talking (no AI: loudness only; a cut goes in the middle of a pause). Up to three proposals with cut times, a confidence per cut ("clear", "weak", "none" = no pause near, the quietest moment) and the part lengths: `one_minute` (recommended, each under 60 s), `natural` (the longest pauses), `longer` (each under 3 min, Reels). Under a minute: "fits in one part". Changes nothing. | `from_ms` / `to_ms` |
+| `export_parts` | The parts as numbered files, "<Project>, part 1 of 4.mp4", as ONE background job (`get_export_status`, `cancel_export`). The project is not changed; nothing is overwritten (a second set is "<Project> (2), part …"). Warnings name parts over the limit and cuts outside a clear pause. | `proposal` or `cuts` (your own cut times), `shape` ("keep" / "upright" = 9:16 with blurred sides), `size` ("full" / "small" for WhatsApp), `from_ms` / `to_ms`, `output_dir`, `wait_seconds` |
 
 Destinations of `export_kit` (the same table as the app's Export window):
 

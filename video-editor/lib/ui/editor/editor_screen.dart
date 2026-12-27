@@ -37,6 +37,7 @@ import 'add_from_path.dart';
 import 'part_actions.dart';
 import 'suggestions.dart';
 import 'export_dialog.dart';
+import 'instagram_parts.dart';
 import 'history_panel.dart';
 import 'text_panel.dart';
 import '../speech/speech_service.dart';
@@ -256,6 +257,12 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
             final s = _session;
             if (s != null && s.project.clips.isNotEmpty) {
               _export(s, several: several);
+            }
+          },
+          inspectInstagram: () {
+            final s = _session;
+            if (s != null && s.project.clips.isNotEmpty) {
+              _inspectInstagram(s);
             }
           },
           rename: () {
@@ -997,30 +1004,16 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
     }
   }
 
+  /// "Inspect for Instagram…": the parts are exports, so every file must
+  /// be there first, as for an export.
+  Future<void> _inspectInstagram(EditorSession s) async {
+    if (!await _readyToExport(s) || !mounted) return;
+    await inspectForInstagram(context, s,
+        useHardwareEncoder: ref.read(appSettingsProvider).graphicsCard);
+  }
+
   Future<void> _export(EditorSession s, {bool several = false}) async {
-    s.playback.pause();
-    await _autosaver?.flush();
-    if (!mounted) return;
-    _checkSaved();
-    // An export cannot work without every file; say which ones are gone
-    // instead of starting.
-    List<String> gone;
-    try {
-      gone = await ref.read(missingMediaProvider)(s.project);
-    } catch (_) {
-      gone = const [];
-    }
-    if (!mounted) return;
-    s.playback.recheckFiles();
-    if (gone.isNotEmpty) {
-      final ready = await showMissingMediaDialog(
-        context,
-        session: s,
-        check: ref.read(missingMediaProvider),
-        missing: gone,
-      );
-      if (!ready || !mounted) return;
-    }
+    if (!await _readyToExport(s) || !mounted) return;
     // "Only when speaking": the export turns the microphones down by the
     // same lists as the preview; pictures the timeline has not drawn yet
     // are read now (they are kept on disk).
@@ -1041,6 +1034,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
       turns: () => s.speakerTurnsNow,
       several: several,
       settings: ref.read(appSettingsProvider),
+      onInspect: () => _inspectInstagram(s),
       onKeepCopy: s.store == null
           ? null
           : (variant, name) async {
@@ -1059,6 +1053,35 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
               return saved;
             },
     );
+  }
+
+  /// What comes before an export: the project is saved and every file is
+  /// there (or was found again). False: do not go on.
+  Future<bool> _readyToExport(EditorSession s) async {
+    s.playback.pause();
+    await _autosaver?.flush();
+    if (!mounted) return false;
+    _checkSaved();
+    // An export cannot work without every file; say which ones are gone
+    // instead of starting.
+    List<String> gone;
+    try {
+      gone = await ref.read(missingMediaProvider)(s.project);
+    } catch (_) {
+      gone = const [];
+    }
+    if (!mounted) return false;
+    s.playback.recheckFiles();
+    if (gone.isNotEmpty) {
+      final ready = await showMissingMediaDialog(
+        context,
+        session: s,
+        check: ref.read(missingMediaProvider),
+        missing: gone,
+      );
+      if (!ready || !mounted) return false;
+    }
+    return true;
   }
 
   @override

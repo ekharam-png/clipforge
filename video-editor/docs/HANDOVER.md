@@ -4553,3 +4553,64 @@ object, gradient, change sky, snow or grass".
 - Test builds are refused from main on purpose: start them from a branch.
 - Before an official release: the owner's hand test on Windows and a Mac, a new
   version number (still 1.18.0), its release notes and what's-new text.
+
+## Inspect my video for Instagram: a long video in parts (Dec 2026, 82 tools)
+
+Not in a release; no version number changed. CHANGELOG has it under "Unreleased"
+(the What's new parser skips that heading).
+
+- What it is: one window that listens to the finished timeline, proposes cuts in
+  pauses, lets each cut be played / moved / removed, exports the parts as
+  numbered files and helps to share them. The project is never changed and
+  History gets no step: the cuts live in the window (`PartsDraft`), the parts are
+  ranges exported from copies in memory.
+- Files: `lib/core/publish/parts.dart` (pure: pauses, three planners, draft,
+  `partProject`), `lib/media/timeline_sound.dart` (the timeline's sound),
+  `lib/media/parts_export.dart` (names, shape, size, `planParts` -> `KitPlan`),
+  `lib/ui/editor/instagram_parts.dart` (window, `CutStrip`, `PartsShareStepper`),
+  `lib/mcp/tools_parts.dart`. Touched: `export_kit.dart` (`KitItem.name`),
+  `export_jobs.dart` (`PartsJobPlan`: a kit job whose plan file has "split"),
+  `tools_publish.dart` (`_startKitJob`), `acts.dart`, `editor_actions.dart`,
+  `session.dart` (`listenToTimelineSound`, `playRange`, `exportGates([of])`),
+  `app_menu.dart`, `action_sheets.dart`, `editor_screen.dart`
+  (`_readyToExport`), `export_dialog.dart` (button, `kPartsNoteId` line).
+- ROUTE for a mixed timeline: the sound pictures of the FILES (`SoundPeaks`, the
+  same cache as the waves and the speech map), mapped through the timeline, NOT
+  a render of the mix. Why: nothing is rendered (a phone would need minutes for
+  a long video), the pictures are usually cached already, and music on its own
+  row is left out, so pauses in the talk are found under loud music. Sources:
+  audible video clips' own sound and voice / separated / speech-track sound;
+  only when there are none (photos with music) the other sound rows. In / out,
+  speed, place and "Silence" quiet ranges are followed. Cost: music INSIDE a
+  recording cannot be taken out; pauses there come out weak or not at all.
+- Pause rule: the speech map's (`analyseSpeechLevels`): floor = 10th percentile,
+  talk = floor + 35 % of the span (4..12 dB). A pause is at least 250 ms on the
+  timeline. Clear = 400 ms or more in a recording with 15 dB between talk and
+  floor; else weak. No pause in the search window: the quietest 300 ms, marked
+  "none". Sound that cannot be read: equal cuts, all "none" (`heard: false`). No
+  sound at all: one long clear pause.
+- Planners: one-minute = equal parts, target 55 s, never over 59 s, search ±6 s
+  around the ideal, longest clear pause nearest to it wins; natural = split at
+  the longest clear pauses until no part is over 59 s, parts under 8 s avoided;
+  longer = 170 / 178 s, ±15 s. Cuts are on a 100 ms grid (whole frames at 30
+  fps), so the parts add up exactly. Natural is not offered when it equals
+  one-minute; longer only over 3 min; a video of 59.5 s or less "fits".
+- Export: `planParts` cuts each part with `keepTimelineRange` (the "short" path)
+  and runs them through `runExportKit` without the text file. Names from
+  `freePartFileNames`: if any name of the set exists, the whole set becomes
+  "Name (2), part …". Phone: the app's kit folder plus the gallery album.
+- Claude: `inspect_for_instagram` (read only) and `export_parts` (`proposal` or
+  `cuts`; job format is the kit's, `details.parts` marks it, so
+  get_export_status / cancel_export / the worker process need nothing new).
+- Tests: `test/core/parts_plan_test.dart`, `test/media/parts_test.dart` (two
+  with the real ffmpeg: a 130 s talk in 3 parts, and one with steady music),
+  `test/mcp/tools_parts_test.dart` (real ffmpeg for listening, pretend engine
+  for the export), `test/ui/instagram_parts_ui_test.dart` (phone and computer).
+- Simplified: Play uses the timeline's player behind the window (no small
+  picture in the window). Words of a transcript are not used to place cuts.
+  "Small" never makes a picture larger. A part gets no fades of its own, and
+  how a music row's fade behaves at a cut was not checked by ear.
+- NOT verified by a person: the Android share sheet (one part, all parts to
+  WhatsApp, "Next part" to Instagram / Facebook, whether Instagram takes several
+  files), the gallery album on a real phone, FFmpegKit and the Windows / Mac
+  engines with range exports, "Show in folder" there.

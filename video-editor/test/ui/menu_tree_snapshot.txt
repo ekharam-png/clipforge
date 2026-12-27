@@ -8,6 +8,7 @@ File > Back to projects (open a project first)
 File > ---
 File > Export… (open a project first)  [Cmd+E]
 File > Export several… (open a project first)
+File > Inspect for Instagram… (open a project first)
 File > Export subtitles (.srt)… (open a project first)
 File > ---
 File > Settings…  [Cmd+,]
@@ -126,6 +127,7 @@ File > Back to projects (open a project first)
 File > ---
 File > Export… (open a project first)  [Ctrl+E]
 File > Export several… (open a project first)
+File > Inspect for Instagram… (open a project first)
 File > Export subtitles (.srt)… (open a project first)
 File > ---
 File > Settings…  [Ctrl+,]
@@ -246,6 +248,7 @@ File > Back to projects (open a project first)
 File > ---
 File > Export… (open a project first)  [Ctrl+E]
 File > Export several… (open a project first)
+File > Inspect for Instagram… (open a project first)
 File > Export subtitles (.srt)… (open a project first)
 File > ---
 File > Settings…  [Ctrl+,]

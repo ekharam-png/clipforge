@@ -27,6 +27,7 @@ import '../core/photos/photo_edit.dart';
 import '../core/photos/photo_library.dart';
 import '../core/photos/photo_scan.dart';
 import '../core/publish/chapters.dart';
+import '../core/publish/parts.dart';
 import '../core/publish/shorts.dart';
 import '../core/storage/project_lock.dart';
 import '../core/storage/project_store.dart';
@@ -44,6 +45,7 @@ import '../media/destinations.dart';
 import '../media/export_kit.dart';
 import '../media/jump_check.dart';
 import '../media/media_api.dart';
+import '../media/parts_export.dart';
 import '../media/photos/photo_desk.dart';
 import '../media/photos/photo_engine.dart';
 import '../media/photos/photo_hdr.dart';
@@ -52,6 +54,7 @@ import '../media/photos/photo_save.dart';
 import '../media/sound_align.dart';
 import '../media/sound_peaks_job.dart';
 import '../media/speech_map.dart';
+import '../media/timeline_sound.dart';
 import '../media/transcribe/transcription_service.dart';
 import '../media/video_encoder.dart' show kSmallMaxRateKbps;
 import 'delegate.dart';
@@ -68,6 +71,7 @@ part 'tools_publish.dart';
 part 'tools_selftest.dart';
 part 'tools_speech.dart';
 part 'tools_part.dart';
+part 'tools_parts.dart';
 part 'tools_text.dart';
 
 const String kServerName = 'clipforge';
@@ -2720,6 +2724,7 @@ class ClipForgeTools {
     ..._partToolDefs,
     ..._photoToolDefs,
     ..._publishToolDefs,
+    ..._partsToolDefs,
     ..._selfToolDefs,
   ];
 

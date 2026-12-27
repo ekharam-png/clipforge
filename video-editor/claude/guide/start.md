@@ -269,6 +269,7 @@ sets every track that is not speech and shows all / some / none.
 | "keep me in the picture in the upright one" | Vertical with the person in shot |
 | "put the second camera in the corner" | Picture-in-picture |
 | "make shorts / clips from this long video", "find the best moments" | Find the best shorts in a long video |
+| "put this on Instagram / my story", "it is too long for Instagram", "send it in parts" | A long video in parts for Instagram, Facebook or a WhatsApp status |
 | "add subtitles", "caption what I say" | Captions from speech |
 | "take out the ums" | Remove filler words, gently |
 | "just the sound / an MP3" | Sound only |

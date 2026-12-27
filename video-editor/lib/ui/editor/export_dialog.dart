@@ -15,6 +15,7 @@ import '../../media/ffmpeg_command.dart' as ff show exportSize;
 import '../../media/export_kit.dart';
 import '../../media/media_api.dart';
 import '../../media/video_encoder.dart' show encoderDescription, encoderLabel;
+import '../../core/publish/parts.dart' show kPartFitsMs;
 import '../../core/publish/shorts.dart' show kShortMaxSeconds;
 import '../app_settings.dart';
 import '../format.dart';
@@ -25,6 +26,7 @@ import '../services.dart';
 import '../theme.dart';
 import 'clip_actions.dart';
 import 'clip_panels.dart' show ChoiceRow;
+import 'instagram_parts.dart' show kInspectInstagram;
 import 'long_project_note.dart' show kLongProjectMs;
 import 'publishing_panel.dart';
 import 'session.dart';
@@ -45,6 +47,7 @@ Future<void> showExportDialog(
   SpeakerTurns Function()? turns,
   bool several = false,
   AppSettings? settings,
+  VoidCallback? onInspect,
 }) {
   return showDialog<void>(
     context: context,
@@ -63,7 +66,8 @@ Future<void> showExportDialog(
         onKeepCopy: onKeepCopy,
         turns: turns,
         several: several,
-        settings: settings),
+        settings: settings,
+        onInspect: onInspect),
   );
 }
 
@@ -192,6 +196,10 @@ class _MissingMediaDialogState extends State<_MissingMediaDialog> {
   }
 }
 
+/// The id of the suggestion line "longer than a minute: make parts" in
+/// the Export window ("Don't show again", closed per project).
+const String kPartsNoteId = 'instagram-parts';
+
 enum _Phase { options, running, done, failed }
 
 class ExportDialog extends StatefulWidget {
@@ -211,8 +219,13 @@ class ExportDialog extends StatefulWidget {
     this.turns,
     this.several = false,
     this.settings,
+    this.onInspect,
   });
   final Project project;
+
+  /// "Inspect my video for Instagram": closes this window and opens that
+  /// one (ui/editor/instagram_parts.dart). Null: not offered.
+  final VoidCallback? onInspect;
 
   /// The app's settings: "Use graphics card" is remembered there, and the
   /// two notes of this window (first export, long upright video) follow
@@ -386,13 +399,115 @@ class _ExportDialogState extends State<ExportDialog> {
       final first = !await prefs.flag(kExportedOnceFlag);
       final closed = await prefs.flag(hintOffFlag(_longNoteId)) ||
           await prefs.flag(hintProjectFlag(_longNoteId, widget.project.id));
+      final partsClosed = await prefs.flag(hintOffFlag(kPartsNoteId)) ||
+          await prefs.flag(hintProjectFlag(kPartsNoteId, widget.project.id));
       if (!mounted) return;
       setState(() {
         _firstExport = first;
         _longNoteClosed = closed;
+        _partsNoteClosed = partsClosed;
       });
     } catch (_) {}
   }
+
+  /// "Longer than a minute: Instagram takes it in parts" was closed (for
+  /// this project) or turned off ("Don't show again").
+  bool _partsNoteClosed = true;
+
+  /// The destinations whose details offer "Inspect my video for
+  /// Instagram": where a long video is refused or cut off.
+  bool get _offersInspect =>
+      widget.onInspect != null &&
+      const {'instagram', 'shorts', 'whatsapp'}.contains(_dest.id);
+
+  /// The suggestion line: Instagram as the destination and a video that
+  /// does not fit in one part.
+  bool get _showPartsNote =>
+      _offersInspect &&
+      _dest.id == 'instagram' &&
+      !_partsNoteClosed &&
+      (widget.settings?.suggestions ?? false) &&
+      _project.durationMs > kPartFitsMs;
+
+  void _inspect() {
+    final inspect = widget.onInspect;
+    if (inspect == null) return;
+    Navigator.of(context).pop();
+    inspect();
+  }
+
+  Widget _inspectButton() => Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton.icon(
+          key: const ValueKey('export-inspect-instagram'),
+          onPressed: _inspect,
+          icon: const Icon(Icons.content_cut, size: 18),
+          label: const Text(kInspectInstagram),
+        ),
+      );
+
+  Widget _partsNote(TextTheme text) => Container(
+        key: const ValueKey('export-parts-note'),
+        margin: const EdgeInsets.only(top: 8),
+        padding: const EdgeInsets.fromLTRB(10, 8, 4, 4),
+        decoration: BoxDecoration(
+          color: AppColors.panelHigh,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 2, right: 8),
+                  child: Icon(Icons.lightbulb_outline,
+                      size: 16, color: AppColors.textDim),
+                ),
+                Expanded(
+                  child: Text(
+                    'This video is ${formatLength(_project.durationMs)} '
+                    'long and Instagram takes about a minute at a time. '
+                    'ClipForge can find where it is safe to cut, so that '
+                    'no part ends in the middle of talking, and make the '
+                    'parts.',
+                    style: text.bodySmall,
+                  ),
+                ),
+                IconButton(
+                  key: const ValueKey('export-parts-note-close'),
+                  tooltip: 'Close this suggestion',
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.close,
+                      size: 16, semanticLabel: 'Close this suggestion'),
+                  onPressed: () {
+                    setState(() => _partsNoteClosed = true);
+                    widget.settings?.prefs
+                        .setFlag(
+                            hintProjectFlag(kPartsNoteId, widget.project.id))
+                        .catchError((Object _) {});
+                  },
+                ),
+              ],
+            ),
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _inspectButton(),
+                TextButton(
+                  key: const ValueKey('export-parts-note-never'),
+                  onPressed: () {
+                    setState(() => _partsNoteClosed = true);
+                    widget.settings?.hideHint(kPartsNoteId);
+                  },
+                  child: const Text('Don\'t show again'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
 
   void _noteExportStarted() {
     widget.settings?.prefs
@@ -1407,6 +1522,10 @@ class _ExportDialogState extends State<ExportDialog> {
             style: text.bodySmall?.copyWith(color: AppColors.textDim)),
       for (final w in destinationWarnings(_project, choice))
         _warningLine(w, key: const ValueKey('export-dest-warning')),
+      if (_showPartsNote)
+        _partsNote(text)
+      else if (_offersInspect)
+        _inspectButton(),
       const SizedBox(height: 8),
     ];
   }

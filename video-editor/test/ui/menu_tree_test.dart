@@ -111,6 +111,7 @@ void main() {
     expect(of('File'), [
       'New project', 'Open project file…', 'Rename project…', //
       'Publishing notes…', 'Back to projects', 'Export…', 'Export several…',
+      'Inspect for Instagram…',
       'Export subtitles (.srt)…', 'Settings…', 'Exit',
     ]);
     expect(of('Edit'), [

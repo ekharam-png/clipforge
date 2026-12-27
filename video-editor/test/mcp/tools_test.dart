@@ -61,6 +61,8 @@ void main() {
         'suggest_shorts', 'get_publishing_notes', 'set_publishing_notes',
         'make_chapters', 'export_kit', 'add_marker', 'list_markers',
         'remove_marker',
+        // Parts for Instagram.
+        'inspect_for_instagram', 'export_parts',
         'get_guide', 'self_test',
       ]);
       for (final t in tools) {
