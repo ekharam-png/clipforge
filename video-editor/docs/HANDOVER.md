@@ -4612,3 +4612,37 @@ Same branch; not merged, no test build published.
 - **A SnackBar with a button stays for good** in this Flutter unless `persist: false`. All four that
   have a button say so now; `test/ui/build165_test.dart` checks the source for new ones.
 - **What's new** names no test build number any more (it was out of date with every build).
+
+## Photos page: nine points from the owner's test of build 167 (27 Dec 2026)
+
+1. Skin, teeth, eyes and background have a button each over the sliders
+   (`RecipeButtons`, photo_local.dart); they stay in Parts too, and the hover
+   text of Parts names them. A photo that has one already: the button (blue
+   edge) opens it (`LocalWork.startOrChoose`), it makes no second.
+2. A part made by a ready-made one is known by its name (`AreaRecipe.of`): its
+   own sliders come first and are scrolled into sight (`_InSight`), the rest is
+   under More. The choice of a new part folds into "Add another part".
+3. Slider groups are the editor's `PanelSection` (new: `side`, `action`,
+   `changedTip`), ids `photo.<group>`; only "Used most" starts open, so that all
+   four headings fit in a window 720 high. A part shares them with the whole
+   photo. `PanelScroll` keeps its scroll bar.
+4. Edit and Save… are buttons in the bar of the grid, the rest is More. In the
+   large view and in Compare Edit stays at the top; while editing Save stays
+   under the sliders.
+5. The Photos page brings its own menus (`photo_menu.dart`,
+   `AppMenuController.attachPhotos`); the video menus are gone while it is open,
+   also Ctrl+N and Ctrl+O of the project list, which still worked behind it.
+   Keys are only shown, the page answers them. On a Mac they stand in the name:
+   its menu bar would take Cmd+C or a letter away from a text box.
+6. "Show only" (funnel, boxes, blue, squares) and "Mark this photo" (line above,
+   yellow stars, round colors).
+7. "Rejected: shown / hidden / only these".
+8. The lists at the left fold (`photos.<list>`); the dot says that a folded one
+   filters. "Find faces" stands by the icon.
+9. `kAdjustGroups` is the one order; `kAreaGroups` is made from it.
+
+The tour names nothing that changed, so it is as it was.
+Told by the owner, not to be fixed yet: updating with two ClipForge windows open
+fails and blames the system; the black bars of a clip turn dark gray in the
+preview at brightness +100 (export not checked); loose curls on one test
+portrait still blur with a visible edge.

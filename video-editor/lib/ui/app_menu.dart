@@ -16,6 +16,9 @@ import 'theme.dart';
 //   File · Edit · Add · Clip · Part · Sound · Text and speech · View ·
 //   Playback · Help
 //
+// The Photos page has File · Edit · Photo · Mark · View · Help instead
+// (photos/photo_menu.dart).
+//
 // An item that cannot be used now stays in its place, greyed out, and its
 // label says why: "Fit music to video (select a music clip)". The reason
 // comes from EditorActions (editor/editor_actions.dart), the same source
@@ -124,6 +127,37 @@ class AppMenuController extends ChangeNotifier {
   /// The actions of the project list (New project, Open project file);
   /// they are offered only while no editor is open.
   HomeMenuActions? get home => _home;
+
+  Object? _photosOwner;
+  List<MenuNode>? _photos;
+
+  /// The menus of the Photos page while it is open (photos/photo_menu.dart).
+  List<MenuNode>? get photos => _editor == null ? _photos : null;
+
+  /// Called by the Photos page whenever what it can do changes.
+  void attachPhotos(Object owner, List<MenuNode> menus) {
+    List<String> shown(List<MenuNode> all) => [
+          for (final m in all)
+            for (final n in m.children ?? const <MenuNode>[])
+              '${n.label}|${n.onSelected != null}|${n.checked}|'
+                  '${n.shortcut == null ? '' : describeShortcut(n.shortcut!)}',
+        ];
+    final before = _photos;
+    final same = identical(_photosOwner, owner) &&
+        before != null &&
+        listEquals(shown(before), shown(menus));
+    _photosOwner = owner;
+    _photos = menus;
+    if (!same) _changed();
+  }
+
+  /// Called by the Photos page when it goes away.
+  void detachPhotos(Object owner) {
+    if (!identical(_photosOwner, owner)) return;
+    _photosOwner = null;
+    _photos = null;
+    _changed();
+  }
 
   /// Called by the project list when it is shown.
   void attachHome(Object owner, HomeMenuActions actions) {
@@ -336,6 +370,7 @@ List<MenuNode> buildMenuTree(
   EditorMenuActions? editor, {
   HelpMenuActions? help,
   HomeMenuActions? home,
+  List<MenuNode>? photos,
   TargetPlatform? platform,
 }) {
   final os = platform ?? defaultTargetPlatform;
@@ -369,6 +404,59 @@ List<MenuNode> buildMenuTree(
   const divider = MenuNode.divider();
   final settings = e?.entries[Act.settings]?.onTap ?? help?.openSettings;
   final shortcuts = e?.entries[Act.shortcuts]?.onTap ?? help?.showShortcuts;
+  // At the end of the File menu, on every page.
+  final fileEnd = [
+    divider,
+    MenuNode.item('Settings…',
+        id: 'settings',
+        shortcut: key(LogicalKeyboardKey.comma),
+        onSelected: settings),
+    // macOS has Quit in the app's own menu, as every Mac app does.
+    if (!mac) ...[
+      divider,
+      MenuNode.item(windows ? 'Exit' : 'Quit',
+          id: 'quit',
+          shortcut: windows
+              ? const SingleActivator(LogicalKeyboardKey.f4, alt: true)
+              : const SingleActivator(LogicalKeyboardKey.keyQ,
+                  control: true),
+          onSelected: requestAppQuit),
+    ],
+  ];
+  final helpMenu = MenuNode.submenu('Help', [
+    MenuNode.item('ClipForge Help',
+        id: 'help',
+        shortcut: mac
+            ? const SingleActivator(LogicalKeyboardKey.slash,
+                meta: true, shift: true)
+            : const SingleActivator(LogicalKeyboardKey.f1),
+        onSelected: help?.openHelp),
+    MenuNode.item('Keyboard shortcuts',
+        id: 'shortcuts', onSelected: shortcuts),
+    MenuNode.item('Show the tour', id: 'tour', onSelected: help?.showTour),
+    MenuNode.item("What's new",
+        id: 'whats-new', onSelected: help?.showWhatsNew),
+    divider,
+    MenuNode.item('Connect to Claude…',
+        id: 'connect-claude', onSelected: help?.connectClaude),
+    MenuNode.item('Check for updates…',
+        id: 'check-updates', onSelected: help?.checkForUpdates),
+    divider,
+    MenuNode.item('Send feedback…',
+        id: 'send-feedback', onSelected: help?.sendFeedback),
+    MenuNode.item('Copy version info',
+        id: 'copy-version', onSelected: help?.copyVersionInfo),
+    MenuNode.item('About ClipForge',
+        id: 'about', onSelected: help?.showAbout),
+  ]);
+  // The Photos page has its own: nothing of a video can be done there.
+  if (photos != null && e == null) {
+    return [
+      MenuNode.submenu('File', [...photos.first.children!, ...fileEnd]),
+      ...photos.skip(1),
+      helpMenu,
+    ];
+  }
   return [
     MenuNode.submenu('File', [
       MenuNode.item(
@@ -391,22 +479,7 @@ List<MenuNode> buildMenuTree(
       act(Act.export, 'export', shortcut: key(LogicalKeyboardKey.keyE)),
       act(Act.exportSeveral, 'export-several'),
       act(Act.exportSubtitles, 'export-subtitles'),
-      divider,
-      MenuNode.item('Settings…',
-          id: 'settings',
-          shortcut: key(LogicalKeyboardKey.comma),
-          onSelected: settings),
-      // macOS has Quit in the app's own menu, as every Mac app does.
-      if (!mac) ...[
-        divider,
-        MenuNode.item(windows ? 'Exit' : 'Quit',
-            id: 'quit',
-            shortcut: windows
-                ? const SingleActivator(LogicalKeyboardKey.f4, alt: true)
-                : const SingleActivator(LogicalKeyboardKey.keyQ,
-                    control: true),
-            onSelected: requestAppQuit),
-      ],
+      ...fileEnd,
     ]),
     MenuNode.submenu('Edit', [
       act(Act.undo, 'undo', shortcut: key(LogicalKeyboardKey.keyZ)),
@@ -562,41 +635,19 @@ List<MenuNode> buildMenuTree(
       act(Act.nextSpeech, 'next-speech',
           shortcut: mac ? null : key(LogicalKeyboardKey.arrowRight)),
     ]),
-    MenuNode.submenu('Help', [
-      MenuNode.item('ClipForge Help',
-          id: 'help',
-          shortcut: mac
-              ? const SingleActivator(LogicalKeyboardKey.slash,
-                  meta: true, shift: true)
-              : const SingleActivator(LogicalKeyboardKey.f1),
-          onSelected: help?.openHelp),
-      MenuNode.item('Keyboard shortcuts',
-          id: 'shortcuts', onSelected: shortcuts),
-      MenuNode.item('Show the tour', id: 'tour', onSelected: help?.showTour),
-      MenuNode.item("What's new",
-          id: 'whats-new', onSelected: help?.showWhatsNew),
-      divider,
-      MenuNode.item('Connect to Claude…',
-          id: 'connect-claude', onSelected: help?.connectClaude),
-      MenuNode.item('Check for updates…',
-          id: 'check-updates', onSelected: help?.checkForUpdates),
-      divider,
-      MenuNode.item('Send feedback…',
-          id: 'send-feedback', onSelected: help?.sendFeedback),
-      MenuNode.item('Copy version info',
-          id: 'copy-version', onSelected: help?.copyVersionInfo),
-      MenuNode.item('About ClipForge',
-          id: 'about', onSelected: help?.showAbout),
-    ]),
+    helpMenu,
   ];
 }
 
 /// The menus of the macOS menu bar: the app's own menu, [buildMenuTree]
 /// and Window. Disabled items have no [PlatformMenuItem.onSelected].
 List<PlatformMenuItem> buildAppMenus(EditorMenuActions? editor,
-    {HelpMenuActions? help, HomeMenuActions? home}) {
+    {HelpMenuActions? help, HomeMenuActions? home, List<MenuNode>? photos}) {
   final tree = buildMenuTree(editor,
-      help: help, home: home, platform: TargetPlatform.macOS);
+      help: help,
+      home: home,
+      photos: photos,
+      platform: TargetPlatform.macOS);
   return [
     PlatformMenu(
       label: 'ClipForge',
@@ -701,7 +752,8 @@ class AppMenuBar extends StatelessWidget {
       child: ListenableBuilder(
         listenable: c,
         builder: (context, child) => PlatformMenuBar(
-            menus: buildAppMenus(c.editor, help: help, home: c.home),
+            menus: buildAppMenus(c.editor,
+                help: help, home: c.home, photos: c.photos),
             child: child!),
         child: child,
       ),
@@ -732,7 +784,7 @@ Future<void> requestAppQuit() async {
 Map<ShortcutActivator, VoidCallback> windowMenuShortcuts(
     AppMenuController c, HelpMenuActions? help) {
   final e = c.editor;
-  final h = e == null ? c.home : null;
+  final h = e == null && c.photos == null ? c.home : null;
   final export = e?.run(Act.export);
   final history = e?.run(Act.history);
   final text = e?.run(Act.textWindow);
@@ -1052,7 +1104,7 @@ class _WindowMenuBarState extends State<WindowMenuBar> {
     }
 
     final tree = buildMenuTree(controller.editor,
-        help: help, home: controller.home);
+        help: help, home: controller.home, photos: controller.photos);
     return DecoratedBox(
       decoration: const BoxDecoration(
         color: AppColors.panel,

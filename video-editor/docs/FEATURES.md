@@ -62,18 +62,20 @@ Built in seven phases, all done:
 | Editing Nikon RAW | test | The same tools on NEF files, starting from the camera's own look, with the lens straightened as the camera says. High Efficiency NEFs are refused with the reason. |
 | Crop and straighten | test | Free or fixed shapes, portrait or landscape, a grid, an angle slider, automatic level, quarter turns. |
 | Parts of a photo | test (grass and snow: 162) | Sky, grass, snow, subject in a box, brush, gradient, circle; each with 14 sliders of its own, shown in red, turned around, switched off, corrected with the brush. No trained model, nothing is downloaded. |
-| Ready-made parts | test | Softer skin, Whiter teeth, Brighter eyes, Blur the background. |
+| Ready-made parts | test | Softer skin, Whiter teeth, Brighter eyes, Blur the background: a button each over the sliders; its own sliders first, the rest under More. |
+| Folding groups on the Photos page | test | The sliders (Used most, Light, Color, Detail) and the lists at the left, with a blue dot where something is set; the scroll bar stays. |
+| Menus for photos | test | File, Edit, Photo, Mark, View and Help while the Photos page is open; Undo is that of photos. |
 | Spots | test | A click covers a spot from a place nearby; a painted stroke rebuilds larger things. |
 | Duplicate a thing | test 162 | Paint over it, drag the copy to its place; as it is or blended in, soft edge, more copies. With removing the first one: a thing is moved. |
 | Texture and Dehaze | test | For the whole photo and for a part. |
 | Edits on many photos | test | Copy from one, paste on all selected, with or without the crop; one undo step. |
 | Save as new JPEG | test | Social media (2048 pixels) or full size, one or many, into a folder you choose; no file is ever written over. |
-| Photos in a video | test | Edits > Put in a video…: copies with the edits go into a new or existing video project, which opens. |
+| Photos in a video | test | More > Put in a video…: copies with the edits go into a new or existing video project, which opens. |
 | The look of a photo on a video clip | test | Copy the edits of a photo, then Look > Like photo …: brightness, contrast, saturation and warmth are set as close to it as they come. |
 | Undo after the Recycle Bin | test 162 | Says that the files are restored from the Recycle Bin or Trash; the next Undo takes the reject back. |
 | True brush size | test 162 | The circle of the brush and of a spot is as large as what it changes. |
 | Claude: photos | test | list_photos, look_at_photos (small copies), edit_photos, mark_photos, undo_photo_change, save_photos (also HDR, also into a video). Parts, spots, and since 162 grass, snow and duplicating. Only folders opened on the Photos page; changes only while that page is closed. set_clip_properties has look_from_photo. |
-| HDR | test | Edits > HDR: 2 to 9 photos of one scene, darker and brighter, become one new JPEG; from the RAW files when all have one. Lined up; what moves comes from one of them. |
+| HDR | test | More > HDR: 2 to 9 photos of one scene, darker and brighter, become one new JPEG; from the RAW files when all have one. Lined up; what moves comes from one of them. |
 | People: faces and names | test | Finds faces in a folder, only when asked; a person is named once, then other faces are offered to confirm. Filter by person, rename, delete, forget all. All on the computer. Needs the SFace file, which the user downloads once: it does not come with the app. |
 | Files that change while the folder is open | test 162 | New, deleted and replaced photos are noticed within seconds and before anything is marked, edited or saved. Marks and edits never go to another photo under the same name; edits of a RAW that is gone are not put on the JPEG by themselves. |
 | Stop and close while saving | test 162 | Stop ends at once, without a half file. Closing the app asks first. |

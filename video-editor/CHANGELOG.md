@@ -9,18 +9,24 @@ app's Help.
 A page for photos: find the best pictures of a shoot, edit them, and put them in a video. For Windows and Mac. It has no version number yet: it is in the test builds.
 
 - **Photos** in the Start row of the project list opens a folder with your pictures (JPEG and Nikon RAW). Your photos stay where they are and are never changed. Nothing is uploaded. **Settings** > **Photos page (being tested)** turns the page off.
-- Choosing: small pictures, one large picture, two side by side with **Compare (C)**, and a RAW and JPEG of the same name as one photo. Stars, colors, reject, labels, albums and keywords, with a key or a button, on many photos at once. **Show** lists only the ones you want. Undo works also after ClipForge was closed.
+- Choosing: small pictures, one large picture, two side by side with **Compare (C)**, and a RAW and JPEG of the same name as one photo. Stars, colors, reject, labels, albums and keywords, with a key or a button, on many photos at once. **Show only** lists only the ones you want. Undo works also after ClipForge was closed.
 - Rejected photos stay until you say so. One button moves them to the Recycle Bin (the Trash on a Mac), after a question that shows how many photos and files. Where there is no Recycle Bin, nothing is moved.
 - Editing: shadows, saturation, clarity, exposure, contrast, highlights, whites, blacks, temperature, tint, vibrance, texture and dehaze; crop, straighten, turn. On the JPEG or on the Nikon RAW file. Copy the edits of one photo and paste them on many.
-- Parts of a photo with **Parts (M)**: the sky, grass, snow, a person or a thing, or what you paint, a gradient or a circle, each with its own sliders. Ready-made: **Softer skin**, **Whiter teeth**, **Brighter eyes** and **Blur the background**.
+- Parts of a photo with **Parts (M)**: the sky, grass, snow, a person or a thing, or what you paint, a gradient or a circle, each with its own sliders. Ready-made: **Softer skin**, **Whiter teeth**, **Brighter eyes** and **Blur the background**, each with a button of its own and its slider first.
 - **Spots (H)** takes spots and things away. **Duplicate** puts a thing in twice; together they move a thing.
 - **Save as new JPEG…** makes new files for social media (2048 pixels) or in full size, in a folder you choose. No file is ever written over.
 - HDR: 2 to 9 photos of one scene, darker and brighter, become one new photo.
-- People: **Find faces…** looks for faces in a folder, only when you ask. You name a person once, then ClipForge shows the faces that look alike and you say yes or no. It all stays on your computer. It needs one more file (37 MB) that you download yourself; the page says how.
+- People: **Find faces** looks for faces in a folder, only when you ask. You name a person once, then ClipForge shows the faces that look alike and you say yes or no. It all stays on your computer. It needs one more file (37 MB) that you download yourself; the page says how.
 - Photos and video together: **Put in a video…** puts the photos with their edits into a new video or one you have. In a video, **Look** > **Like photo** gives a clip the light and color of a photo, as close as it comes.
 - Claude has six new tools for photos: it can list, look at, edit, mark and save them, and take its last change back. Only in folders you opened on the Photos page, and it changes nothing while that page is open. When it looks at a photo, a small copy goes to Claude, like a picture you put into a chat. Claude cannot change, move or delete your photo files.
 - **Settings** > **Also offer test builds** (Windows and Mac): a test build updates to the next test build with the **Update** button.
 - The newest parts: grass and snow, and **Duplicate**. The circle of the brush now shows its true size.
+- Easier to find your way on the Photos page:
+  - The menu bar shows menus for photos while the page is open, and its **Undo** takes back what you did to photos.
+  - **Edit (E)** and **Save…** are buttons under the small pictures; **More** has the video, HDR and copying.
+  - The sliders are in groups that fold, with a blue dot where something was changed, and in the same order for a part as for the whole photo. The scroll bar is always there when there is more.
+  - The row that filters is called **Show only**, the row that marks **Mark this photo**, and they look different. Rejected photos are shown, hidden, or the only ones.
+  - **Folders**, **Albums**, **People** and **Labels** at the left fold.
 - Put right after tests by hand:
   - A photo that is deleted, replaced or added while its folder is open is noticed within seconds, and before anything is marked, edited or saved.
   - Marks and edits never go to another photo with the same name.

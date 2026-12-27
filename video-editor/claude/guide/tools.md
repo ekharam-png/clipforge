@@ -384,7 +384,7 @@ Rules that are easy to get wrong:
 - Edits belong to the file they were made on. With a RAW and a JPEG,
   `edited_file` in `list_photos` says when the RAW is the one that is edited.
 - `hdr` starts from the originals: edits of the photos are not in it, and
-  the tool has no sliders for it. For sliders the owner uses Edits > HDR in
+  the tool has no sliders for it. For sliders the owner uses More > HDR in
   the app.
 - Not here: names of people (you cannot see them), moving photos to the
   Recycle Bin, brush strokes. The owner does those in the app.

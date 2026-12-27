@@ -807,8 +807,9 @@ void useScreen(WidgetTester tester, Size size) {
 const phone = Size(390, 844);
 const desktop = Size(1280, 800);
 
-/// Loads the real Roboto and Material icon fonts so screenshots have text.
-Future<void> loadFonts() async {
+/// Loads the real Roboto and Material icon fonts so screenshots have text;
+/// with [windows] also in place of the font a page has on Windows.
+Future<void> loadFonts({bool windows = false}) async {
   final root = Platform.environment['FLUTTER_ROOT'];
   final dir = Directory('$root/bin/cache/artifacts/material_fonts');
   Future<void> load(String family, List<String> names) async {
@@ -829,8 +830,10 @@ Future<void> loadFonts() async {
   var announced = 0;
   void onFonts() => announced++;
   PaintingBinding.instance.systemFonts.addListener(onFonts);
-  await load('Roboto',
-      ['Roboto-Regular.ttf', 'Roboto-Medium.ttf', 'Roboto-Bold.ttf']);
+  for (final family in ['Roboto', if (windows) 'Segoe UI']) {
+    await load(family,
+        ['Roboto-Regular.ttf', 'Roboto-Medium.ttf', 'Roboto-Bold.ttf']);
+  }
   await load('MaterialIcons', ['MaterialIcons-Regular.otf']);
   // The preview registers the title fonts the first time an editor opens;
   // do that here so it does not happen inside the first test.

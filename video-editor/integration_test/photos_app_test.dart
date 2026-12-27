@@ -503,8 +503,11 @@ void main() {
     expect(edit(first), e);
 
     // Typing a number: the digits are no stars.
+    await t.ensureVisible(key('section-photo.Light'));
+    await tap(t, key('section-photo.Light'));
     final number = find.descendant(
         of: key('adjust-highlights'), matching: find.byType(TextField));
+    await t.ensureVisible(number);
     await tap(t, number);
     await t.enterText(number, '-19');
     await t.sendKeyEvent(LogicalKeyboardKey.digit5);
@@ -592,9 +595,10 @@ void main() {
     s.showGrid();
     await ctrl(LogicalKeyboardKey.keyA);
     folders.next = shoot;
-    await tap(t, key('mark-edits'));
-    await shot(t, '41 the menu of edits');
-    await tap(t, key('edits-save'));
+    await tap(t, key('mark-more'));
+    await shot(t, '41 the menu More');
+    await tap(t, key('mark-more'));
+    await tap(t, key('mark-save'));
     await shot(t, '42 save');
     await tap(t, key('save-social'));
     await tap(t, key('save-choose'));
@@ -852,7 +856,7 @@ void main() {
     expect(await s.copyEdits(), isTrue);
     s.selectAll();
     await wait(t, 300);
-    await tap(t, key('mark-edits'));
+    await tap(t, key('mark-more'));
     await tap(t, key('edits-video'));
     await until(t, () => key('video-question').evaluate().isNotEmpty, 'the question');
     await shot(t, '60-into-a-video');
@@ -921,7 +925,7 @@ void main() {
     await until(t, () => gridFilled(t), 'the small pictures');
     session(t).selectAll();
     await wait(t, 300);
-    await tap(t, key('mark-edits'));
+    await tap(t, key('mark-more'));
     final watch = Stopwatch()..start();
     await tap(t, key('edits-hdr'));
     await until(t, () => key('hdr-picture').evaluate().isNotEmpty, 'the HDR photo', seconds: 90);
@@ -1041,11 +1045,18 @@ void main() {
     }
 
     Future<void> see(String k) async {
+      // With a part chosen the choice of another one is folded.
+      if (key(k).evaluate().isEmpty) await see('section-photo.part.add');
       await t.ensureVisible(key(k));
       await tap(t, key(k));
     }
 
     Future<void> set(String title, String slider, String to) async {
+      for (final group in ['Light', 'Detail']) {
+        if (key('$title-$slider').evaluate().isEmpty) {
+          await see('section-photo.$group');
+        }
+      }
       await t.ensureVisible(key('$title-$slider'));
       await t.enterText(
           find.descendant(of: key('$title-$slider'), matching: find.byType(TextField)), to);

@@ -12,8 +12,11 @@ import 'package:clipforge/core/photos/photo_edit.dart';
 import 'package:clipforge/core/photos/photo_library.dart';
 import 'package:clipforge/core/storage/file_project_store.dart';
 import 'package:clipforge/media/photos/photo_engine.dart';
+import 'package:clipforge/ui/app_menu.dart';
 import 'package:clipforge/ui/home/home_screen.dart';
 import 'package:clipforge/ui/photos/photo_bars.dart';
+import 'package:clipforge/ui/photos/photo_cropper.dart';
+import 'package:clipforge/ui/photos/photo_menu.dart';
 import 'package:clipforge/ui/photos/photo_pane.dart';
 import 'package:clipforge/ui/photos/photo_pictures.dart';
 import 'package:clipforge/ui/photos/photo_session.dart';
@@ -22,6 +25,7 @@ import 'package:clipforge/ui/photos/photos_screen.dart';
 import 'package:clipforge/ui/publish_service.dart';
 import 'package:clipforge/ui/services.dart';
 import 'package:clipforge/ui/theme.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -40,7 +44,14 @@ class _Folders extends FakePublishService {
   Future<String?> chooseFolder({String title = kChooseKitFolder}) async => next;
 }
 
+void _no() {}
+final _nothing = PhotoMenuDoes(
+    openFolder: _no, save: _no, video: _no, hdr: _no, moveRejects: _no, //
+    leave: _no, copy: _no, crop: _no, parts: _no, spots: _no, before: _no,
+    zoom: _no, keywords: _no, paste: ({crop = false}) {}, recipe: (_) {});
+
 void main() {
+  setUpAll(() => loadFonts(windows: true));
   late Directory tmp;
   late String shoot;
   late FolderBin bin;
@@ -85,12 +96,13 @@ void main() {
   PhotoSession session(WidgetTester t) =>
       t.state<PhotosScreenState>(find.byType(PhotosScreen)).session!;
 
-  Future<PhotoSession> open(WidgetTester t, {bool folder = true}) async {
+  Future<PhotoSession> open(WidgetTester t,
+      {bool folder = true, Fakes? fakes, Size size = const Size(1280, 800)}) async {
     t.view
-      ..physicalSize = const Size(1280, 800)
+      ..physicalSize = size
       ..devicePixelRatio = 1;
     addTearDown(t.view.reset);
-    await t.pumpWidget(ProviderScope(
+    Widget page(Widget home) => ProviderScope(
       key: UniqueKey(),
       overrides: [
         photosSupportedProvider.overrideWithValue(true),
@@ -100,8 +112,12 @@ void main() {
         recycleBinProvider.overrideWithValue(bin),
         publishServiceProvider.overrideWithValue(folders),
       ],
-      child: MaterialApp(theme: buildAppTheme(), home: const PhotosScreen()),
-    ));
+      child: home,
+    );
+    await t.pumpWidget(fakes == null
+        ? page(MaterialApp(theme: buildAppTheme(), home: const PhotosScreen()))
+        // With the menu bar of the window.
+        : fakes.app(page(const PhotosScreen()), menuBar: true));
     await until(t, () =>
         t.state<PhotosScreenState>(find.byType(PhotosScreen)).session != null,
         'the page');
@@ -264,19 +280,22 @@ void main() {
     await until(t, () => areas().length == 1, 'the sky');
     await settle(t);
     expect(areas().single.kind, AreaKind.sky);
-    expect(find.text('Sky'), findsNWidgets(2));
+    expect(find.text('Sky'), findsOneWidget, reason: 'the choice is folded');
+    await see(t, 'section-photo.Light');
     await pull(t, 'area-adjust-exposure', -40);
     expect(areas().single.value(PhotoAdjust.exposure), lessThan(-.5));
     expect(editOf(s, 0).value(PhotoAdjust.exposure), 0);
     expect(s.marker.undoName, startsWith('Sky: Exposure -'));
 
     // A box around the disc.
+    await see(t, 'section-photo.part.add');
     await see(t, 'area-new-subject');
     await drag(t, [(.35, .55), (.65, .95)]);
     await until(t, () => areas().length == 2, 'the subject');
     expect(areas().last.found, isNotEmpty);
 
     // The brush: one stroke is one step; erasing is another.
+    await see(t, 'section-photo.part.add');
     await see(t, 'area-new-brush');
     await until(t, () => areas().length == 3, 'the brush');
     await settle(t);
@@ -293,6 +312,7 @@ void main() {
     expect(areas().last.strokes, [stroke]);
 
     // A gradient and a circle, drawn and then moved by a handle.
+    await see(t, 'section-photo.part.add');
     await see(t, 'area-new-linear');
     await drag(t, [(.5, .2), (.5, .6)]);
     expect(areas().last.shape,
@@ -300,6 +320,7 @@ void main() {
     await drag(t, [(.5, .6), (.6, .8)]);
     expect(areas().last.shape,
         [for (final v in [.5, .2, .6, .8]) closeTo(v, .01)]);
+    await see(t, 'section-photo.part.add');
     await see(t, 'area-new-radial');
     await drag(t, [(.5, .5), (.6, .7)]);
     // (radii in long sides: the photo is 3:2)
@@ -342,7 +363,8 @@ void main() {
     await press(t, LogicalKeyboardKey.keyM);
     await until(t, () => key('photo-local').evaluate().isNotEmpty, 'the tool');
     await tap(t, 'area-new-linear');
-    await drag(t, [(0, 0), (1, 1)]);
+    // (a hair inside: the corner itself can fall between two pixels)
+    await drag(t, [(.002, .002), (.998, .998)]);
     // Top left of the turned photo: bottom left of the photo.
     expect(editOf(s, 0).areas.single.shape,
         [for (final v in [0, 1, .5, .5]) closeTo(v, .01)]);
@@ -419,7 +441,8 @@ void main() {
     expect(find.text('Paint over the teeth.'), findsOneWidget);
     expect(editOf(s, 0).areas.single.label, 'Whiter teeth');
     expect(editOf(s, 0).areas.single.value(PhotoAdjust.saturation), -45);
-    await tap(t, 'recipe-background');
+    await see(t, 'section-photo.part.add');
+    await see(t, 'recipe-background');
     expect(find.text('Drag a box around what stays sharp.'), findsOneWidget);
     await drag(t, [(.35, .55), (.65, .95)]);
     await until(t, () => editOf(s, 0).areas.length == 2, 'the subject');
@@ -553,7 +576,7 @@ void main() {
       if (view == PhotoView.grid) await press(t, LogicalKeyboardKey.escape);
       expect(s.view, view);
       for (final item in ['edits-copy', 'edits-paste']) {
-        await tap(t, 'mark-edits');
+        await tap(t, 'mark-more');
         await tap(t, item);
         await t.pump(const Duration(seconds: 1));
         final message = t.getRect(find.descendant(
@@ -564,10 +587,10 @@ void main() {
           expect(message.overlaps(t.getRect(key('edit-save'))), isFalse);
         }
         // And the menu opens while the message is there.
-        await tap(t, 'mark-edits');
+        await tap(t, 'mark-more');
         expect(find.byType(SnackBar), findsOneWidget);
         expect(key('edits-paste'), findsOneWidget);
-        await tap(t, 'mark-edits');
+        await tap(t, 'mark-more');
       }
     }
     await close(t);
@@ -646,13 +669,13 @@ void main() {
     final seal = sealOf(shoot);
     final s = await open(t);
     await go(t, () => s.allDone);
-    await tap(t, 'mark-edits');
+    await tap(t, 'mark-more');
     expect(t.widget<MenuItemButton>(key('edits-hdr')).onPressed, isNull);
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
     await t.pumpAndSettle();
     s.selectAll();
     await t.pump();
-    await tap(t, 'mark-edits');
+    await tap(t, 'mark-more');
     await tap(t, 'edits-hdr');
     // The made-up RAW files hold no picture: the JPEGs are taken.
     await until(t, () => key('hdr-picture').evaluate().isNotEmpty, 'the picture');
@@ -729,7 +752,7 @@ void main() {
     s.selectAll();
     await go(t, () => s.edit([s.photos.first], 'Crop', (e) => e.withFrame(
         angle: 0, crop: const CropBox(0, 0, .5, 1))));
-    await tap(t, 'mark-edits');
+    await tap(t, 'mark-more');
     await tap(t, 'edits-video');
     await until(t, () => key('video-question').evaluate().isNotEmpty, 'the question');
     expect(find.text('At the end of "Holiday"'), findsOneWidget);
@@ -746,7 +769,7 @@ void main() {
     }
 
     s = await page();
-    await tap(t, 'mark-edits');
+    await tap(t, 'mark-more');
     await tap(t, 'edits-video');
     await until(t, () => key('video-question').evaluate().isNotEmpty, 'the question');
     await t.tap(find.text('At the end of "Holiday"'));
@@ -1070,12 +1093,12 @@ void main() {
         await t.pump();
         expect(t.widget<TextButton>(key('photos-edit')).onPressed,
             can ? isNotNull : isNull);
-        await tap(t, 'mark-edits');
-        for (final k in ['edits-open', 'edits-save', 'edits-video']) {
-          expect(t.widget<MenuItemButton>(key(k)).onPressed,
-              can ? isNotNull : isNull, reason: '$k of photo $i');
-        }
-        await tap(t, 'mark-edits');
+        await tap(t, 'mark-more');
+        expect(t.widget<MenuItemButton>(key('edits-video')).onPressed,
+            can ? isNotNull : isNull, reason: 'photo $i');
+        expect(t.widget<FilledButton>(key('mark-save')).onPressed,
+            can ? isNotNull : isNull, reason: 'photo $i');
+        await tap(t, 'mark-more');
         await press(t, LogicalKeyboardKey.keyE);
         expect(s.view, can ? PhotoView.edit : PhotoView.one);
         await ctrl(t, LogicalKeyboardKey.keyS);
@@ -1311,6 +1334,222 @@ void main() {
         }
       }
     });
+  });
+
+  group('the page explains itself (after build 167):', () {
+    /// As on Windows, with the menu bar in the window.
+    Future<void> onWindows(Future<void> Function() body) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      try {
+        await body();
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    }
+
+    List<String> menus(WidgetTester t) => [
+          for (final m in t
+              .widget<MenuBar>(find.byType(MenuBar))
+              .children
+              .cast<SubmenuButton>())
+            (m.child! as Text).data!,
+        ];
+    VoidCallback? item(WidgetTester t, String id) =>
+        t.widget<MenuItemButton>(key('menu-$id')).onPressed;
+
+    testWidgets('skin, teeth, eyes and background are one click, and what '
+        'they do comes first', (t) => onWindows(() async {
+      put(shoot, 'A.JPG', await scene(t));
+      Finder slider(String of) => find.descendant(
+          of: key('area-adjust-$of'), matching: find.byType(Slider));
+      final fakes = Fakes();
+      final s = await open(t, fakes: fakes, size: const Size(1280, 720));
+      await press(t, LogicalKeyboardKey.keyE);
+      await until(t, () => key('photo-edited').evaluate().isNotEmpty, 'a picture');
+      for (final r in ['skin', 'teeth', 'eyes', 'background']) {
+        expect(key('edit-recipe-$r').hitTestable(), findsOneWidget);
+      }
+      await fakes.screenshot(t, 'photos167-edit');
+      for (final g in ['Used most', 'Light', 'Color', 'Detail']) {
+        expect(key('section-photo.$g').hitTestable(), findsOneWidget,
+            reason: '$g is on the screen of a small window');
+      }
+      await tap(t, 'edit-recipe-background');
+      expect(find.text('Drag a box around what stays sharp.'), findsOneWidget);
+      await drag(t, [(.35, .55), (.65, .95)]);
+      await until(t, () => editOf(s, 0).areas.length == 1, 'the subject');
+      await settle(t);
+      await fakes.screenshot(t, 'photos167-blur');
+      expect(slider('blur').hitTestable(), findsOneWidget);
+      expect(key('area-adjust-exposure'), findsNothing);
+      expect(key('section-dot-photo.part.more'), findsNothing);
+      final top = t.getTopLeft(key('area-adjust-blur')).dy;
+      expect(top, lessThan(t.getTopLeft(key('brush-add')).dy));
+      // The rest is under More; a changed one shows the dot when it folds.
+      await see(t, 'section-photo.part.more');
+      await pull(t, 'area-adjust-shadows', 30);
+      await fakes.screenshot(t, 'photos167-blur-more');
+      await see(t, 'section-photo.part.more');
+      expect(key('section-dot-photo.part.more'), findsOneWidget);
+      // Once more from the main panel: the same one, not a second.
+      await press(t, LogicalKeyboardKey.escape);
+      await press(t, LogicalKeyboardKey.escape);
+      await tap(t, 'edit-recipe-background');
+      expect(editOf(s, 0).areas, hasLength(1));
+      expect(slider('blur').hitTestable(), findsOneWidget);
+      // Skin: its own two.
+      await press(t, LogicalKeyboardKey.escape);
+      await press(t, LogicalKeyboardKey.escape);
+      await tap(t, 'edit-recipe-skin');
+      for (final v in ['texture', 'clarity']) {
+        expect(slider(v).hitTestable(), findsOneWidget);
+      }
+      await fakes.screenshot(t, 'photos167-skin');
+      await close(t);
+    }));
+
+    testWidgets('groups of sliders fold, show a dot, and have one order',
+        (t) async {
+      put(shoot, 'A.JPG', await scene(t));
+      final s = await open(t, size: const Size(1280, 720));
+      await press(t, LogicalKeyboardKey.keyE);
+      await until(t, () => key('photo-edited').evaluate().isNotEmpty, 'a picture');
+      expect(key('adjust-exposure'), findsNothing);
+      await tap(t, 'section-photo.Light');
+      await pull(t, 'adjust-exposure', 20);
+      final bar = t.widget<Scrollbar>(find.descendant(
+          of: key('edit-sliders'), matching: find.byType(Scrollbar)));
+      expect(bar.thumbVisibility, isTrue);
+      expect(bar.controller!.position.maxScrollExtent, greaterThan(0));
+      await see(t, 'section-photo.Light');
+      expect(key('section-dot-photo.Light'), findsOneWidget);
+      expect(key('section-dot-photo.Color'), findsNothing);
+      expect(s.photos, hasLength(1));
+      await close(t);
+      // The same groups in the same order for a part.
+      final whole = [for (final (n, g) in kAdjustGroups) (n, g)];
+      final part = [for (final (n, g) in kAreaGroups) (n, g)];
+      for (final (i, (name, group)) in whole.indexed) {
+        expect(part[i].$1, name);
+        expect(part[i].$2.where(group.contains),
+            group.where((a) => a != PhotoAdjust.vibrance));
+      }
+    });
+
+    testWidgets('the menus are those of photos, and Undo works in them',
+        (t) => onWindows(() async {
+      putPairs(shoot, 3);
+      final fakes = Fakes();
+      final s = await open(t, fakes: fakes, size: const Size(1280, 720));
+      expect(menus(t), ['File', 'Edit', 'Photo', 'Mark', 'View', 'Help']);
+      Future<void> menu(String name) async {
+        await t.tap(find.descendant(
+            of: find.byType(MenuBar), matching: find.text(name)).first);
+        await settle(t);
+      }
+
+      await menu('Edit');
+      expect(item(t, 'photo-undo'), isNull);
+      await menu('Edit');
+      await menu('Mark');
+      await fakes.screenshot(t, 'photos167-menu');
+      await tap(t, 'menu-photo-stars-4');
+      expect(starsOf(s), [4, 0, 0]);
+      await menu('Edit');
+      expect(find.text('Undo: 4 stars'), findsOneWidget);
+      await tap(t, 'menu-photo-undo');
+      expect(starsOf(s), [0, 0, 0]);
+      // From the grid right into a tool.
+      await menu('Photo');
+      await tap(t, 'menu-photo-crop');
+      expect(s.view, PhotoView.edit);
+      expect(key('crop-reset').evaluate().isNotEmpty ||
+          find.byType(PhotoCropper).evaluate().isNotEmpty, isTrue);
+      await press(t, LogicalKeyboardKey.escape);
+      await press(t, LogicalKeyboardKey.escape);
+      // Ctrl+O opens a folder here, not a project file.
+      folders.next = null;
+      await ctrl(t, LogicalKeyboardKey.keyO);
+      expect(s.folder, isNotNull);
+      await close(t);
+      expect(appMenu.photos, isNull, reason: 'gone with the page');
+    }));
+
+    test('a Mac says the keys in the name and leaves them to the page', () {
+      final tree = photoMenus(null, _nothing, platform: TargetPlatform.macOS);
+      for (final m in tree) {
+        for (final n in m.children!) {
+          expect(n.shortcut, isNull, reason: n.label);
+        }
+      }
+      expect(tree.first.children!.first.label, 'Open folder… (Cmd+O)');
+      expect(tree.first.children!.first.onSelected, isNotNull);
+      // No folder is open: everything else says so.
+      expect(tree[2].children!.first.label, 'Edit (open a folder first)');
+    });
+
+    testWidgets('the two rows are named and look different; Edit, Save and '
+        'More are buttons', (t) => onWindows(() async {
+      putPairs(shoot, 6);
+      final fakes = Fakes();
+      final s = await open(t, fakes: fakes, size: const Size(1280, 720));
+      expect(find.text('Show only'), findsOneWidget);
+      expect(find.text('Mark this photo'), findsOneWidget);
+      for (final k in ['mark-edit', 'mark-save', 'mark-more']) {
+        expect(key(k).hitTestable(), findsOneWidget);
+      }
+      await tap(t, 'mark-star-3');
+      await tap(t, 'filter-star-2');
+      expect(s.visible, hasLength(1));
+      final marked = t.widget<Icon>(find.descendant(
+          of: key('mark-star-1'), matching: find.byType(Icon)));
+      final shown = t.widget<Icon>(find.descendant(
+          of: key('filter-star-1'), matching: find.byType(Icon)));
+      expect(shown.color, isNot(marked.color));
+      expect(shown.size, lessThan(marked.size!));
+      await fakes.screenshot(t, 'photos167-grid');
+      await tap(t, 'filter-clear');
+      await ctrl(t, LogicalKeyboardKey.keyA);
+      expect(find.text('Mark these photos'), findsOneWidget);
+      await tap(t, 'filter-rejected');
+      for (final (v, n) in [('shown', 2), ('hidden', 1), ('only these', 1)]) {
+        expect(find.text('Rejected: $v'), findsAtLeastNWidgets(n > 1 ? 1 : n));
+      }
+      await t.tap(find.text('Rejected: only these').last);
+      await settle(t);
+      expect(s.visible, isEmpty);
+      await tap(t, 'filter-clear');
+      s.click(s.photos.first);
+      await settle(t);
+      await tap(t, 'mark-edit');
+      expect(s.view, PhotoView.edit);
+      await close(t);
+    }));
+
+    testWidgets('the lists at the left fold, and say when they filter',
+        (t) => onWindows(() async {
+      putPairs(shoot, 2);
+      final fakes = Fakes();
+      final s = await open(t, fakes: fakes, size: const Size(1280, 720));
+      expect(find.text('Find faces'), findsOneWidget);
+      final label = key('label Print');
+      expect(label, findsOneWidget);
+      final before = t.getTopLeft(label).dy;
+      for (final name in ['Folders', 'Albums', 'People']) {
+        await t.tap(find.text(name).first);
+        await settle(t);
+      }
+      expect(t.getTopLeft(label).dy, lessThan(before));
+      expect(find.text('Find faces'), findsOneWidget, reason: 'also folded');
+      await tap(t, 'label Print');
+      expect(s.filter.labels, hasLength(1));
+      await t.tap(find.text('Labels').first);
+      await settle(t);
+      expect(label, findsNothing);
+      expect(key('section-dot-photos.labels'), findsOneWidget);
+      await fakes.screenshot(t, 'photos167-folded');
+      await close(t);
+    }));
   });
 
   testWidgets('the Start row has Photos unless it is turned off, and '

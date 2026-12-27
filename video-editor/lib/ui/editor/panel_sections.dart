@@ -26,6 +26,12 @@ const Set<String> kSectionsOpenByDefault = {
   'sound.level',
   'sound.clean',
   'sound.place',
+  'photo.Used most',
+  'photos.folders',
+  'photos.albums',
+  'photos.people',
+  'photos.labels',
+  'photos.keywords',
 };
 
 /// A group of settings under a heading that opens and closes.
@@ -41,6 +47,9 @@ class PanelSection extends ConsumerWidget {
     this.forceOpen = false,
     this.remember = true,
     this.onToggle,
+    this.side = 0,
+    this.action,
+    this.changedTip = 'Something here was changed',
   });
 
   /// What it is remembered by, e.g. `clip.sound`.
@@ -65,6 +74,16 @@ class PanelSection extends ConsumerWidget {
 
   /// Called with the new state after the heading was used.
   final ValueChanged<bool>? onToggle;
+
+  /// Room at the left and right of the heading, where the panel leaves none.
+  final double side;
+
+  /// A button in the heading, before the arrow, in place of [summary]; also
+  /// while closed.
+  final Widget? action;
+
+  /// What the dot says.
+  final String changedTip;
   final Widget child;
 
   @override
@@ -92,7 +111,8 @@ class PanelSection extends ConsumerWidget {
                   onToggle?.call(!open);
                 },
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 11),
+                  padding: EdgeInsets.symmetric(
+                      vertical: action == null ? 11 : 2, horizontal: side),
                   child: LayoutBuilder(builder: (context, box) => Row(
                     children: [
                       if (icon != null) ...[
@@ -104,7 +124,10 @@ class PanelSection extends ConsumerWidget {
                       ConstrainedBox(
                         constraints: BoxConstraints(
                             maxWidth: math.max(
-                                0, box.maxWidth - (icon == null ? 40 : 72))),
+                                0,
+                                box.maxWidth -
+                                    (icon == null ? 40 : 72) -
+                                    (action == null ? 0 : 60))),
                         child: Text(title,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
@@ -114,7 +137,7 @@ class PanelSection extends ConsumerWidget {
                         Padding(
                           padding: const EdgeInsets.only(left: 6),
                           child: Tooltip(
-                            message: 'Something here was changed',
+                            message: changedTip,
                             child: Container(
                               key: ValueKey('section-dot-$id'),
                               width: 7,
@@ -128,12 +151,17 @@ class PanelSection extends ConsumerWidget {
                       Expanded(
                         child: Padding(
                           padding: const EdgeInsets.only(left: 10),
-                          child: Text(open ? '' : summary,
-                              maxLines: 1,
-                              textAlign: TextAlign.end,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                  color: AppColors.textDim, fontSize: 13)),
+                          child: action != null
+                              ? Align(
+                                  alignment: Alignment.centerRight,
+                                  heightFactor: 1,
+                                  child: action)
+                              : Text(open ? '' : summary,
+                                  maxLines: 1,
+                                  textAlign: TextAlign.end,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      color: AppColors.textDim, fontSize: 13)),
                         ),
                       ),
                       const SizedBox(width: 4),

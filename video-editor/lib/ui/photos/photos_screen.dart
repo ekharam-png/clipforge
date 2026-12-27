@@ -10,6 +10,7 @@ import '../../core/photos/photo_filter.dart';
 import '../../core/photos/photo_library.dart';
 import '../../core/photos/photo_scan.dart';
 import '../../media/photos/photo_engine.dart';
+import '../app_menu.dart' show MenuNode, appMenu;
 import '../help/help_screen.dart';
 import '../publish_service.dart';
 import '../services.dart';
@@ -20,6 +21,7 @@ import 'photo_edit_panel.dart';
 import 'photo_local.dart';
 import 'photo_grid.dart';
 import 'photo_hdr.dart';
+import 'photo_menu.dart';
 import 'photo_pane.dart';
 import 'photo_pictures.dart';
 import 'photo_rejects_dialog.dart';
@@ -143,6 +145,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
 
   @override
   void dispose() {
+    appMenu.detachPhotos(this);
     FocusManager.instance.removeListener(_keepKeys);
     _exit.dispose();
     _ahead?.cancel();
@@ -203,7 +206,16 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
     _leaving = true;
     final ok = await _readyToLeave();
     _leaving = false;
-    if (ok && mounted) Navigator.of(context).pop();
+    if (ok && mounted) _go();
+  }
+
+  bool _gone = false;
+
+  /// Back to the start page; its own menus come back at once.
+  void _go([PhotosForVideo? video]) {
+    _gone = true;
+    appMenu.detachPhotos(this);
+    Navigator.of(context).pop(video);
   }
 
   void _say(String text) {
@@ -305,6 +317,8 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
         unawaited(copyEdits(s, _say));
       } else if (physical == PhysicalKeyboardKey.keyV) {
         unawaited(pasteEdits(s, _say, crop: shift));
+      } else if (physical == PhysicalKeyboardKey.keyO) {
+        unawaited(_chooseFolder());
       } else if (physical == PhysicalKeyboardKey.keyS) {
         unawaited(_save());
       } else {
@@ -435,7 +449,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
       _say('The photos could not be put in a video ($e).');
     }
     if (video == null) return _focus.requestFocus();
-    if (await _readyToLeave() && mounted) Navigator.of(context).pop(video);
+    if (await _readyToLeave() && mounted) _go(video);
   }
 
   Future<void> _hdr() async {
@@ -486,11 +500,79 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
   /// JPEG.
   PhotoFile _shown(Photo photo) => session!.fileOf(photo);
 
+  // The menu bar ------------------------------------------------------------------
+
+  /// Not while a question or another page is in front.
+  VoidCallback _ifFront(VoidCallback run) => () {
+        if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+        // Not in the middle of a drag.
+        if (session?.draft.value != null) return;
+        run();
+      };
+
+  MenuNode _guarded(MenuNode n) => n.divider || n.onSelected == null
+      ? n
+      : MenuNode.item(n.label,
+          id: n.id,
+          shortcut: n.shortcut,
+          checked: n.checked,
+          onSelected: _ifFront(n.onSelected!));
+
+  /// Opens the edit view first when it is not there.
+  void _editing(VoidCallback then) {
+    final s = session;
+    if (s == null) return;
+    if (s.view != PhotoView.edit) s.showEdit();
+    if (s.view == PhotoView.edit) then();
+  }
+
+  void _recipe(AreaRecipe r) => _editing(() {
+        final s = session!, photo = s.current!;
+        _openLocal(LocalPage.areas);
+        if (_local.page == LocalPage.areas) {
+          LocalWork(s, photo, _local, _say).startOrChoose(r);
+        }
+      });
+
+  void _tellMenus() => appMenu.attachPhotos(this, [
+        for (final m in photoMenus(
+            session,
+            PhotoMenuDoes(
+              openFolder: _chooseFolder,
+              save: _save,
+              video: _toVideo,
+              hdr: _hdr,
+              moveRejects: _moveRejects,
+              leave: _leave,
+              copy: () => copyEdits(session!, _say),
+              paste: ({crop = false}) =>
+                  pasteEdits(session!, _say, crop: crop),
+              crop: () => _editing(() => _crop(true)),
+              parts: () => _editing(() => _openLocal(LocalPage.areas)),
+              spots: () => _editing(() => _openLocal(LocalPage.spots)),
+              recipe: _recipe,
+              before: () {
+                if (!_cropping) setState(() => _before = !_before);
+              },
+              zoom: _toggleZoom,
+              keywords: () => showKeywords(context, session!),
+            )))
+          MenuNode.submenu(m.label, [for (final n in m.children!) _guarded(n)]),
+      ]);
+
+  Future<void> _moveRejects() async {
+    final s = session;
+    if (s == null) return;
+    await moveRejects(context, s);
+    _focus.requestFocus();
+  }
+
   // Building ----------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
     final s = session;
+    if (!_gone) _tellMenus();
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (popped, _) {
@@ -537,7 +619,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
                       session: s,
                       onEdit: s.showEdit,
                       onSave: _save,
-          onVideo: _toVideo,
+                      onVideo: _toVideo,
                       onHdr: _hdr,
                       onSay: _say,
                       // Over a large picture they are at the top: a second row
@@ -748,10 +830,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
             _focus.requestFocus();
           },
           onFind: _find,
-          onMoveRejects: () async {
-            await moveRejects(context, s);
-            _focus.requestFocus();
-          },
+          onMoveRejects: _moveRejects,
         ),
       ),
       Expanded(
@@ -979,11 +1058,10 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
           s.visible.length > 1)
         TextButton.icon(
           key: const ValueKey('photos-compare'),
+          style: markButton,
           onPressed: s.current == null ? null : s.compare,
           icon: const Icon(Icons.compare, size: 18),
-          label: Text(s.view == PhotoView.grid && s.selected.length == 2
-              ? 'Compare these two (C)'
-              : 'Compare (C)'),
+          label: const Text('Compare (C)'),
         ),
       if (s.view == PhotoView.edit) ...[
         FilterChip(
@@ -998,7 +1076,7 @@ class PhotosScreenState extends ConsumerState<PhotosScreen> {
           onPressed: s.showOne,
           child: const Text('Close editing (E)'),
         ),
-      // In the grid it is in the menu of edits.
+      // In the grid it is in the bar at the bottom.
       ] else if (s.view != PhotoView.grid)
         TextButton.icon(
           key: const ValueKey('photos-edit'),

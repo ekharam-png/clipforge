@@ -23,19 +23,16 @@ enum AreaKind {
   final String label;
 }
 
-/// The sliders of a part, in groups.
-const List<(String, List<PhotoAdjust>)> kAreaGroups = [
-  ('Light', [
-    PhotoAdjust.exposure, PhotoAdjust.contrast, PhotoAdjust.highlights, //
-    PhotoAdjust.shadows, PhotoAdjust.whites, PhotoAdjust.blacks,
-  ]),
-  ('Color', [
-    PhotoAdjust.temperature, PhotoAdjust.tint, PhotoAdjust.saturation, //
-  ]),
-  ('Detail', [
-    PhotoAdjust.clarity, PhotoAdjust.texture, PhotoAdjust.dehaze, //
-    PhotoAdjust.sharpness, PhotoAdjust.blur,
-  ]),
+/// The sliders of a part, in groups: the same as for the whole photo and in
+/// the same order. A part has no Vibrance, and two more.
+final List<(String, List<PhotoAdjust>)> kAreaGroups = [
+  for (final (name, group) in kAdjustGroups)
+    (name, [
+      for (final a in group) if (a != PhotoAdjust.vibrance) a,
+      if (group.contains(PhotoAdjust.texture)) ...[
+        PhotoAdjust.sharpness, PhotoAdjust.blur, //
+      ],
+    ]),
 ];
 
 double _digits(double v, int n) => double.parse(v.toStringAsFixed(n)) + 0.0;

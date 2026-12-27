@@ -720,7 +720,7 @@ The shortcuts work wherever you last clicked: on the timeline, in the Text windo
 - C: compare two. Z: zoom. R: RAW and JPEG side by side. F5: look at the folder again.
 - E: edit. While editing: R crop, M parts, H spots, B before, [ and ] the size of the brush, O shows a part in red.
 - **Ctrl+C** and **Ctrl+V**: copy and paste the edits; **Ctrl+Shift+V**: with the crop. Ctrl+A: select all. Ctrl+S: save as new JPEG.
-- **Ctrl+Z** and **Ctrl+Y**: undo and redo.
+- **Ctrl+Z** and **Ctrl+Y**: undo and redo. **Ctrl+O**: open a folder.
 
 ## Everywhere
 - **F1** (Windows and Linux) or **Cmd+?** (Mac): this help.
@@ -836,7 +836,13 @@ On a computer the menu bar has every command of the editor. On a Mac it is at th
 
 The shortcut of each item is shown next to it; where two keys do the same, both are shown (Windows and Linux). One thing moved in version 1.17: **I** and **O** now mark the start and end of a selected part, as in most editors; trimming the clip to the playhead is **Q** and **W**. Every other shortcut from earlier versions still works.
 
-**Photos** is in no menu: it is in the **Start** row of the project list, on Windows and the Mac.
+**Photos** opens from the **Start** row of the project list, on Windows and the Mac. While that page is open, the menu bar shows its own menus instead:
+
+- **File**: **Open folder…**, **Read the folder again**, **Save as new JPEG…**, **Put in a video…**, **HDR from several photos…**, moving the rejected photos to the Recycle Bin, **Back to the start page**.
+- **Edit**: **Undo** and **Redo** for photos, **Copy the edits**, **Paste light and color**, **Paste with the crop too**, **Remove the edits**, **Select all**.
+- **Photo**: **Edit**, **Show it without the edits**, **Crop and straighten**, **Parts**, **Spots**, **Softer skin**, **Whiter teeth**, **Brighter eyes**, **Blur the background**. They open the photo for editing by themselves.
+- **Mark**: stars, colors, **Reject**, **Clear the reject**, **Keywords…**.
+- **View**: **All photos**, **One large photo**, **Compare two photos**, the zoom.
 
 On the project list the editing items are grey and say "open a project first"; in a project **New project** and **Open project file…** say "go back to the projects first".
 
@@ -1629,13 +1635,13 @@ section: Photos
 keywords: photo, photos, picture, pictures, foto, image, raw, nef, nikon, jpeg, jpg, lightroom, cull, culling, choose, select, pick, best, stars, rating, reject, color, label, album, keyword, tag, compare, side by side, shoot, recycle bin, trash
 related: photos-edit, photos-save, photos-marks, photos-rejects, photos-folders
 
-Photos helps you find the best pictures of a shoot. It is on Windows and Macs, and it is being tested: tap **Photos** in the **Start** row of the project list. It is in no menu: inside a project, first go **Back to projects** (in the **File** menu). If you do not need it, turn it off in **Settings** > **Photos page (being tested)**.
+Photos helps you find the best pictures of a shoot. It is on Windows and Macs, and it is being tested: tap **Photos** in the **Start** row of the project list. Inside a project, first go **Back to projects** (in the **File** menu). If you do not need it, turn it off in **Settings** > **Photos page (being tested)**.
 
 1. Tap **Open folder** and choose the folder with your photos.
 2. Go through them with the arrow keys. **Enter** or a double-click shows one large, **Esc** goes back to all of them.
 3. Give stars with the keys 1 to 5, and press X for the ones you do not want.
-4. Use the line **Show** at the top to see only the best ones.
-5. Press E to edit one: light, color and crop.
+4. Use the line **Show only** at the top to see only the best ones.
+5. Press **Edit (E)** at the bottom to edit one: light, color and crop. **Save…** next to it makes a new JPEG, and **More** has the rest: put in a video, HDR, copy and paste the edits.
 
 Your photos stay in your folder and are never changed. Your stars, other marks and edits are kept in ClipForge's own data.
 
@@ -1659,7 +1665,7 @@ section: Photos
 keywords: edit, editing, raw, nef, high efficiency, light, exposure, contrast, shadows, highlights, whites, blacks, clarity, saturation, vibrance, white balance, temperature, tint, color, colour, crop, straighten, level, rotate, turn, horizon, square, instagram, copy edits, paste edits, sync, preset, lightroom, develop, before, reset
 related: photos, photos-parts, photos-save, photos-marks
 
-Press E on a photo, or choose **Edits** > **Edit** at the bottom. The sliders are at the right, the three used most at the top. Your original file never changes, and Ctrl+Z undoes every step, also after ClipForge was closed.
+Press E on a photo, or **Edit (E)** at the bottom. The sliders are at the right in groups: **Used most**, **Light**, **Color** and **Detail**. Click a heading to open or fold a group; ClipForge remembers it. A blue dot on a folded group says that something in it was changed. The scroll bar shows when there is more below. Your original file never changes, and Ctrl+Z undoes every step, also after ClipForge was closed.
 
 - Drag a slider to the right for more, to the left for less. **Clarity** to the left makes the photo softer, to the right crisper.
 - Click the number to type one.
@@ -1693,7 +1699,7 @@ section: Photos
 keywords: mask, masking, local, sky, darken sky, grass, greener grass, snow, white snow, subject, person, background, blur background, bokeh, brush, paint, gradient, circle, radial, selection, select, spot, spots, blemish, pimple, dust, heal, clone, retouch, remove object, duplicate, duplicate object, copy object, move object, twice, skin, smooth, teeth, whiten, eyes, portrait
 related: photos-edit, photos-save
 
-Press E on a photo to edit it. **Parts (M)** changes only a part of the picture, for example the sky and not the people. **Spots (H)** removes things, or puts them in twice.
+Press E on a photo to edit it. For skin, teeth, eyes and a blurred background there is a button each at the top of the sliders (see Ready-made below). **Parts (M)** changes only a part of the picture, for example the sky and not the people. **Spots (H)** removes things, or puts them in twice.
 
 ## A part of the picture
 
@@ -1703,16 +1709,18 @@ Press E on a photo to edit it. **Parts (M)** changes only a part of the picture,
    - **Brush**: paint over the part.
    - **Gradient**: drag from where the change is full to where it ends. Good for a bright horizon.
    - **Circle**: drag from the middle outward.
-2. The part is shown in red. Move a slider below it: the red goes away and you see the change. **Show it in red (O)** brings it back.
+2. The part is shown in red. Its sliders are below, in the same groups and the same order as for the whole photo. Move one: the red goes away and you see the change. **Show it in red (O)** brings it back.
 3. Is the edge not right? Press **Paint more** or **Erase** and paint on the photo. The keys [ and ] make the brush smaller and larger.
 
-**All but this part** turns it around: everything else changes instead. The eye in the list switches a part off, the bin takes it away. A gradient and a circle can be moved by their white points.
+**Add another part** picks one more. **All but this part** turns it around: everything else changes instead. The eye in the list switches a part off, the bin takes it away. A gradient and a circle can be moved by their white points.
 
 ClipForge finds sky, grass, snow and subjects by their colors and edges, on your computer. A subject with the same colors as what is behind it needs help with the brush. Green trees can be picked together with grass, and white walls or a bright road with snow: take them away with **Erase**. They are looked for in the photo as it was before you removed or duplicated anything.
 
 ## Ready-made
 
-**Softer skin**, **Whiter teeth** and **Brighter eyes** give you a brush with its sliders already set: paint, then change the sliders to your taste. With **Blur the background** you drag a box around what stays sharp.
+**Softer skin**, **Whiter teeth** and **Brighter eyes** give you a brush with its sliders already set: paint, then change the sliders to your taste. With **Blur the background** you drag a box around what stays sharp; then its slider **Blur** says how much.
+
+Each has its own button at the top of the sliders, and is in **Parts (M)** too. The sliders it is made of come first, all the others are under **More**. A button with a blue edge: the photo has it already, and a click opens it again.
 
 ## Spots
 
@@ -1754,7 +1762,7 @@ related: photos-edit, photos-save, photos
 When a scene is very bright and very dark at once, such as a room with a window or a sunset, one photo cannot show all of it. Take several, darker and brighter ones (on a Nikon with the BKT button or menu), and ClipForge puts them together.
 
 1. Select 2 to 9 photos of the same scene.
-2. Choose **Edits** > **HDR from** (it shows how many photos) at the bottom.
+2. Choose **More** > **HDR from** (it shows how many photos) at the bottom.
 3. Move the sliders until you like it. **Shadows** and **Highlights** matter most here.
 4. Press **Save…** and choose a size and a folder.
 
@@ -1777,7 +1785,7 @@ ClipForge can find the faces in a folder and remember who they are. You name a p
 
 ClipForge needs one more file to tell people apart. It does not come with the app, because its makers do not say which photos they made it from.
 
-1. Open a folder with photos and press **Find faces…** under **People** at the left.
+1. Open a folder with photos and press **Find faces** next to **People** at the left.
 2. The window shows an address. Open it in your browser and download the file (37 MB).
 3. Press **Choose the file…** and show it to ClipForge. It checks that it is the right one and starts to look.
 
@@ -1808,7 +1816,7 @@ related: photos-save, photos-edit, photos
 ## Photos in a video
 
 1. Select the photos on the Photos page.
-2. Choose **Edits** > **Put in a video…** at the bottom.
+2. Choose **More** > **Put in a video…** at the bottom.
 3. Choose **A new video** and its shape, or one of your videos, and press **Put in the video**.
 
 ClipForge makes copies with your edits in the folder of the video and opens it: the photos are at the end, 3 seconds each. Music, titles, transitions and moving photos around work as always. Your originals stay as they are. If you change the edits of a photo later, put it in again: the copy in the video does not follow.
@@ -1851,13 +1859,13 @@ Marks go to all selected photos at once. Select several with Ctrl+click (Cmd+cli
 - X: reject. U: clear the reject.
 - Ctrl+Z: undo. Ctrl+Y: redo. This also works after ClipForge was closed and opened again.
 
-The row at the bottom has the same marks as buttons, and also the five colors, **Labels**, **Albums** and **Keywords…**. The keys work with any keyboard language.
+The row **Mark this photo** at the bottom has the same marks as buttons, and also the five colors, **Labels**, **Albums** and **Keywords…**. The keys work with any keyboard language.
 
-"Facebook", "Print" and "Check again" are there as labels. Add your own with the plus next to **Labels** at the left; the three dots rename or remove one. A photo can be in several albums.
+"Facebook", "Print" and "Check again" are there as labels. Add your own with the plus next to **Labels** at the left; the three dots rename or remove one. A photo can be in several albums. A click on **Folders**, **Albums**, **People**, **Labels** or **Keywords** folds that list.
 
 ## Showing only some
 
-The line **Show** at the top filters by stars, color, rejected photos and by RAW or JPEG. A click on an album, a label or a keyword at the left shows only those photos of the open folder. **Show all** clears everything.
+The line **Show only** at the top, with the funnel, filters by stars, color and by RAW or JPEG. It changes no marks. **Rejected: shown**, **Rejected: hidden** and **Rejected: only these** say what happens to the photos you rejected. A click on an album, a label or a keyword at the left shows only those photos of the open folder; a blue dot on a folded list says that it does. **Show all** clears everything.
 
 === photos-rejects
 title: Photos: moving rejected photos to the Recycle Bin
