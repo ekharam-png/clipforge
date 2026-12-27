@@ -369,6 +369,27 @@ void main() {
       expect(c.project.clips.first.zoom, 1.0);
     });
 
+    test('a photo edited on the Photos page keeps its look and its fit', () {
+      const dir = '/docs/ClipForge/1b4e28ba-2fa1-41d2-883f-0016d3cca427/photos';
+      Clip at(String path) => photo('e').copyWith(path: path, fit: FitMode.blur);
+      expect(isEditedPhoto(at('$dir/beach.jpg')), isTrue);
+      expect(isEditedPhoto(at(r'C:\D\1B4E28BA-2FA1-41D2-883F-0016D3CCA427\photos\b.jpg')), isTrue);
+      expect(isEditedPhoto(at('/me/photos/beach.jpg')), isFalse);
+      final e = ProjectEditor(project(clips: [
+        video('a').copyWith(brightness: 0.3, warmth: 0.2, fit: FitMode.fit),
+        video('b'),
+        at('$dir/beach.jpg'),
+        photo('p'),
+      ]));
+      final before = e.project.clips[2].toJson().toString();
+      expect(e.applyClipSettingsToAll('a', look: true), 2);
+      expect(e.project.clips[2].toJson().toString(), before);
+      expect(e.project.clips[3].brightness, 0.3);
+      // Asked for from another photo, it is given.
+      expect(e.applyClipSettingsToAll('p', look: true), 1);
+      expect(e.project.clips[2].brightness, 0.3);
+    });
+
     test('the pure editor has it too', () {
       final e = ProjectEditor(sample());
       expect(e.applyClipSettingsToAll('a', look: true), 3);

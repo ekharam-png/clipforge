@@ -118,6 +118,9 @@ void _say(BuildContext context, String message, {VoidCallback? undo}) {
   ScaffoldMessenger.maybeOf(context)
     ?..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
+      // With a button it would stay for good, over the lower rows.
+      persist: false,
+      duration: Duration(seconds: undo == null ? 4 : 6),
       content: Text(message),
       action: undo == null ? null : SnackBarAction(label: 'Undo', onPressed: undo),
     ));

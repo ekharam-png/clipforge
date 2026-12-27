@@ -2486,7 +2486,8 @@ class ClipForgeTools {
       description:
           'Like "Apply to all clips" in the app: gives every other clip this '
           'clip\'s look (brightness, contrast, saturation, filter, warmth, '
-          'zoom, fit), speed (videos only) and / or sound settings (videos '
+          'zoom, fit; a video\'s look leaves photos edited on the Photos page '
+          'as they are), speed (videos only) and / or sound settings (videos '
           'only). One step.$_editNote',
       properties: {
         'project_id': _projectId,
@@ -3214,6 +3215,11 @@ class ClipForgeTools {
       final notes = <String>[];
       void note(String text) {
         if (!notes.contains(text)) notes.add(text);
+      }
+
+      if (all && photo is String && targets.any(isEditedPhoto)) {
+        targets.removeWhere(isEditedPhoto);
+        note('photos that were edited on the Photos page keep their own look');
       }
 
       final speed = _d(a, 'speed');

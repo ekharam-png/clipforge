@@ -173,7 +173,7 @@ Select a clip and tap **Look**.
 
 **Filter** gives a ready-made look in one tap, and **Warmth** makes the colours warmer or cooler (see Filters and warmth).
 
-**Reset look** puts everything back. **Apply to all clips** gives every clip this look.
+**Reset look** puts everything back. **Apply to all clips** gives every clip this look. A photo you edited on the Photos page keeps its own look when the look comes from a video.
 
 === crop-position
 title: Crop, rotate and position the picture
@@ -1819,7 +1819,7 @@ ClipForge makes copies with your edits in the folder of the video and opens it: 
 2. Open the video, select a clip and open **Look**.
 3. Press **Like photo** with the name of the photo.
 
-ClipForge sets brightness, contrast, saturation and warmth so that the clip changes as the photo did. That comes close, but not exactly: a video clip has no sliders for only the shadows or only the bright parts. You can move the sliders afterwards, or give the look to every clip with **Apply to all clips**.
+ClipForge sets brightness, contrast, saturation and warmth so that the clip changes as the photo did. That comes close, but not exactly: a video clip has no sliders for only the shadows or only the bright parts. You can move the sliders afterwards, or give the look to every clip with **Apply to all clips**. Photos you put in from the Photos page have their edits already and stay as they are.
 
 === photos-claude
 title: Photos: let Claude look and edit

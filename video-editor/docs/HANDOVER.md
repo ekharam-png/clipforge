@@ -4593,3 +4593,22 @@ On branch `claude/clever-hypatia-5vb5iv`; not merged, no test build published.
   (`export_estimate.dart`). **Shorts**: a rest of a clip under 0.4 s is left out (`kSliverMs`).
 - FFmpeg advice names the download page for computers without winget
   (`kFfmpegDownloadUrl`; opened only on a click). `C:\ffmpeg\bin` is a place the helper looks in.
+
+## Fixes after the hand test of build 165 (27 Dec 2026)
+
+Same branch; not merged, no test build published.
+
+- **A person in the box** (`select.rs`, `faces::heads`): the face finder that is in the app anyway
+  (YuNet) says where heads are. The face up to the hairline is forced in, around it is likely hair,
+  below it likely the body (`from_head`). Colors alone cannot do it: a forehead in the sun or dark
+  hair looks like the background. Positions only: nobody is recognized, nothing is stored. A box
+  too small still gets the whole head; one that ends within 4% of the photo's edge goes to the edge.
+  Looked at with seven public-domain portraits (from the PyPI packages scikit-image and
+  face_recognition), not in the repository. Known: some background of the same color right above or
+  beside a head can stay sharp.
+- **Apply to all clips**: `isEditedPhoto` knows a photo from the Photos page by its place,
+  `<project id>/photos/`. A video's look skips it (not after
+  the project went through a project file: its media then lie elsewhere). Plain photos still get all of it, fit included.
+- **A SnackBar with a button stays for good** in this Flutter unless `persist: false`. All four that
+  have a button say so now; `test/ui/build165_test.dart` checks the source for new ones.
+- **What's new** names no test build number any more (it was out of date with every build).

@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/editor/editor_controller.dart';
+import '../../core/editor/project_editor.dart' show keepsOwnLook;
 import '../../core/model/look_filter.dart';
 import '../../core/model/project.dart';
 import '../format.dart';
@@ -287,12 +288,19 @@ class _ApplyToAllButtonState extends State<ApplyToAllButton> {
       look: tool == ClipTool.look,
       sound: tool == ClipTool.sound,
     );
+    final kept = tool == ClipTool.look
+        ? editor.project.clips.where((c) => keepsOwnLook(widget.clip, c)).length
+        : 0;
     setState(() {
       _result = switch (changed) {
         0 => 'The other clips already match.',
         1 => 'Changed 1 clip. Undo puts it back.',
         _ => 'Changed $changed clips. Undo puts them back.',
       };
+      if (kept > 0) {
+        _result = '$_result '
+            '${kept == 1 ? 'An edited photo keeps its look.' : '$kept edited photos keep their look.'}';
+      }
       _resultFor = editor.project;
     });
   }

@@ -8,6 +8,8 @@ use std::collections::VecDeque;
 use lightcraft_color::perceptual::oklab_from_2020;
 use lightcraft_raster::Rgb32f;
 
+use crate::faces::{Head, heads};
+
 /// The long side the photo is looked at in. The edge follows the photo's own
 /// pixels again when the selection is drawn.
 const LONG: usize = 384;
@@ -31,7 +33,11 @@ pub enum What {
 /// (above 0: selected); None: nothing was found.
 pub fn select(src: &Rgb32f, what: What, side: usize) -> Option<Vec<f32>> {
     let (w, h, px) = small(src)?;
-    let found = cells(&px, w, h, what)?;
+    let people = match what {
+        What::Inside(_) => heads(src),
+        _ => Vec::new(),
+    };
+    let found = cells(&px, w, h, what, &people)?;
     let mut sure = soft(&found, w, h);
     if what == What::Sky {
         between_twigs(src, &px, &found, &mut sure, w, h);
@@ -99,22 +105,50 @@ fn between_twigs(src: &Rgb32f, px: &[V3], sky: &[bool], sure: &mut [f32], w: usi
     }
 }
 
-fn cells(px: &[V3], w: usize, h: usize, what: What) -> Option<Vec<bool>> {
+/// How far each cell is from the middle of the head (below 0.3: certainly
+/// part of it; 0.9: about where the hair ends), and from the body under it.
+fn from_head(head: &Head, w: usize, h: usize) -> Vec<[f32; 2]> {
+    let (fw, fh) = (w as f32, h as f32);
+    let [l, t, r, b] = head.face;
+    let (cx, cy, wide, tall) = ((l + r) / 2.0 * fw, (t + b) / 2.0 * fh, (r - l) * fw, (b - t) * fh);
+    let up = (head.up[0] * fw, head.up[1] * fh);
+    let long = up.0.hypot(up.1).max(1e-3);
+    let up = (up.0 / long, up.1 / long);
+    (0..w * h)
+        .map(|i| {
+            let (x, y) = ((i % w) as f32 + 0.5 - cx, (i / w) as f32 + 0.5 - cy);
+            // Along the head and across it, in faces.
+            let (a, s) = ((x * up.0 + y * up.1) / tall, (x * up.1 - y * up.0) / wide);
+            // From the chin to where the hair starts, a little inside.
+            let face = ((a - 0.1) / 0.58).hypot(s / 0.47);
+            if face < 1.0 {
+                return [face * 0.29, 9.0];
+            }
+            let hair = 0.9 * ((a - 0.12) / 0.66).hypot(s / 0.72);
+            let down = -a - 0.45;
+            let body = if down > 0.0 { (0.8 * s.abs() / (0.45 + down.min(1.0))).max(0.75) } else { 9.0 };
+            [hair.max(0.3), body]
+        })
+        .collect()
+}
+
+fn cells(px: &[V3], w: usize, h: usize, what: What, people: &[Head]) -> Option<Vec<bool>> {
     let n = w * h;
     let label = |f: &dyn Fn(usize, usize) -> bool| (0..n).map(|i| f(i % w, i / w)).collect::<Vec<bool>>();
     // What was boxed is most likely in the middle of the box.
     let mut middle = Vec::new();
+    let mut person = false;
     let (mut fg, may) = match what {
         What::Inside([l, t, r, b]) => {
             let (l, r) = (l.min(r) * w as f64, l.max(r) * w as f64);
             let (t, b) = (t.min(b) * h as f64, t.max(b) * h as f64);
-            let inside = label(&|x, y| {
+            let mut inside = label(&|x, y| {
                 let (x, y) = (x as f64 + 0.5, y as f64 + 0.5);
                 x >= l && x <= r && y >= t && y <= b
             });
             let count = inside.iter().filter(|v| **v).count();
             // A box around nothing, or around everything, says nothing.
-            if count < 16 || count + 16 > n {
+            if count < 16 || (count + 16 > n && people.is_empty()) {
                 return None;
             }
             let (cx, cy, rx, ry) = ((l + r) / 2.0, (t + b) / 2.0, (r - l) / 2.0, (b - t) / 2.0);
@@ -124,6 +158,35 @@ fn cells(px: &[V3], w: usize, h: usize, what: What) -> Option<Vec<bool>> {
                     (x / rx).hypot(y / ry) as f32
                 })
                 .collect();
+            // A person is known by the face, wherever it is in the box.
+            let mut large = false;
+            let mut near = vec![9f32; n];
+            for p in people {
+                let (x, y) = ((p.face[0] + p.face[2]) / 2.0 * w as f32, (p.face[1] + p.face[3]) / 2.0 * h as f32);
+                if (x as f64) < l || (x as f64) > r || (y as f64) < t || (y as f64) > b {
+                    continue;
+                }
+                large |= (p.face[3] - p.face[1]) as f64 * h as f64 > (b - t) * 0.12;
+                for (i, [head, body]) in from_head(p, w, h).into_iter().enumerate() {
+                    near[i] = near[i].min(head).min(body);
+                    // (a box drawn too small still gets the whole head)
+                    inside[i] |= head < 1.2;
+                }
+            }
+            if large {
+                person = true;
+                middle = near;
+                // (nobody means to leave out a thin strip at the edge)
+                let near = |v: f64, edge: usize| (v - edge as f64).abs() < edge.max(w.min(h)) as f64 * 0.04;
+                let (l, r) = (if near(l, 0) { 0.0 } else { l }, if near(r, w) { w as f64 } else { r });
+                let (t, b) = (if near(t, 0) { 0.0 } else { t }, if near(b, h) { h as f64 } else { b });
+                for (i, v) in inside.iter_mut().enumerate() {
+                    let (x, y) = ((i % w) as f64 + 0.5, (i / w) as f64 + 0.5);
+                    *v |= x >= l && x <= r && y >= t && y <= b;
+                }
+            } else {
+                middle.iter_mut().zip(near).for_each(|(m, d)| *m = m.min(d));
+            }
             // (its corners show what is behind it)
             (middle.iter().map(|m| *m < 0.8).collect(), inside)
         }
@@ -148,6 +211,8 @@ fn cells(px: &[V3], w: usize, h: usize, what: What) -> Option<Vec<bool>> {
             // (what it costs to call it background, and to call it selected)
             match middle.get(i) {
                 Some(m) if *m < 0.3 => (1e6, 0.0),
+                // (above and beside a head is mostly what is behind it)
+                Some(m) if person => (b + ((0.9 - m) * hold.max(35.0)).max(0.0), f + ((m - 1.0) * 2.0).clamp(0.0, 1.0) * hold.max(8.0)),
                 Some(m) => (b + ((0.9 - m) * hold).max(0.0), f),
                 None => (b, f + low(i / w, h)),
             }
@@ -192,7 +257,7 @@ fn whole(fg: &mut [bool], middle: &[f32], w: usize, h: usize) {
 /// Grass or snow: what has its color, below the sky.
 fn ground(px: &[V3], w: usize, h: usize, what: What) -> Option<Vec<bool>> {
     let n = w * h;
-    let sky = cells(px, w, h, What::Sky).unwrap_or_else(|| vec![false; n]);
+    let sky = cells(px, w, h, What::Sky, &[]).unwrap_or_else(|| vec![false; n]);
     let grass = what == What::Grass;
     let rough = if grass { roughness(px, w, h) } else { Vec::new() };
     let meadow = if grass { Some(meadow(px, &sky, &rough, w, h)?) } else { None };
@@ -977,6 +1042,38 @@ mod tests {
         assert!(share(&eye) == 1.0 && share(&face) > 0.98, "{} {}", share(&eye), share(&face));
         assert!(share(&hair) > 0.7, "{}", share(&hair));
         assert!(share(&|x, y| !hair(x, y) && !face(x, y)) < 0.05);
+    }
+
+    /// Hair, forehead and one eye look like what is behind them: the face
+    /// that was found still keeps the head whole, also when the box is
+    /// drawn too small or around the whole photo.
+    #[test]
+    fn a_found_face_keeps_the_whole_head() {
+        // Head: 0.35..0.65 across; hair from 0.12, eyes at 0.4, chin at 0.7.
+        let p = picture(300, 300, |x, y| {
+            let (u, v) = (x as f32 / 300.0, y as f32 / 300.0);
+            let head = ((u - 0.5) / 0.19).hypot((v - 0.42) / 0.3) < 1.0;
+            let dark = [0.05, 0.04, 0.03];
+            match (head, v) {
+                (true, v) if v < 0.27 => dark,
+                (true, v) if (0.38..0.42).contains(&v) => dark,
+                (true, v) if v < 0.36 => [0.5, 0.4, 0.3],
+                (true, _) => [0.6, 0.35, 0.25],
+                _ if (x / 20 + y / 20) % 2 == 0 => dark,
+                _ => [0.5, 0.4, 0.3],
+            }
+        });
+        let (w, h, px) = small(&p).unwrap();
+        let face = Head { face: [0.35, 0.28, 0.65, 0.7], up: [0.0, -1.0] };
+        for around in [[0.4, 0.3, 0.6, 0.65], [0.0, 0.0, 1.0, 1.0], [0.02, 0.02, 0.98, 0.98]] {
+            let fg = cells(&px, w, h, What::Inside(around), std::slice::from_ref(&face)).unwrap();
+            let at = |u: f32, v: f32| fg[(v * h as f32) as usize * w + (u * w as f32) as usize];
+            for (u, v) in [(0.5, 0.2), (0.42, 0.3), (0.58, 0.3), (0.42, 0.4), (0.58, 0.4), (0.5, 0.66)] {
+                assert!(at(u, v), "{around:?}: {u} {v}");
+            }
+            assert!(!at(0.05, 0.1) && !at(0.95, 0.1) && !at(0.05, 0.5) && !at(0.95, 0.5), "{around:?}");
+        }
+        assert!(heads(&p).is_empty());
     }
 
     #[test]

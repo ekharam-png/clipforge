@@ -14,6 +14,19 @@ export 'part.dart';
 
 part 'part_edits.dart';
 
+/// Whether [c] is a photo put in from the Photos page: a copy with its edits
+/// in it, in `<project>/photos/` (lib/ui/photos/photo_to_video.dart and
+/// Claude's save_photos).
+bool isEditedPhoto(Clip c) =>
+    c.type == ClipType.photo && _editedPhoto.hasMatch(c.path);
+final _editedPhoto = RegExp(
+    r'[/\\][0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}[/\\]photos[/\\][^/\\]+$',
+    caseSensitive: false);
+
+/// "Apply to all clips" with the look of [from] leaves [c] as it is.
+bool keepsOwnLook(Clip from, Clip c) =>
+    from.type == ClipType.video && isEditedPhoto(c);
+
 /// Holds a project and applies every edit, with undo/redo. Pure Dart (no
 /// Flutter), so that it can run in the app (wrapped by `EditorController`)
 /// and in command-line tools such as the MCP server.
@@ -534,7 +547,9 @@ class ProjectEditor {
   ///    source clip is a video). Each clip keeps its own limit: the speed is
   ///    capped so that the clip still lasts [minDurationMs].
   ///  * [look]: brightness, contrast, saturation, filter, warmth, zoom and
-  ///    fit, to every clip (videos and photos).
+  ///    fit, to every clip (videos and photos). A photo with edits of the
+  ///    Photos page ([isEditedPhoto]) already has its light and color in the
+  ///    file: the look of a video leaves it as it is.
   ///  * [sound]: volume, muted, denoise, voice focus and the sound source
   ///    (track and side), to VIDEO clips only (and only when the source
   ///    clip is a video). Track and side are kept to what each clip's file
@@ -550,7 +565,7 @@ class ProjectEditor {
     for (final c in p.clips) {
       var n = c;
       if (c.id != from.id) {
-        if (look) {
+        if (look && !keepsOwnLook(from, c)) {
           n = n.copyWith(
             brightness: from.brightness,
             contrast: from.contrast,

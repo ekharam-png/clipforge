@@ -59,7 +59,7 @@ General rules:
 | `duplicate_clip` | A copy right after the clip. | `clip_id` |
 | `set_clip_properties` | Everything about one clip, or every clip with `clip_id: "all"`. See below. | `dry_run`, `min_caption_ms` |
 | `copy_clip_settings` | Look, fit / zoom, crop / position, and (video to video) speed and sound from one clip to others. Not trim, transition, fades. | `from_clip_id`, `to_clip_ids` (ids or `["all"]`), `dry_run` |
-| `apply_to_all` | Like the app's "Apply to all clips". | `look`, `speed`, `sound` (true / false), `dry_run` |
+| `apply_to_all` | Like the app's "Apply to all clips". The look of a video leaves photos edited on the Photos page as they are. | `look`, `speed`, `sound` (true / false), `dry_run` |
 | `freeze_frame` | Holds the picture at a timeline time; the video gets longer. | `at_ms`, `duration_ms` |
 | `remove_silences` | Cuts the quiet gaps out of one clip, or all video clips when `clip_id` is left out. Keeps 150 ms of quiet around speech. Says how many cuts a minute it makes; every cut is remembered (`list_auto_cuts`, `restore_cut`). | `dry_run`, `threshold_db` (leave out: automatic), `min_silence_ms` (longer = gentler), `max_cuts_per_minute`, `min_caption_ms` |
 
