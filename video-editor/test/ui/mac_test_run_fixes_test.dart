@@ -24,7 +24,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     await openEditor(tester, desktop);
     for (final name in [
-      'Back to projects',
+      'Back to the start page',
       'Undo',
       'Redo',
       'Go to start',

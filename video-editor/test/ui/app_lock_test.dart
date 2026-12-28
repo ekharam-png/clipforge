@@ -41,7 +41,7 @@ void main() {
     expect([marked('a'), marked('b')], [true, false]);
     final tokenA = info('a').token;
 
-    await tester.tap(find.byTooltip('Back to projects'));
+    await tester.tap(find.byTooltip('Back to the start page'));
     await tester.pumpAndSettle();
     expect([marked('a'), marked('b')], [false, false],
         reason: 'the project list marks nothing');
@@ -59,7 +59,7 @@ void main() {
     expect([marked('a'), marked('b')], [false, true]);
     expect(info('b').openedAt, opened);
 
-    await tester.tap(find.byTooltip('Back to projects'));
+    await tester.tap(find.byTooltip('Back to the start page'));
     await tester.pumpAndSettle();
     await tester.pump(const Duration(minutes: 3));
     expect([marked('a'), marked('b')], [false, false]);

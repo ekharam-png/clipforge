@@ -27,8 +27,10 @@ const List<String> kTips = [
   'Press M while the video plays to mark a good moment. '
       'Make shorts from markers turns each one into a short.',
   'Double-click a clip to select exactly its time.',
+  'A photo in a video can be edited in Photos: select it and press '
+      'Edit in Photos.',
   'Drop a video file on this page to start a new video with it.',
-  'Export > Several at once makes the YouTube, Shorts and WhatsApp '
+  'Export several (in the File menu) makes the YouTube, Shorts and WhatsApp '
       'versions in one go, with the text to paste.',
   'The Text window shows every caption as a page of text. '
       'Select a sentence there to cut it out of the video.',

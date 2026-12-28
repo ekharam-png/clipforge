@@ -144,6 +144,7 @@ void main() {
       final fakes = await openEditor(tester, size, missingFiles: const {});
       await tester.tap(find.text('Export'));
       await tester.pumpAndSettle();
+      await exportAsCustom(tester);
       expect(find.text('Export video'), findsOneWidget);
       // (The window scrolls: "Where is it going?" is above since 1.14.)
       await tester.ensureVisible(find.text('25'));
@@ -207,16 +208,14 @@ void main() {
     expect(s.editor.history.last.label, 'Duplicated clip 1');
     await ctrl(LogicalKeyboardKey.keyC, shift: true);
     expect(s.copiedSettings.value, isNotNull);
-    await tester.tap(block('clip-c'));
-    await tester.pumpAndSettle();
+    await tapBlock(tester, 'clip-c');
     await ctrl(LogicalKeyboardKey.keyV, shift: true);
     expect(s.project.clips.firstWhere((c) => c.id == 'c').filter, LookFilter.cool);
     expect(s.editor.history.last.label, startsWith('Pasted settings on clip'));
 
     // Q (I until 1.16; I and O mark a part since 1.17): the first clip
     // starts at the playhead (1 s in).
-    await tester.tap(block('clip-a'));
-    await tester.pumpAndSettle();
+    await tapBlock(tester, 'clip-a');
     s.playback.seek(1000);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyQ);
     await tester.pumpAndSettle();

@@ -60,7 +60,7 @@ files, finding silences, freeze frames and exporting need FFmpeg.
 
 ## "… is open in the ClipForge app"
 
-Ask them to go back to ClipForge's home screen (the project list) or close
+Ask them to go back to ClipForge's start page or close
 the app, wait for their answer, then repeat the same edit. If they say it is
 closed and it still refuses, the app may have crashed earlier: the mark
 clears itself about 3 minutes after the app stopped; try again then.
@@ -73,11 +73,11 @@ then redo the edit. Never force it.
 ## Photos
 
 - **"Nobody has used the Photos page…"** or **"… is not in a folder that was
-  opened on the Photos page"**: the owner opens that folder once: home
-  screen > Photos > Open folder, then back to the home screen. (No Photos
-  button there: Settings > Photos page. It is on Windows and Mac only.)
-- **"The Photos page is open in ClipForge"**: they go back to the home
-  screen; then repeat the same call.
+  opened on the Photos page"**: the owner opens that folder once: start
+  page > Open photo folder, then back to the start page. (No Photos there:
+  Settings > Show Photos on the start page. It is on Windows and Mac only.)
+- **"The Photos page is open in ClipForge"**: they go back to the start
+  page; then repeat the same call.
 - **"This helper cannot show or edit photos"**: start ClipForge once on this
   computer, then close and open Claude again.
 - **A folder "cannot be opened"**: it was moved, or its drive is not

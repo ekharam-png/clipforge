@@ -101,7 +101,7 @@ void main() {
   group('the table', () {
     test('is data: unique ids, the rows the owner asked for, https pages', () {
       expect(kDestinations.map((d) => d.id),
-          ['youtube', 'shorts', 'instagram', 'whatsapp', 'podcast', 'custom']);
+          ['youtube', 'shorts', 'instagram', 'facebook', 'whatsapp', 'podcast', 'custom']);
       expect(kDestinations.map((d) => d.id).toSet().length, kDestinations.length);
       for (final d in kDestinations) {
         expect(d.label, isNotEmpty);
@@ -149,11 +149,11 @@ void main() {
       expect(kitChoiceByKey('instagram'), kitChoiceByKey('instagram:4x5'));
       expect(kitChoiceByKey(' Podcast:M4A ')!.formatInUse, ExportFormat.m4a);
       expect(kitChoices().map((c) => c.key), [
-        'youtube', 'shorts', 'instagram:4x5', 'instagram:1x1', 'whatsapp', 'podcast', //
+        'youtube', 'shorts', 'instagram:4x5', 'instagram:1x1', 'facebook', 'whatsapp', 'podcast', //
       ]);
       expect(kitChoices().map((c) => c.label), [
         'YouTube', 'Shorts / Reels / TikTok', 'Instagram post (4:5)',
-        'Instagram post (1:1)', 'WhatsApp / Telegram', 'Podcast audio',
+        'Instagram post (1:1)', 'Facebook', 'WhatsApp / Telegram', 'Podcast audio',
       ]);
     });
 

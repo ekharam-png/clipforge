@@ -213,11 +213,8 @@ void main() {
       await wait(t, 400);
     }
     await shot(t, '02 start page');
+    // It asks for the folder at once.
     await tap(t, key('start-photos'));
-    await until(t, () => screen(t).session != null, 'the Photos page');
-    await shot(t, '03 no folder yet');
-
-    await tap(t, key('photos-open-folder'));
     await until(t, () => gridFilled(t), 'the small pictures');
     var s = session(t);
     expect(s.photos, hasLength(12 + samples));
@@ -389,7 +386,7 @@ void main() {
     await tap(t, key('photos-back'));
     await start(t, const SizedBox());
     await start(t, app('second'));
-    await tap(t, key('start-photos'));
+    await tap(t, key('start-photos-last'));
     await until(t, () => find.byType(PhotosScreen).evaluate().isNotEmpty &&
         screen(t).session != null && gridFilled(t), 'the folder of last time');
     s = session(t);
@@ -436,8 +433,6 @@ void main() {
         bin: FolderBin(p.join(tmp.path, 'bin')), folders: folders);
     await start(t, app('first'));
     await tap(t, key('start-photos'));
-    await until(t, () => key('photos-open-folder').evaluate().isNotEmpty, 'the Photos page');
-    await tap(t, key('photos-open-folder'));
     await until(t, () => gridFilled(t), 'the small pictures');
     var s = session(t);
     Photo named(String title) => s.photos.singleWhere((f) => f.title == title);
@@ -638,7 +633,7 @@ void main() {
     await tap(t, key('photos-back'));
     await start(t, const SizedBox());
     await start(t, app('second'));
-    await tap(t, key('start-photos'));
+    await tap(t, key('start-photos-last'));
     await until(t, () => find.byType(PhotosScreen).evaluate().isNotEmpty &&
         screen(t).session != null && gridFilled(t), 'the folder of last time');
     s = session(t);
@@ -695,8 +690,6 @@ void main() {
         key: const ValueKey('raw'), root: tmp.path, prefs: prefs(),
         bin: FolderBin(p.join(tmp.path, 'bin')), folders: folders));
     await tap(t, key('start-photos'));
-    await until(t, () => key('photos-open-folder').evaluate().isNotEmpty, 'the Photos page');
-    await tap(t, key('photos-open-folder'));
     await until(t, () => gridFilled(t), 'the small pictures');
     final s = session(t);
     PhotoEdit edit() => s.marksOf(s.current!).edit;
@@ -745,8 +738,6 @@ void main() {
         key: const ValueKey('changes'), root: tmp.path, prefs: prefs(),
         bin: FolderBin(p.join(tmp.path, 'bin')), folders: folders));
     await tap(t, key('start-photos'));
-    await until(t, () => key('photos-open-folder').evaluate().isNotEmpty, 'the Photos page');
-    await tap(t, key('photos-open-folder'));
     await until(t, () => gridFilled(t), 'the small pictures');
     final s = session(t);
     await s.allDone;
@@ -846,8 +837,6 @@ void main() {
         key: const ValueKey('video'), root: tmp.path, prefs: prefs(),
         bin: FolderBin(p.join(tmp.path, 'bin')), folders: folders));
     await tap(t, key('start-photos'));
-    await until(t, () => key('photos-open-folder').evaluate().isNotEmpty, 'the Photos page');
-    await tap(t, key('photos-open-folder'));
     await until(t, () => gridFilled(t), 'the small pictures');
     final s = session(t);
     await s.edit([s.photos.first], 'Light', (e) => e
@@ -897,6 +886,39 @@ void main() {
     await tap(t, find.text('DSC_0002-video.jpg'));
     await shot(t, '62-a-photo-clip');
     expect(copiedLook.value, isNotNull);
+
+    // Edit in Photos: the original opens, the video gets the new copy, and
+    // the playhead stays. Undo puts the old copy back.
+    Clip second(List<Clip> all) =>
+        all.singleWhere((c) => p.basename(c.path).startsWith('DSC_0002'));
+    final before = second(await clips()).path;
+    final dir = Directory(p.dirname(before));
+    final copies = dir.listSync().length;
+    await tap(t, key('edit-in-photos'));
+    await until(t, () => find.byType(PhotosScreen).evaluate().isNotEmpty &&
+        screen(t).session?.current != null, 'the photo on the Photos page');
+    await wait(t, 1500);
+    final page = session(t);
+    expect(page.current!.title, 'DSC_0002');
+    await page.edit([page.current!], 'Light', (e) => e
+        .withValue(PhotoAdjust.exposure, -60));
+    await wait(t, 1500);
+    await shot(t, '63-edit-in-photos');
+    await tap(t, key('photos-to-video'));
+    await until(t, () => find.byType(PhotosScreen).evaluate().isEmpty,
+        'the video again', seconds: 60);
+    await wait(t, 3000);
+    final after = second(await clips()).path;
+    expect(after, isNot(before));
+    expect(p.dirname(after), dir.path);
+    expect(File(after).existsSync(), isTrue);
+    expect(File(before).existsSync(), isTrue);
+    expect(dir.listSync().length, copies + 1);
+    await shot(t, '64-the-new-copy-in-the-video');
+    time('Edit in Photos: there and back');
+    await tap(t, find.byIcon(Icons.undo));
+    await wait(t, 2500);
+    expect(second(await clips()).path, before);
     expect(sealOf(shoot), seal);
     expect(t.takeException(), isNull);
   }, tags: 'video', timeout: const Timeout(Duration(minutes: 5)));
@@ -920,8 +942,6 @@ void main() {
         key: const ValueKey('hdr app'), root: tmp.path, prefs: prefs(),
         bin: FolderBin(p.join(tmp.path, 'bin')), folders: folders));
     await tap(t, key('start-photos'));
-    await until(t, () => key('photos-open-folder').evaluate().isNotEmpty, 'the Photos page');
-    await tap(t, key('photos-open-folder'));
     await until(t, () => gridFilled(t), 'the small pictures');
     session(t).selectAll();
     await wait(t, 300);
@@ -966,8 +986,6 @@ void main() {
         bin: FolderBin(p.join(tmp.path, 'bin')),
         folders: NextFolder()..next = shoot, documents: documents));
     await tap(t, key('start-photos'));
-    await until(t, () => key('photos-open-folder').evaluate().isNotEmpty, 'the Photos page');
-    await tap(t, key('photos-open-folder'));
     await until(t, () => gridFilled(t), 'the small pictures');
     await tap(t, key('photos-people'));
     await until(t, () => key('people-model').evaluate().isNotEmpty, 'the question for the file');
@@ -1022,8 +1040,6 @@ void main() {
         key: const ValueKey('parts'), root: tmp.path, prefs: prefs(),
         bin: FolderBin(p.join(tmp.path, 'bin')), folders: folders));
     await tap(t, key('start-photos'));
-    await until(t, () => key('photos-open-folder').evaluate().isNotEmpty, 'the Photos page');
-    await tap(t, key('photos-open-folder'));
     await until(t, () => gridFilled(t), 'the small pictures');
     final s = session(t);
     PhotoEdit edit() => s.marksOf(s.current!).edit;

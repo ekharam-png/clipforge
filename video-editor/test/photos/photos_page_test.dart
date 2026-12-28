@@ -1482,7 +1482,7 @@ void main() {
           expect(n.shortcut, isNull, reason: n.label);
         }
       }
-      expect(tree.first.children!.first.label, 'Open folder… (Cmd+O)');
+      expect(tree.first.children!.first.label, 'Open photo folder… (Cmd+O)');
       expect(tree.first.children!.first.onSelected, isNotNull);
       // No folder is open: everything else says so.
       expect(tree[2].children!.first.label, 'Edit (open a folder first)');
@@ -1560,16 +1560,13 @@ void main() {
       (true, false),
       (true, true),
     ]) {
-      final fakes = Fakes();
+      final fakes = Fakes()..photos = supported;
       if (!on) fakes.prefs.flags.add('photosOff');
       await t.pumpWidget(KeyedSubtree(
         key: UniqueKey(),
-        child: fakes.app(ProviderScope(
-          overrides: [photosSupportedProvider.overrideWithValue(supported)],
-          child: const HomeScreen(),
-        )),
+        child: fakes.app(const HomeScreen()),
       ));
-      await t.pumpAndSettle();
+      await settle(t);
       expect(key('start-photos'), on && supported ? findsOneWidget : findsNothing,
           reason: 'on: $on, supported: $supported');
     }

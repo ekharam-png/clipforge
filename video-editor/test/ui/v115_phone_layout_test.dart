@@ -5,6 +5,7 @@
 // press on a phone, the same list.
 
 import 'package:clipforge/core/model/project.dart';
+import 'package:clipforge/ui/editor/editor_screen.dart';
 import 'package:clipforge/ui/editor/editor_actions.dart';
 import 'package:clipforge/ui/editor/preview_view.dart';
 import 'package:clipforge/ui/editor/session.dart';
@@ -48,10 +49,10 @@ void main() {
   setUpAll(loadFonts);
 
   group('phone, 360 x 760', () {
-    testWidgets('nothing selected: Add, Text, Split, More; the top bar has '
-        'Back, the name, Undo, Redo, Export and ONE menu', (tester) async {
+    testWidgets('nothing selected: Add, Text, Split, Select a part, More; the top '
+        'bar has Back, the name, Export and Project; Undo by Play', (tester) async {
       final fakes = await openEditor(tester, small);
-      expect(toolBar(tester), ['Add', 'Text', 'Split', 'More']);
+      expect(toolBar(tester), ['Add', 'Text', 'Split', 'Select a part', 'More']);
       expectTouchTargets(tester);
       // No scrolling needed, and so no "more to the right" mark.
       expect(find.byKey(const ValueKey('tool-bar-more-to-the-right')),
@@ -59,17 +60,22 @@ void main() {
 
       final top = find.byType(AppBar);
       Finder inTop(Finder f) => find.descendant(of: top, matching: f);
-      expect(inTop(find.byTooltip('Back to projects')), findsOneWidget);
+      expect(inTop(find.byTooltip('Back to the start page')), findsOneWidget);
       expect(inTop(find.text('Summer trip')), findsOneWidget);
-      expect(inTop(find.byTooltip('Undo')), findsOneWidget);
-      expect(inTop(find.byTooltip('Redo')), findsOneWidget);
+      for (final tip in ['Undo', 'Redo']) {
+        expect(inTop(find.byTooltip(tip)), findsNothing);
+        expect(find.descendant(
+                of: find.byType(TransportBar), matching: find.byTooltip(tip)),
+            findsOneWidget);
+      }
+      expect(inTop(find.text('Project')), findsOneWidget);
       expect(inTop(find.text('Export')), findsOneWidget);
       expect(inTop(find.byKey(const ValueKey('project-menu'))), findsOneWidget);
       // What phones had there before is in the menu now.
       expect(inTop(find.byTooltip('Help')), findsNothing);
       expect(inTop(find.text('Shape')), findsNothing);
       expect(inTop(find.byKey(const ValueKey('history-button'))), findsNothing);
-      for (final tip in ['Undo', 'Redo', 'Project menu', 'Back to projects']) {
+      for (final tip in ['Back to the start page']) {
         // The button with its touch area (the drawn circle is smaller).
         final size = tester.getSize(find
             .ancestor(
@@ -317,10 +323,8 @@ void main() {
       ]);
       expect(shown().first, Act.split);
       expect(shown().last, Act.delete);
-      // Greyed out with the reason (a photo has no silences).
-      expect(
-          find.text('Remove silences… (select a video clip with sound)'),
-          findsOneWidget);
+      // Nothing that only a video can do: a photo has no silences.
+      expect(find.textContaining('Remove silences'), findsNothing);
       await fakes.screenshot(tester, 'context_menu_clip_desktop');
       await tester.tap(find.byKey(const ValueKey('context-duplicate')));
       await tester.pumpAndSettle();
@@ -414,7 +418,7 @@ void main() {
 
     testWidgets('an empty place on the timeline: what can be added there',
         (tester) async {
-      await openEditor(tester, desktop);
+      await openEditor(tester, const Size(1700, 800));
       final s = sessionOf(tester);
       final origin = timelineOrigin(tester);
       // Far to the right of everything, on the main track's row.

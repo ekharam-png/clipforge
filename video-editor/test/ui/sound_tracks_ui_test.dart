@@ -60,7 +60,7 @@ Project now(WidgetTester tester) =>
     tester.widget<PreviewView>(find.byType(PreviewView)).session.project;
 
 Future<void> back(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('Back to projects'));
+  await tester.tap(find.byTooltip('Back to the start page'));
   await tester.pumpAndSettle();
 }
 
@@ -269,6 +269,7 @@ void main() {
       expect(now(tester).videoSize, VideoSize.p1080);
       await tester.tap(find.text('Export'));
       await tester.pumpAndSettle();
+      await exportAsCustom(tester);
       expect(find.text('Video size'), findsOneWidget);
       await fakes.screenshot(tester, 'export_${label}_video_size');
       await tester.tap(find.text('720p'));

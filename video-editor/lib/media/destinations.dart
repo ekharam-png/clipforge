@@ -140,6 +140,15 @@ const List<ExportDestination> kDestinations = [
     shortForm: true,
   ),
   ExportDestination(
+    id: 'facebook',
+    label: 'Facebook',
+    detail: 'The shape your video has now, 1080p. Facebook takes wide, '
+        'square and upright videos.',
+    fileTag: 'Facebook',
+    videoSize: VideoSize.p1080,
+    uploads: [UploadLink('Facebook', 'https://www.facebook.com/')],
+  ),
+  ExportDestination(
     id: 'whatsapp',
     label: 'WhatsApp / Telegram',
     detail: 'A small file (720p) that is quick to send.',

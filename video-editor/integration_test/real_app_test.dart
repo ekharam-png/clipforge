@@ -2213,7 +2213,7 @@ cp "$fixtureJson" "\$out.json"
     final finalDuration = pb.durationMs;
 
     // Leave the editor: the project is saved to disk and listed.
-    await tester.tap(find.byTooltip('Back to projects'));
+    await tester.tap(find.byTooltip('Back to the start page'));
     await waitFor(() => find.byType(PreviewView).evaluate().isEmpty,
         'back on the home screen');
     await wait(500);

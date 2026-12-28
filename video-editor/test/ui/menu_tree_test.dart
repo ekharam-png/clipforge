@@ -23,12 +23,27 @@ const _platforms = [
   TargetPlatform.linux,
 ];
 
+/// The menus of an open video, every item in its place.
+const _video = EditorMenuActions(entries: {}, speech: true);
+
+/// The start page of a computer with a Photos page.
+final _start = HomeMenuActions(
+  newProject: () {},
+  openProjectFile: () {},
+  openPhotoFolder: () {},
+  showRecent: (_) {},
+  showTips: (_) {},
+);
+
 String _snapshot() {
   final out = StringBuffer();
-  for (final p in _platforms) {
-    out.writeln('## $p');
-    for (final l in describeMenuTree(buildMenuTree(null, platform: p))) {
-      out.writeln(l);
+  for (final (name, editor) in [('start page', null), ('video', _video)]) {
+    for (final p in _platforms) {
+      out.writeln('## $name, $p');
+      for (final l in describeMenuTree(buildMenuTree(editor,
+          home: editor == null ? _start : null, platform: p))) {
+        out.writeln(l);
+      }
     }
   }
   return out.toString();
@@ -80,6 +95,9 @@ void main() {
     for (final p in _platforms) {
       expect([
         for (final m in buildMenuTree(null, platform: p)) m.label,
+      ], ['File', 'View', 'Help']);
+      expect([
+        for (final m in buildMenuTree(_video, platform: p)) m.label,
       ], [
         'File', 'Edit', 'Add', 'Clip', 'Part', 'Sound', 'Text and speech', //
         'View', 'Playback', 'Help',
@@ -87,7 +105,7 @@ void main() {
     }
     // The macOS bar: the app's own menu first, Window before Help.
     expect([
-      for (final m in buildAppMenus(null)) m.label,
+      for (final m in buildAppMenus(_video)) m.label,
     ], [
       'ClipForge', 'File', 'Edit', 'Add', 'Clip', 'Part', 'Sound', //
       'Text and speech', 'View', 'Playback', 'Window', 'Help',
@@ -96,22 +114,27 @@ void main() {
 
   test('the items the owner asked for are where he asked', () {
     final lines = describeMenuTree(
-        buildMenuTree(null, platform: TargetPlatform.windows));
+        buildMenuTree(_video, platform: TargetPlatform.windows));
     List<String> of(String menu) => [
           for (final l in lines)
             if (l.startsWith('$menu > ') && !l.endsWith('---'))
-              // On the project list every editing item says why it is
-              // grey (1.17); the names are what is checked here.
+              // (A greyed item says why; the names are checked here.)
               l
                   .substring(menu.length + 3)
                   .split('  [')
                   .first
-                  .replaceAll(' (open a project first)', ''),
+                  .replaceAll(' (go back to the start page first)', ''),
         ];
     expect(of('File'), [
-      'New project', 'Open project file…', 'Rename project…', //
-      'Publishing notes…', 'Back to projects', 'Export…', 'Export several…',
-      'Export subtitles (.srt)…', 'Settings…', 'Exit',
+      'New video', 'Open project file…', 'Open photo folder…', //
+      'Rename project…', 'Publishing notes…', 'Back to the start page',
+      'Make a short from here…', 'Make shorts from markers…',
+      'Shape > Original (as the first clip)', 'Shape > 9:16 upright',
+      'Shape > 16:9 wide', 'Shape > 1:1 square', 'Shape > 4:5 upright',
+      'Video size > Same as the first clip', 'Video size > 720p',
+      'Video size > 1080p (Full HD)', 'Video size > 4K',
+      'Export…', 'Export several…', 'Export subtitles (.srt)…',
+      'Settings…', 'Exit',
     ]);
     expect(of('Edit'), [
       'Undo', 'Redo', 'History', 'Duplicate', 'Copy settings', //
@@ -125,8 +148,7 @@ void main() {
     expect(of('Clip'), [
       'Split', 'Start at playhead', 'End at playhead', 'Freeze frame', //
       'Remove silences…', 'Crop and position…', 'Rotate right',
-      'Move earlier', 'Move later', 'Make a short from here…',
-      'Make shorts from markers…', 'Good moments…',
+      'Edit in Photos', 'Move earlier', 'Move later', 'Good moments…',
     ]);
     expect(of('Sound'), [
       'Fit music to video', 'Line up voice with video', 'Separate sound…', //
@@ -140,7 +162,7 @@ void main() {
       'Select the pause here', 'Select between the markers here',
       'Select from the start to the playhead',
       'Select from the playhead to the end', 'Clear the selected part',
-      'Cut out', 'Delete and leave a gap', 'Silence', 'Lower volume…',
+      'Cut out and close the gap', 'Cut out and leave a gap', 'Silence', 'Lower volume…',
       'Speed…', 'Clean up sound here', 'Make a short from the part…',
       'Duplicate the part', 'Title over the part',
       'Good moment marker at its start',
@@ -168,7 +190,7 @@ void main() {
 
   test('every shortcut the menus of 1.14.1 showed is still there', () {
     for (final p in _platforms) {
-      final lines = describeMenuTree(buildMenuTree(null, platform: p));
+      final lines = describeMenuTree(buildMenuTree(_video, platform: p));
       // "Ctrl+Shift+Z / Ctrl+Y": an item may show a second key (1.17).
       final keys = {
         for (final l in lines)
@@ -198,7 +220,7 @@ void main() {
     // start and end of a selected part; what they did (the clip starts /
     // ends at the playhead) is Q and W, and "What moved" says so.
     for (final p in _platforms) {
-      final lines = describeMenuTree(buildMenuTree(null, platform: p));
+      final lines = describeMenuTree(buildMenuTree(_video, platform: p));
       String keyOf(String item) => lines
           .firstWhere((l) => l.contains('> $item'))
           .split('  [')
@@ -214,11 +236,11 @@ void main() {
     expect(kWhatMovedComputer, contains(kKeysMoved117));
     // New in 1.15: Settings.
     expect(
-        describeMenuTree(buildMenuTree(null, platform: TargetPlatform.macOS)),
+        describeMenuTree(buildMenuTree(_video, platform: TargetPlatform.macOS)),
         contains('File > Settings…  [Cmd+,]'));
     expect(
         describeMenuTree(
-            buildMenuTree(null, platform: TargetPlatform.windows)),
+            buildMenuTree(_video, platform: TargetPlatform.windows)),
         contains('File > Settings…  [Ctrl+,]'));
   });
 

@@ -5,7 +5,6 @@ import 'package:clipforge/core/model/project.dart';
 import 'package:clipforge/core/photos/look_match.dart';
 import 'package:clipforge/media/media_api.dart';
 import 'package:clipforge/ui/editor/clip_actions.dart';
-import 'package:clipforge/ui/editor/clip_panels.dart';
 import 'package:clipforge/ui/photos/copied_look.dart';
 import 'package:clipforge/ui/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,7 +14,7 @@ import 'fake_player.dart';
 import 'fakes.dart';
 
 Future<void> back(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('Back to projects'));
+  await tester.tap(find.byTooltip('Back to the start page'));
   await tester.pumpAndSettle();
 }
 
@@ -76,10 +75,10 @@ void main() {
           isNull);
 
       final sliders = find.byType(Slider);
-      // Warmth, brightness, contrast, saturation, zoom.
+      // Exposure, contrast, temperature, saturation, zoom.
       expect(sliders, findsNWidgets(5));
-      await tester.ensureVisible(sliders.at(1));
-      await tester.drag(sliders.at(1), const Offset(60, 0));
+      await tester.ensureVisible(sliders.at(0));
+      await tester.drag(sliders.at(0), const Offset(60, 0));
       await tester.ensureVisible(sliders.at(3));
       await tester.drag(sliders.at(3), const Offset(-60, 0));
       await tester.ensureVisible(sliders.at(4));
@@ -376,11 +375,7 @@ void main() {
       await tester.pumpAndSettle();
       await openClipTool(tester, size, 'Transition and fades');
       expect(find.textContaining('This is the first clip'), findsOneWidget);
-      expect(
-          tester
-              .widget<ChoicePill>(find.widgetWithText(ChoicePill, 'Crossfade'))
-              .onTap,
-          isNull);
+      expect(find.text('Crossfade'), findsNothing);
       await closeSheet(tester, size);
 
       await tester.tap(block('clip-b'));
@@ -456,7 +451,7 @@ void main() {
       await tester.enterText(find.byType(TextField), 'Look at  that!');
       await tester.pumpAndSettle();
       await fakes.screenshot(tester, 'editor_${label}_caption_entry');
-      await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Add').last);
       await tester.pumpAndSettle();
 
       // It is on the timeline, selected, and editable like a title.
@@ -465,10 +460,8 @@ void main() {
         await tester.tap(find.text('Edit'));
         await tester.pumpAndSettle();
       }
-      // (On a computer "Caption" is the panel's heading and its Add
-      // button.)
       expect(find.text(size == phone ? 'Edit caption' : 'Caption'),
-          size == phone ? findsOneWidget : findsNWidgets(2));
+          findsOneWidget);
       await tester.enterText(find.byType(TextField), 'Look at this!');
       await tester.pumpAndSettle();
       await closeSheet(tester, size);
@@ -665,7 +658,7 @@ void main() {
     });
 
     testWidgets('mouse drag on the desktop, one undo step', (tester) async {
-      final fakes = await openEditor(tester, desktop);
+      final fakes = await openEditor(tester, const Size(1700, 800));
       final a = tester.getRect(block('clip-a'));
       final d = tester.getRect(block('clip-d'));
       await tester.dragFrom(d.center, Offset(a.left + 40 - d.center.dx, 0),

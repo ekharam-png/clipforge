@@ -68,7 +68,7 @@ first steps, updates and what is new. All versions are on the
 [Releases](https://github.com/ekharam-png/clipforge/releases) page.
 
 From version 1.12 on the app updates itself: it shows "Version … is
-available" on the project list and installs the new version when you press
+available" on the start page and installs the new version when you press
 **Update**. For that check it reads one small file from the release page,
 at most once a day (it can be switched off in the Help menu); nothing about
 you or your videos is sent.

@@ -9,6 +9,7 @@ import '../../media/photos/photo_engine.dart';
 import '../app_menu.dart' show shortcutText;
 import '../editor/panel_sections.dart';
 import '../help/tour.dart';
+import '../middle_slider.dart';
 import '../theme.dart';
 import 'photo_bars.dart';
 import 'photo_cropper.dart';
@@ -374,6 +375,7 @@ class AdjustSlider extends StatelessWidget {
     required this.onSet,
     this.colors,
     this.from,
+    this.side = 14,
   });
   final String label;
   final double value, max;
@@ -388,9 +390,12 @@ class AdjustSlider extends StatelessWidget {
   final ValueChanged<double> onSet;
   final List<Color>? colors;
 
+  /// Room at the left, where the panel leaves none.
+  final double side;
+
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(14, 2, 8, 0),
+        padding: EdgeInsets.fromLTRB(side, 2, side == 0 ? 0 : 8, 0),
         child: Column(children: [
           SizedBox(
             height: 24,
@@ -413,7 +418,7 @@ class AdjustSlider extends StatelessWidget {
             child: SliderTheme(
               data: SliderTheme.of(context).copyWith(
                 trackHeight: 3,
-                trackShape: from == null ? _FromMiddle(colors) : null,
+                trackShape: from == null ? FromMiddle(colors) : null,
                 thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
                 overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
               ),
@@ -437,42 +442,6 @@ class AdjustSlider extends StatelessWidget {
           ),
         ]),
       );
-}
-
-/// The track is filled from 0 in the middle, not from the left.
-class _FromMiddle extends SliderTrackShape with BaseSliderTrackShape {
-  const _FromMiddle(this.colors);
-  final List<Color>? colors;
-
-  @override
-  void paint(PaintingContext context, Offset offset,
-      {required RenderBox parentBox,
-      required SliderThemeData sliderTheme,
-      required Animation<double> enableAnimation,
-      required TextDirection textDirection,
-      required Offset thumbCenter,
-      Offset? secondaryOffset,
-      bool isDiscrete = false,
-      bool isEnabled = false,
-      double additionalActiveTrackHeight = 0}) {
-    final track = getPreferredRect(
-        parentBox: parentBox, offset: offset, sliderTheme: sliderTheme);
-    final canvas = context.canvas;
-    final line = Paint()..color = AppColors.outline;
-    if (colors != null) {
-      line.shader = LinearGradient(colors: colors!).createShader(track);
-    }
-    canvas.drawRRect(
-        RRect.fromRectAndRadius(track, const Radius.circular(2)), line);
-    final middle = track.center;
-    if (colors == null) {
-      canvas.drawRect(
-          Rect.fromLTRB(middle.dx, track.top, thumbCenter.dx, track.bottom),
-          Paint()..color = AppColors.accent);
-    }
-    canvas.drawRect(Rect.fromCenter(center: middle, width: 2, height: 9),
-        Paint()..color = AppColors.textDim);
-  }
 }
 
 /// The number of a slider; it can be typed over.

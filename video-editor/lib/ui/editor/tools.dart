@@ -74,6 +74,10 @@ List<ToolAction> buildToolActions(
       if (s.playback.isMissing(clip.path))
         ToolAction(Icons.search, 'Find file',
             () => findMissingFile(context, s, clip.path, audio: false)),
+      if (compact && !isVideo)
+        ToolAction(Icons.timer_outlined, 'Seconds',
+            () => _showPhotoSeconds(context, s),
+            key: const ValueKey('tool-seconds')),
       of(Act.split, tourId: TourIds.split),
       if (compact) ...[
         for (final tool in clipToolsFor(clip))
@@ -152,52 +156,94 @@ List<ToolAction> buildToolActions(
       ToolAction(Icons.subject, 'Text', () => toggleTextWindow(context, s),
           key: const ValueKey('tool-text')),
       of(Act.split, tourId: TourIds.split),
+      if (s.project.clips.isNotEmpty) of(Act.selectPart),
       more,
     ];
   }
   return [
-    ...buildAddActions(context, s, compact: compact),
     if (s.project.clips.isNotEmpty) of(Act.split, tourId: TourIds.split),
   ];
 }
 
-/// The things that can be added to the project, as the side panel shows
-/// them: when nothing is selected, and in its "Add" row whatever is
-/// selected. (Phones: the Add sheet, [showAddSheet].)
-List<ToolAction> buildAddActions(
-  BuildContext context,
-  EditorSession s, {
-  required bool compact,
-}) {
-  final actions = EditorActions(s);
-  return [
-    ToolAction(Icons.add_photo_alternate_outlined, 'Add videos or photos',
-        () => actions.run(context, Act.addMedia),
-        tourId: TourIds.addMedia),
-    if (s.project.clips.isNotEmpty) ...[
-      ToolAction(Icons.library_music_outlined, 'Music',
-          () => actions.run(context, Act.addMusic)),
-      ToolAction(Icons.picture_in_picture_alt, 'Overlay',
-          () => actions.run(context, Act.addOverlay)),
-      ToolAction(Icons.title, 'Title', () => actions.run(context, Act.addTitle)),
-      ToolAction(Icons.closed_caption_outlined, 'Caption',
-          () => actions.run(context, Act.addCaption)),
-    ],
-  ];
+/// Computers: THE Add button, above the timeline, with everything that can
+/// be added (the Add menu's items; on phones the Add sheet lists the same,
+/// [showAddSheet]).
+class AddButton extends StatelessWidget {
+  const AddButton({super.key, required this.session});
+  final EditorSession session;
+
+  @override
+  Widget build(BuildContext context) {
+    final actions = EditorActions(session);
+    return TourAnchor(
+      id: TourIds.addMedia,
+      child: MenuAnchor(
+        menuChildren: [
+          for (final a in kAddActs)
+            Builder(builder: (menu) {
+              final e = actions.entry(context, a);
+              final item = MenuItemButton(
+                key: ValueKey('add-${a.name}'),
+                leadingIcon: Icon(e.icon, size: 20),
+                onPressed: e.onTap,
+                child: Text(addLabel(a)),
+              );
+              return e.reason == null
+                  ? item
+                  : Tooltip(message: e.reason!, child: item);
+            }),
+        ],
+        builder: (context, menu, _) => FilledButton.tonalIcon(
+          key: const ValueKey('transport-add'),
+          onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+          icon: const Icon(Icons.add, size: 20),
+          label: const Text('Add'),
+          style: FilledButton.styleFrom(
+            padding: const EdgeInsets.fromLTRB(12, 0, 16, 0),
+            minimumSize: const Size(0, 36),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A photo in the video, opened on the Photos page; the button is there
+/// only where that page is.
+class _EditInPhotosButton extends StatelessWidget {
+  const _EditInPhotosButton({required this.session});
+  final EditorSession session;
+
+  @override
+  Widget build(BuildContext context) {
+    final e = EditorActions(session).entry(context, Act.editInPhotos);
+    final button = OutlinedButton.icon(
+      key: const ValueKey('edit-in-photos'),
+      onPressed: e.onTap,
+      icon: Icon(e.icon, size: 18),
+      label: const Text('Edit in Photos'),
+    );
+    return e.reason == null
+        ? button
+        : Tooltip(message: e.reason!, child: button);
+  }
 }
 
 // Bottom sheets (phones) ------------------------------------------------------
 
 Future<void> showToolSheet(BuildContext context,
-    {required String title, required WidgetBuilder builder}) {
+    {required String title,
+    required WidgetBuilder builder,
+    double maxHeight = 0.75,
+    bool pictureClear = false}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     // The picture stays visible so changes can be judged while sliding:
     // a long panel (a title's settings) scrolls inside the sheet.
     constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.75),
-    barrierColor: Colors.black26,
+        maxHeight: MediaQuery.sizeOf(context).height * maxHeight),
+    barrierColor: pictureClear ? Colors.transparent : Colors.black26,
     builder: (context) => SafeArea(
       child: Padding(
         padding: EdgeInsets.only(
@@ -237,12 +283,35 @@ Future<void> showPropertiesSheet(BuildContext context, EditorSession s) {
   );
 }
 
+/// Phones: how long the selected photo stays.
+Future<void> _showPhotoSeconds(BuildContext context, EditorSession s) =>
+    showToolSheet(
+      context,
+      title: 'Photo',
+      maxHeight: 0.5,
+      pictureClear: true,
+      builder: (_) => ListenableBuilder(
+        listenable: Listenable.merge([s.editor, s.selection]),
+        builder: (context, _) {
+          final clip = s.selectedClip;
+          if (clip == null) return const SizedBox(height: 8);
+          return PhotoSecondsPanel(
+            session: s,
+            durationMs: clip.durationMs,
+            onChanged: (ms) => s.editor.trimClip(clip.id, outMs: ms),
+          );
+        },
+      ),
+    );
+
 /// One group of settings of the selected clip.
 Future<void> showClipToolSheet(
     BuildContext context, EditorSession s, ClipTool tool) {
   return showToolSheet(
     context,
     title: clipToolLabel(tool),
+    maxHeight: 0.5,
+    pictureClear: true,
     builder: (_) => ListenableBuilder(
       listenable: Listenable.merge([s.editor, s.selection]),
       builder: (context, _) {
@@ -261,6 +330,8 @@ Future<void> showOverlayToolSheet(
   return showToolSheet(
     context,
     title: o == null ? 'Overlay' : overlayToolLabel(tool, o),
+    maxHeight: 0.5,
+    pictureClear: true,
     builder: (_) => ListenableBuilder(
       listenable: Listenable.merge([s.editor, s.selection]),
       builder: (context, _) {
@@ -324,9 +395,13 @@ void showCropSheet(BuildContext context, EditorSession s, String itemId,
 }
 
 class _ToolButton extends StatelessWidget {
-  const _ToolButton(this.action, {this.width = 72});
+  const _ToolButton(this.action, {double? width, this.small = false})
+      : width = width ?? (small ? 60 : 72);
   final ToolAction action;
   final double width;
+
+  /// The row under the side panel's heading.
+  final bool small;
 
   @override
   Widget build(BuildContext context) {
@@ -349,12 +424,12 @@ class _ToolButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         child: SizedBox(
           width: width,
-          height: 60,
+          height: small ? 44 : 60,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(action.icon, color: color, size: 24),
-              const SizedBox(height: 4),
+              Icon(action.icon, color: color, size: small ? 19 : 24),
+              SizedBox(height: small ? 2 : 4),
               Text(
                 action.label,
                 maxLines: 1,
@@ -495,47 +570,60 @@ class InspectorPanel extends StatelessWidget {
           null => 'Project',
         };
         final overlay = session.selectedOverlay;
+        final photo = clip?.type == ClipType.photo ||
+            overlay?.clip.type == ClipType.photo;
         return Material(
           color: AppColors.panel,
-          child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Stays where it is while the settings scroll under it.
+              Padding(
+                key: const ValueKey('panel-heading'),
+                // (the button that hides the panel is at the right)
+                padding: const EdgeInsets.fromLTRB(16, 12, 44, 8),
+                child: Text(heading,
+                    style: Theme.of(context).textTheme.titleMedium),
+              ),
+              if (actions.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+                  child: Wrap(children: [
+                    for (final a in actions) _ToolButton(a, small: true),
+                  ]),
+                ),
+              const Divider(height: 1),
+              Expanded(
+                child: SingleChildScrollView(
             // A new selection starts at the top again.
             key: ValueKey(selection),
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(heading, style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 8),
-              Wrap(children: [for (final a in actions) _ToolButton(a)]),
-              if (selection != null) ...[
-                // Adding things does not need "Done" first.
-                const SizedBox(height: 4),
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    const Padding(
-                      padding: EdgeInsets.only(right: 4),
-                      child: Text('Add',
-                          style: TextStyle(
-                              color: AppColors.textDim, fontSize: 12)),
-                    ),
-                    for (final a
-                        in buildAddActions(context, session, compact: false))
-                      TextButton.icon(
-                        onPressed: a.onTap,
-                        icon: Icon(a.icon, size: 16),
-                        label: Text(a.label,
-                            style: const TextStyle(fontSize: 12)),
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          minimumSize: const Size(0, 36),
-                        ),
-                      ),
-                  ],
-                ),
+              if (photo) ...[
+                const SizedBox(height: 12),
+                if (clip != null)
+                  PhotoSecondsPanel(
+                    session: session,
+                    durationMs: clip.durationMs,
+                    onChanged: (ms) =>
+                        session.editor.trimClip(clip.id, outMs: ms),
+                  )
+                else if (overlay != null)
+                  PhotoSecondsPanel(
+                    session: session,
+                    durationMs: overlay.durationMs,
+                    onChanged: (ms) => session.editor.updateOverlay(
+                        overlay.copyWith(
+                            clip: overlay.clip.copyWith(inMs: 0, outMs: ms))),
+                  ),
+                const SizedBox(height: 12),
+                _EditInPhotosButton(session: session),
+                const SizedBox(height: 12),
               ],
-              const SizedBox(height: 8),
               if (selection == null) ...[
+                const SizedBox(height: 12),
                 Text(
                   session.project.clips.isEmpty
                       ? 'Add videos or photos to get started.'
@@ -592,6 +680,9 @@ class InspectorPanel extends StatelessWidget {
                 PropertiesEditor(session: session),
             ],
             ),
+                ),
+              ),
+            ],
           ),
         );
       },
@@ -602,9 +693,9 @@ class InspectorPanel extends StatelessWidget {
   /// section that an action asked for ([EditorSession.openTool]) stops
   /// being asked for when it is closed; Crop is open exactly while it is
   /// asked for (while its panel shows, the preview is in crop mode).
-  void _toggled(ClipTool tool, bool open) {
-    if (tool == ClipTool.crop) {
-      session.openTool.value = open ? ClipTool.crop : null;
+  void _toggled(ClipTool tool, bool open, {bool remembered = true}) {
+    if (!remembered || tool == ClipTool.crop) {
+      session.openTool.value = open ? tool : null;
     } else if (!open && session.openTool.value == tool) {
       session.openTool.value = null;
     }
@@ -639,6 +730,10 @@ class InspectorPanel extends StatelessWidget {
     ];
   }
 
+  static bool _remembered(ClipTool tool, Clip clip, Project project) =>
+      tool != ClipTool.crop &&
+      !(tool == ClipTool.transition && project.clips.firstOrNull == clip);
+
   /// The clip's groups of settings (1.18: each opens and closes by itself
   /// and is remembered; before, exactly one was open).
   List<Widget> _clipSections(Clip clip) {
@@ -653,9 +748,12 @@ class InspectorPanel extends StatelessWidget {
           title: clipToolLabel(tool),
           summary: clipToolSummary(tool, clip, project),
           changed: clipToolChanged(tool, clip, project),
-          remember: tool != ClipTool.crop,
+          // Nothing comes before the first clip: its Transition section
+          // starts closed whatever was open on other clips.
+          remember: _remembered(tool, clip, project),
           forceOpen: tool == wanted,
-          onToggle: (open) => _toggled(tool, open),
+          onToggle: (open) => _toggled(tool, open,
+              remembered: _remembered(tool, clip, project)),
           child: ClipToolPanel(session: session, clip: clip, tool: tool),
         ),
       const Divider(height: 1),

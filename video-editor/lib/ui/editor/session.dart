@@ -541,6 +541,14 @@ class EditorSession {
   /// panel, 1.18): hidden, the preview gets its width.
   final ValueNotifier<bool> showSidePanel = ValueNotifier(true);
 
+  /// The window has no room for the side panel AND the Text window: the one
+  /// that was opened last is shown. Set by the layout.
+  bool textTakesPanel = false;
+
+  /// The side panel is on the screen (the Text window is not in its place).
+  bool get sidePanelVisible =>
+      showSidePanel.value && !(textTakesPanel && showText.value);
+
   /// Moves the playhead to where speech next starts ([forward]) or last
   /// started: on the selected sound's track when that is a speaker's,
   /// else wherever the speaker changes. False when there is no such place
@@ -652,7 +660,15 @@ class EditorSession {
 
   Project get project => editor.project;
 
-  void select(ItemKind kind, String id) => selection.value = Selection(kind, id);
+  void select(ItemKind kind, String id) {
+    final next = Selection(kind, id);
+    // A transition that was asked for on one clip does not open the
+    // section on the next one.
+    if (selection.value != next && openTool.value == ClipTool.transition) {
+      openTool.value = null;
+    }
+    selection.value = next;
+  }
 
   /// Selects the clip [id] and makes the preview show it: when the playhead
   /// is somewhere else it jumps to the clip's first frame that is fully
@@ -699,6 +715,29 @@ class EditorSession {
     if (i < 0 || clipIndexUnderPlayhead == i) return;
     playback.seek(project.clipStartMs(i) + project.transitionOverlapMs(i));
   }
+
+  /// Selects a sound and, when the playhead is not on it, moves it to the
+  /// start of the sound.
+  void selectAudioAndShow(String id) {
+    select(ItemKind.audio, id);
+    final a = project.audio.where((a) => a.id == id).firstOrNull;
+    if (a != null) _showTime(a.startMs, a.endMs);
+  }
+
+  /// Selects a title or caption and, when the playhead is not on it, moves
+  /// it to its first frame.
+  void selectTitleAndShow(String id) {
+    select(ItemKind.title, id);
+    final t = project.titles.where((t) => t.id == id).firstOrNull;
+    if (t != null) _showTime(t.startMs, t.endMs);
+  }
+
+  void _showTime(int startMs, int endMs) {
+    final t = playback.positionMs;
+    if (t >= startMs && t < endMs) return;
+    playback.seek(startMs);
+  }
+
   void clearSelection() => selection.value = null;
 
   /// The timeline is never wider than this (very long projects zoom in

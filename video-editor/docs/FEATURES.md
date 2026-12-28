@@ -37,7 +37,7 @@ Versions so far: 1.0.0, 1.1.0, 1.2.0, 1.3.0, 1.4.0, 1.5.0, 1.6.0, 1.7.0,
 
 Test build 162 has it (25 December 2026). That build still calls itself 1.18.0; the page gets its
 version number with the next release. "Since" is the test build a row came with ("test" = up to
-158). On by default; Settings > Photos page (being tested) turns it off.
+158). On by default; Settings > Show Photos on the start page turns it off.
 
 Built in seven phases, all done:
 
@@ -71,7 +71,10 @@ Built in seven phases, all done:
 | Edits on many photos | test | Copy from one, paste on all selected, with or without the crop; one undo step. |
 | Save as new JPEG | test | Social media (2048 pixels) or full size, one or many, into a folder you choose; no file is ever written over. |
 | Photos in a video | test | More > Put in a video…: copies with the edits go into a new or existing video project, which opens. |
-| The look of a photo on a video clip | test | Copy the edits of a photo, then Look > Like photo …: brightness, contrast, saturation and warmth are set as close to it as they come. |
+| The look of a photo on a video clip | test | Copy the edits of a photo, then Look > Like photo …: exposure, contrast, saturation and temperature are set as close to it as they come. |
+| Edit in Photos | test | A photo in a video opens on the Photos page with the edits it had; Back to the video puts the new copy in the same spot, one undo step. |
+| Your name on saved copies | test | Settings > Photos: a name, small and white in the corner of new JPEGs. Never on an original. |
+| Tour of the Photos page | test | Five steps on four drawn landscapes that come with the app and are deleted afterwards. |
 | Undo after the Recycle Bin | test 162 | Says that the files are restored from the Recycle Bin or Trash; the next Undo takes the reject back. |
 | True brush size | test 162 | The circle of the brush and of a spot is as large as what it changes. |
 | Claude: photos | test | list_photos, look_at_photos (small copies), edit_photos, mark_photos, undo_photo_change, save_photos (also HDR, also into a video). Parts, spots, and since 162 grass, snow and duplicating. Only folders opened on the Photos page; changes only while that page is closed. set_clip_properties has look_from_photo. |
@@ -80,6 +83,19 @@ Built in seven phases, all done:
 | Files that change while the folder is open | test 162 | New, deleted and replaced photos are noticed within seconds and before anything is marked, edited or saved. Marks and edits never go to another photo under the same name; edits of a RAW that is gone are not put on the JPEG by themselves. |
 | Stop and close while saving | test 162 | Stop ends at once, without a half file. Closing the app asks first. |
 | A folder that moved | test | Show where it is now: the marks come back by the content of the photos. |
+
+## Photos and videos in one app (in the test builds)
+
+| Feature | Since | What it does |
+|---|---|---|
+| Start page with Photos and Videos | test | A place for each; one Recent list that marks each thing (Video, Video from 12 photos, Photos), with All, Videos and Photos to choose from. |
+| No empty videos | test | A new video that nothing was put into is not kept. |
+| Help for photos or videos | test | Help asks what it is about; a tour for each. |
+| Full-height side panel | test | Fixed heading, small buttons, the settings first; a photo starts with its seconds. One Add button above the timeline. |
+| Light and Color in the video editor | test | Exposure, Contrast, Temperature and Saturation, named and ordered as for photos; empty at 0, filled from the middle, numbers can be typed. |
+| Export asks one thing | test | Where is it going? The rest follows; Custom has everything technical. Facebook is new. The choice is remembered. |
+| Settings in three parts | test | General, Photos, Videos. |
+| Phone: everything within reach | test | Undo and redo next to Play, Select part in the bottom bar, Project at the top, panels of half the screen at most. |
 
 ## Folding side panel, Start row, fixes from a Mac test (1.18.0)
 

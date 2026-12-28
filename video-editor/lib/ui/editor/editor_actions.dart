@@ -261,7 +261,7 @@ class EditorActions {
         Act.textWindow => s.showText.value,
         Act.snapping => s.snapping.value,
         Act.soundWaves => s.showWaves.value,
-        Act.sidePanel => s.showSidePanel.value,
+        Act.sidePanel => s.sidePanelVisible,
         Act.history => null,
         Act.onlyWhenSpeaking => _p.soundTracks.any((t) => t.gate) ? true : null,
         _ => null,
@@ -430,7 +430,8 @@ class EditorActions {
           hooks.setSoundWaves(on);
         }
       case Act.sidePanel:
-        final on = !s.showSidePanel.value;
+        final on = !s.sidePanelVisible;
+        if (on && s.textTakesPanel) s.showText.value = false;
         final set = hooks?.setSidePanel;
         set == null ? s.showSidePanel.value = on : set(on);
       case Act.playPause:
@@ -589,6 +590,7 @@ void openCrop(BuildContext context, EditorSession s) {
   final id = s.selectedClip?.id ?? s.selectedOverlay?.id;
   if (id == null) return;
   if (!isNarrow(context)) {
+    if (s.textTakesPanel) s.showText.value = false;
     s.openTool.value = ClipTool.crop;
   } else {
     final scaffold = s.hooks?.scaffold?.call();

@@ -2,6 +2,9 @@
 
 Read this first in a new session. It records what was built, why, how it fits
 together, how to build and test it, and what is still open. Last updated
+28 December 2026 (one app for photos and videos: start page, Edit in Photos,
+menus, side panel, Export, Settings, icon, website; see "Photos and videos in
+one app"; on the branch only). Before that
 25 December 2026 (the Photos page, merged from `photos-phase-2` into main on the
 owner's word and offered as test build 162; no official release yet: that
 needs the owner's yes. Before the merge main was the tag v1.18.0;
@@ -2502,6 +2505,73 @@ with the new files. The speed test now also times plain reading.
 
 A push of `photos-phase-2` followed by a new run cancels the run before it:
 wait for the Mac jobs first, they are often short of machines.
+
+## Photos and videos in one app (after build 169, 28 Dec 2026; branch only, not published)
+
+The owner's 28 points: 14 for the app, 6 for Android, 8 for the website.
+Nothing of it is on main, the test page or the live website. Release day has
+an order, see the end of this section.
+
+### Where the code is
+
+- Start page: `ui/home/home_screen.dart` (areas Photos and Videos, `Recent`
+  with `RecentShown`), `ui/home/home_extras.dart` (cards, choosing a video for
+  a short). A project knows how many photos and videos it has
+  (`ProjectInfo.photos/videos/empty`).
+- Edit in Photos: `editor_screen.dart` `_editInPhotos` opens `PhotosScreen`
+  with a `PhotoOfVideo`; it gives back an `EditedForVideo` (a NEW copy in
+  `<project>/photos/`), and `ProjectEditor.replacePhoto` puts that in, one
+  undo step. `media/photos/photo_sources.dart` notes in
+  `<project>/photos/made-from.json` which original and which edits a copy
+  has, so the original opens again and not the copy.
+- Two tours: `ui/help/tour.dart` (`TourKind`), `tour_photos.dart`. The photo
+  tour has drawn pictures and its own data in a temporary folder.
+- Menus: `ui/app_menu.dart`; the snapshot has the start page and a video.
+- Side panel: `tools.dart` `InspectorPanel`; full height, `_wide` in
+  `editor_screen.dart`. `EditorSession.textTakesPanel`: below 1060 px (more
+  with History open) the Text window and the side panel take turns.
+- Sliders from the middle: `ui/middle_slider.dart`, used by Photos and Look.
+- Export: `export_dialog.dart`; the last choice is `AppSettings.exportTo`.
+- The name on a saved photo: `ui/photos/photo_mark.dart` draws the letters,
+  `native/photo_engine` `pe_save_marked` puts them on the finished pixels.
+- Icon: `design/icon.svg`, `tool/make_icons.py` makes every size of it.
+
+### Where things moved
+
+| Was | Is |
+|---|---|
+| New project | New video |
+| Project list, Back to projects | Start page, Back to the start page |
+| Add media (and four more Add buttons in the side panel) | one Add button above the timeline |
+| View > Shape, Video size | File, next to Export |
+| Clip > Make a short from here, Make shorts from markers | File |
+| Part > Cut out / Delete and leave a gap | Cut out and close the gap / Cut out and leave a gap |
+| Look: Warmth, Brightness | Temperature, Exposure (order and scale as in Photos) |
+| Settings: Editing, Text window, Export, Suggestions, Updates | General, Photos, Videos |
+| Phone: three dots in a video | Project |
+| Phone: Undo and Redo at the top | next to Play |
+
+### Small choices taken (the owner can change them)
+
+- A video with nothing in it is removed when it is left, and old empty ones
+  (over a day) once per run. One with a title or a sound only is kept.
+- Edit in Photos on a photo that did not come from the Photos page opens the
+  file itself, with no edits. The original is never changed there either.
+- The name is written on photos that are saved, not on those that go into a
+  video and not on what Claude saves.
+- The Shape button also stays at the top, next to Export.
+- Facebook keeps the shape of the video.
+- In the first Export window nothing is chosen, so that the first video does
+  not get a size by accident. After that the last choice is there.
+- The part bar has two rows where the side panel leaves it under 1240 px.
+
+### Release day, in this order (needs the owner's yes)
+
+1. Version number, CHANGELOG ("Next version" gets it), merge into main.
+   The website is built from main: it is live a few minutes after that, so
+   the merge and the release belong to the same hour.
+2. Tag, release with the Windows, Mac and Android files, latest.json.
+3. Look at the website: download buttons, the Photos page, the link picture.
 
 ## A real Mac test; the side panel; the project list (1.18.0, 21 Nov 2026)
 

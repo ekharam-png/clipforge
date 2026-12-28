@@ -16,6 +16,8 @@ List<Project> someProjects() => [
         name: 'Birthday dinner with a rather long project name to cut off',
         createdAt: DateTime(2026, 10, 2),
         updatedAt: DateTime(2026, 10, 3, 8, 5),
+        // (A project with nothing in it is not kept.)
+        clips: sampleProject().clips.take(1).toList(),
       ),
       sampleProject(id: 'p3', name: 'Garden'),
     ];
@@ -299,7 +301,7 @@ void main() {
     // Coming back from the editor is not a new start.
     await tester.tap(find.text('Garden'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Back to projects'));
+    await tester.tap(find.byTooltip('Back to the start page'));
     await tester.pumpAndSettle();
     expect(fakes.cleanups, 1);
 

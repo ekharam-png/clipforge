@@ -220,12 +220,13 @@ Destinations of `export_kit` (the same table as the app's Export window):
 | `youtube` | 16:9, 1080p, full quality | "<Project> - YouTube.mp4" |
 | `shorts` | 9:16, 1080p, for Shorts / Reels / TikTok; warns over 60 s | "<Project> - Short 9x16.mp4" |
 | `instagram` / `instagram:1x1` | 4:5 or square, 1080p; warns over 60 s | "<Project> - Instagram 4x5.mp4" |
+| `facebook` | the video's own shape, 1080p, full quality | "<Project> - Facebook.mp4" |
 | `whatsapp` | small file (720p); warns over about 16 MB | "<Project> - WhatsApp.mp4" |
 | `podcast` / `podcast:m4a` | sound only, MP3 or M4A | "<Project> - audio.mp3" |
 
 - A destination whose shape differs from the project's gets a TEMPORARY
   copy in that shape with a blurred background. Nothing is added to the
-  project list and the project is not changed. For a careful upright
+  Recent list and the project is not changed. For a careful upright
   version (the person in shot) make a real one first: `make_short`, or
   `duplicate_project` + `set_project_settings` + `set_clip_properties`.
 - The limits (60 s, 16 MB) are conservative on purpose and the sites

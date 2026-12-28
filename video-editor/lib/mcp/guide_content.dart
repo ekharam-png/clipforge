@@ -81,7 +81,7 @@ where the silences are, caption text, and what is on the timeline. So:
 2. **Find the project or the files.**
    - Existing project: `list_projects`, match the name loosely ("the beach
      one"). If two could fit, ask which.
-   - New project: you need full file paths. If you can look at the disk
+   - A new video: you need full file paths. If you can look at the disk
      (Claude Code, or a file tool), list the folder they name and confirm
      the files with them. Otherwise ask them to copy the path (Windows:
      right-click the file > "Copy as path"; Mac: right-click, hold Option,
@@ -115,9 +115,9 @@ would overwrite your edits. ClipForge marks an open project, and the editing
 tools then refuse with "is open in the ClipForge app".
 
 - The first time you edit a project in a conversation, remind them in one
-  sentence: "Please go back to ClipForge's home screen (the project list)
+  sentence: "Please go back to ClipForge's start page
   while I work on it."
-- If an edit is refused, ask them to go to the home screen, wait for their
+- If an edit is refused, ask them to go to the start page, wait for their
   answer, then repeat the same edit. Do not look for a way around it.
 - Reading (`get_project`), dry runs and exporting work on an open project.
   An export of an open project uses its last saved state; say so.
@@ -208,27 +208,36 @@ or `"mp3"`. Details in `get_guide` section "tools".
 
 ## Where things are in the app (from 1.15), when the owner asks
 
-The menus on a computer: **File** (projects, Export…, Export several…,
-Publishing notes…, Settings…), **Edit** (Undo, Redo, History, Duplicate,
+The start page has an area for photos (Windows and Mac) and one for videos,
+and a Recent list of both. Its menus are only **File**, **View** and
+**Help**.
+
+The menus of an open video on a computer: **File** (New video, Open photo
+folder…, Publishing notes…, Make a short from here…, Make shorts from
+markers…, Shape, Video size, Export…, Export several…, Settings…), **Edit** (Undo, Redo, History, Duplicate,
 Copy / Paste settings, Delete, Find in the text…), **Add** (videos or
 photos, music or sound, voice recording, title, caption, subtitle file,
 overlay, good moment marker), **Clip** (Split, Start / End at playhead,
-Freeze frame, Remove silences…, Crop and position…, Rotate right, Move
-earlier / later, shorts), **Sound** (Fit music to video, Line up voice with
+Freeze frame, Remove silences…, Crop and position…, Rotate right, Edit in
+Photos, Move earlier / later), **Part** (Select a part, Cut out and close
+the gap, Cut out and leave a gap, Silence, Speed…), **Sound** (Fit music to video, Line up voice with
 video, Separate sound…, Put sound back, Add sound track, Lower music under
 speech, Copy music credits), **Text and speech** (Text window, Transcribe
 speech…, Captions from speech…, Remove filler words…, Automatic cuts…),
-**View** (zoom, snapping, sound waves, Shape, Video size), **Playback**,
+**View** (zoom, snapping, sound waves, side panel), **Playback**,
 **Help**. A greyed-out item says why in its label. A right-click on a
-timeline item lists what can be done with it.
+timeline item lists what can be done with it. The one **Add** button above
+the timeline has the same as the Add menu. A photo of a video has **Edit in
+Photos** in the side panel: it opens on the Photos page, and Back to the
+video puts the new picture in the same spot.
 
-On a phone: **Add**, **Text**, **Split** and **More** at the bottom (More
-is grouped Clip / Sound / Text); the three dots at the top of a project
-have Shape and size, Fade in and out, Publishing notes, Text, History,
+On a phone: **Add**, **Text**, **Split**, **Select a part** and **More** at
+the bottom (More is grouped Clip / Sound / Text); **Project** at the top
+has Shape and size, Fade in and out, Publishing notes, Text, History,
 Markers and Settings. Holding a timeline item lists its actions.
 
-All app settings are on one page: File > Settings… (phone: the three
-dots > Settings). "Lower music under speech" is set per track
+All app settings are on one page: File > Settings… (phone:
+Project > Settings), in three groups: General, Photos, Videos. "Lower music under speech" is set per track
 (`duck_under_speech`); the switch for the whole project (`duck_music`)
 sets every track that is not speech and shows all / some / none.
 
@@ -904,12 +913,13 @@ Destinations of `export_kit` (the same table as the app's Export window):
 | `youtube` | 16:9, 1080p, full quality | "<Project> - YouTube.mp4" |
 | `shorts` | 9:16, 1080p, for Shorts / Reels / TikTok; warns over 60 s | "<Project> - Short 9x16.mp4" |
 | `instagram` / `instagram:1x1` | 4:5 or square, 1080p; warns over 60 s | "<Project> - Instagram 4x5.mp4" |
+| `facebook` | the video's own shape, 1080p, full quality | "<Project> - Facebook.mp4" |
 | `whatsapp` | small file (720p); warns over about 16 MB | "<Project> - WhatsApp.mp4" |
 | `podcast` / `podcast:m4a` | sound only, MP3 or M4A | "<Project> - audio.mp3" |
 
 - A destination whose shape differs from the project's gets a TEMPORARY
   copy in that shape with a blurred background. Nothing is added to the
-  project list and the project is not changed. For a careful upright
+  Recent list and the project is not changed. For a careful upright
   version (the person in shot) make a real one first: `make_short`, or
   `duplicate_project` + `set_project_settings` + `set_clip_properties`.
 - The limits (60 s, 16 MB) are conservative on purpose and the sites
@@ -1136,7 +1146,7 @@ files, finding silences, freeze frames and exporting need FFmpeg.
 
 ## "… is open in the ClipForge app"
 
-Ask them to go back to ClipForge's home screen (the project list) or close
+Ask them to go back to ClipForge's start page or close
 the app, wait for their answer, then repeat the same edit. If they say it is
 closed and it still refuses, the app may have crashed earlier: the mark
 clears itself about 3 minutes after the app stopped; try again then.
@@ -1149,11 +1159,11 @@ then redo the edit. Never force it.
 ## Photos
 
 - **"Nobody has used the Photos page…"** or **"… is not in a folder that was
-  opened on the Photos page"**: the owner opens that folder once: home
-  screen > Photos > Open folder, then back to the home screen. (No Photos
-  button there: Settings > Photos page. It is on Windows and Mac only.)
-- **"The Photos page is open in ClipForge"**: they go back to the home
-  screen; then repeat the same call.
+  opened on the Photos page"**: the owner opens that folder once: start
+  page > Open photo folder, then back to the start page. (No Photos there:
+  Settings > Show Photos on the start page. It is on Windows and Mac only.)
+- **"The Photos page is open in ClipForge"**: they go back to the start
+  page; then repeat the same call.
 - **"This helper cannot show or edit photos"**: start ClipForge once on this
   computer, then close and open Claude again.
 - **A folder "cannot be opened"**: it was moved, or its drive is not

@@ -19,29 +19,34 @@ section: Getting started
 keywords: start, begin, first, new video, basics, tour, guide, overview, how it works, projects, rename, duplicate, delete project
 related: importing, timeline, export, undo-and-saving
 
-ClipForge puts your videos, photos and music together into one video.
+ClipForge does two things: it edits videos, and on a Windows PC or a Mac also photos. The start page has a place for each.
 
-1. On the project list, tap **New video** in the **Start** row.
-2. Tap **Add media** and pick videos or photos.
+## Your first video
+
+1. On the start page, tap **New video**.
+2. Tap **Add videos or photos** and pick some.
 3. Arrange them on the timeline at the bottom: trim, split and move clips.
 4. Add music, titles or captions if you like.
 5. Tap **Export** at the top right to make the finished video.
 
 Everything is saved by itself as you go.
 
-On the project list, the three dots on a project give you **Rename**, **Duplicate**, **Share project file** and **Delete**.
+## Your first photos (Windows and Mac)
 
-## The Start row
+Tap **Open photo folder** and choose the folder of a shoot. See Photos: choosing the best pictures. Your photos stay where they are and never change. On a phone the start page says where Photos is; it is not in the phone app.
+
+## The start page
 
 - **New video**: an empty project.
 - **Podcast**: for a recording with one sound file per speaker. ClipForge asks for the video first and then for the sound files, and lines them up with the video by their sound (see Voice recorded separately).
 - **Make a short**: choose one of your videos; it opens with **Make a short from here** (see Make a short).
+- **Open photo folder** (Windows and Mac): choose and edit the pictures of a shoot. After the first time there is also a button that goes on with the last folder.
 
-- **Photos** (Windows and Mac): choose and edit the pictures of a shoot (see Photos: choosing the best pictures).
+**Recent** lists your videos and photo folders, the newest first, and says on each what it is ("Video", "Video from 12 photos", "Photos"). **All**, **Videos** and **Photos** above it choose what you see; the **View** menu has the same. The three dots on a video give you **Rename**, **Duplicate**, **Share project file** and **Delete**. A new video that nothing was put into is not kept.
 
-Under the row there is one tip, a new one each day. **Don't show tips** turns them off; **Settings** > **Show a tip on the project list** turns them back on. After an update a card says what is new in a few lines; **All release notes** opens the whole list. None of this comes from the internet.
+There is one tip, a new one each day. **Don't show tips** turns them off; **Settings** > **Show a tip on the start page** turns them back on. After an update a card says what is new in a few lines; **All release notes** opens the whole list. None of this comes from the internet.
 
-Want the quick tour again? Open Help (the **?** at the top) and tap **Show the tour**. The tour is on the project list: inside a project, ClipForge goes back there first.
+Want the quick tour again? Open Help (the **?** at the top) and tap **Show the tour**. There is one for videos and one for photos. The one for videos begins on the start page: inside a video, ClipForge goes back there first.
 
 === importing
 title: Adding videos and photos
@@ -49,9 +54,7 @@ section: Getting started
 keywords: import, add, add media, pick, picker, gallery, files, video, photo, picture, image, drag, drop, drag and drop, folder, finder, explorer, open
 related: getting-started, timeline, where-files-go, music
 
-Tap **Add media** and choose one or more videos or photos. They go in after the selected clip, or at the end when no clip is selected.
-
-On a phone, tap **Add** in the bar at the bottom and choose **Videos or photos**. On a computer the same is in the **Add** menu. The phone's own picker opens: choose from your gallery or your files.
+Press **Add** and choose **Videos or photos**. On a computer **Add** is above the timeline (the **Add** menu has the same); on a phone it is in the bar at the bottom. They go in after the selected clip, or at the end when no clip is selected. In an empty video there is also **Add videos or photos** in the middle. The phone's own picker opens: choose from your gallery or your files.
 
 ## Without the file window (computer)
 
@@ -61,10 +64,10 @@ On a phone, tap **Add** in the bar at the bottom and choose **Videos or photos**
 
 You can drag videos, photos and music straight from a folder onto the ClipForge window.
 
-- On the project list, the files start a new video.
+- On the start page, the files start a new video.
 - In the editor, they are added to the video. Drop them on the timeline to put them exactly between two clips.
 - Drop a whole folder to add the files inside it, in name order.
-- A project file (.clipforge.zip) dropped on the project list opens as a project.
+- A project file (.clipforge.zip) dropped on the start page opens as a project.
 
 Files ClipForge cannot use are listed, and the rest are added.
 
@@ -107,7 +110,7 @@ section: Editing
 keywords: undo, redo, mistake, go back, save, saved, saving, autosave, auto save, not saved, cloud, lost, storage full
 related: history, storage, keyboard-shortcuts, getting-started
 
-Made a mistake? Tap **Undo** (the curved arrow at the top). **Redo** brings the change back. Every change to the video can be undone; renaming the project is the one thing that cannot (just rename it again). To go back several steps at once, use **History**.
+Made a mistake? Tap **Undo** (the curved arrow; on a computer at the top, on a phone next to Play). **Redo** brings the change back. Every change to the video can be undone; renaming the project is the one thing that cannot (just rename it again). To go back several steps at once, use **History**.
 
 You never need to save. ClipForge saves every change by itself. The cloud sign at the top tells you how it is going:
 
@@ -123,8 +126,8 @@ related: undo-and-saving, keyboard-shortcuts
 
 **History** lists every change you made since you opened the project, newest at the top, each with a short name ("Speed 1.25× on clip 2", "Removed 12 silences", "Voice focus 85% on clip 1") and the time.
 
-- On a computer: click the clock-arrow button at the top, or choose **Edit** > **History** in the menu bar (Ctrl+Shift+H, on a Mac Cmd+Shift+H). The list opens on the right.
-- On a phone: the three dots at the top of the project, then **History** (it is also under **More**).
+- On a computer: click **History** at the top, or choose **Edit** > **History** in the menu bar (Ctrl+Shift+H, on a Mac Cmd+Shift+H). The list opens on the right.
+- On a phone: **Project** at the top, then **History** (it is also under **More**).
 
 Tap a step to go back to just after it. The step you are on is highlighted. Later steps stay in the list (in grey) until you make a new change, so you can jump forward again. Dragging a slider counts as one step.
 
@@ -159,19 +162,21 @@ Choose **Crossfade**, **Fade through black**, **Slide left** or **Slide up**, an
 The two clips overlap while the transition plays, so the video gets a little shorter. The first clip has no transition, because nothing comes before it.
 
 === look
-title: Look: brightness, colour and zoom
+title: Look: light, color and zoom
 section: Picture
-keywords: look, brightness, bright, dark, too dark, light, contrast, saturation, colour, color, colours, zoom, crop, closer, filter, reset look
+keywords: look, brightness, exposure, temperature, warmth, bright, dark, too dark, light, contrast, saturation, colour, color, colours, zoom, crop, closer, filter, reset look
 related: fit-fill-blur, shape, freeze-frame, crop-position
 
 Select a clip and tap **Look**.
 
-- **Brightness** makes it lighter or darker. Good for rescuing dark footage.
-- **Contrast** makes the difference between light and dark stronger or softer.
-- **Saturation** makes colours stronger, or takes them away for black and white.
+The sliders have the names and the order of the Photos page. In the middle, at 0, they do nothing.
+
+- **Light**: **Exposure** makes it lighter or darker, good for rescuing dark footage. **Contrast** makes the difference between light and dark stronger or softer.
+- **Color**: **Temperature** makes it cooler (bluer) or warmer (more orange). **Saturation** makes colors stronger, or takes them away for black and white.
+- On a computer, click a number to type one, and double-click a name to go back to 0.
 - **Zoom in** moves closer to the middle of the picture. To zoom into another part, move it with **Position** under **Crop**.
 
-**Filter** gives a ready-made look in one tap, and **Warmth** makes the colours warmer or cooler (see Filters and warmth).
+**Filter** gives a ready-made look in one tap (see Filters and temperature). A photo in the video has many more sliders on the Photos page: **Edit in Photos** (Windows and Mac).
 
 **Reset look** puts everything back. **Apply to all clips** gives every clip this look. A photo you edited on the Photos page keeps its own look when the look comes from a video.
 
@@ -577,14 +582,17 @@ related: graphics-card, where-files-go, shape, missing-files
 
 When you are happy, tap **Export** at the top right.
 
+The window asks one thing: **Where is it going?** Choose YouTube, Shorts / Reels / TikTok, Instagram, Facebook, WhatsApp or podcast audio, and the size and the kind of file follow from it. Your choice is remembered for next time. **Export several…** makes more than one at once. See Export for YouTube, Shorts, WhatsApp….
+
+**Custom** shows everything there is to set:
+
 - **Full quality**: the best picture, for keeping.
 - **Small file**: 720p, quick to send in messaging apps.
 - **Frames per second**: 30 by default; choose 60 for fast movement filmed at a high frame rate (the window says when). See Sound only and frames per second.
-- **Where is it going?**: ready-made choices for YouTube, Shorts / Reels / TikTok, Instagram, WhatsApp and podcast audio, and **Export several…** for more than one at once. See Export for YouTube, Shorts, WhatsApp….
 - **Use graphics card (faster)**: shows up on computers that can use it.
-- **Video size**: **Same as the first clip** keeps the size of the first clip. If that clip is small (for example sent through a chat app), choose **1080p** so the whole video is not small. The same choice is in the **Shape** button at the top, in the **View** menu, and on a phone under the three dots > **Shape and size**.
+- **Video size**: **Same as the first clip** keeps the size of the first clip. If that clip is small (for example sent through a chat app), choose **1080p** so the whole video is not small. The same choice is in the **Shape** button at the top, in the **File** menu, and on a phone under **Project** > **Shape and size**.
 
-Keep the app open until it finishes. You can tap **Cancel export** to stop.
+Keep the app open until it finishes. You can tap **Cancel export** to stop. Before it starts, **Esc** closes the window.
 
 If a file has gone missing, ClipForge tells you before it starts and lets you find it.
 
@@ -626,7 +634,7 @@ related: where-files-go, missing-files, getting-started
 
 A project can be packed, with all its videos, photos and music, into one file.
 
-1. On the project list, tap the three dots on the project and choose **Share project file**.
+1. On the start page, tap the three dots on the project and choose **Share project file**.
 2. On a phone, the share sheet opens. Send the file to your computer any way you like: Quick Share, a cloud drive, a cable or a messaging app that takes big files. On a computer you choose where to save it.
 3. On the other device, tap **Open project file** and pick the file.
 
@@ -720,11 +728,11 @@ The shortcuts work wherever you last clicked: on the timeline, in the Text windo
 - C: compare two. Z: zoom. R: RAW and JPEG side by side. F5: look at the folder again.
 - E: edit. While editing: R crop, M parts, H spots, B before, [ and ] the size of the brush, O shows a part in red.
 - **Ctrl+C** and **Ctrl+V**: copy and paste the edits; **Ctrl+Shift+V**: with the crop. Ctrl+A: select all. Ctrl+S: save as new JPEG.
-- **Ctrl+Z** and **Ctrl+Y**: undo and redo. **Ctrl+O**: open a folder.
+- **Ctrl+Z** and **Ctrl+Y**: undo and redo. **Ctrl+O**: open a photo folder.
 
 ## Everywhere
 - **F1** (Windows and Linux) or **Cmd+?** (Mac): this help.
-- **Ctrl+N** and **Ctrl+O** on the project list: new project, open a project file.
+- **Ctrl+N** and **Ctrl+O** on the start page: new video, open a project file. **Ctrl+Shift+O**: open a photo folder.
 - **Ctrl+comma** (Mac: **Cmd+comma**): Settings.
 - Quit: **Alt+F4** on Windows, **Ctrl+Q** on Linux, **Cmd+Q** on a Mac.
 - **Esc**: closes the tour.
@@ -740,7 +748,7 @@ related: transitions, music, menus
 A fade makes the picture come up from black, or go down to black, and the sound comes up or goes down with it.
 
 ## The whole video
-With nothing selected, the side panel (on a phone: the three dots at the top, then **Fade in and out**) has **Fade in from black** and **Fade out to black**. They work on the finished video: titles, overlays and all sound fade too.
+With nothing selected, the side panel (on a phone: **Project** at the top, then **Fade in and out**) has **Fade in from black** and **Fade out to black**. They work on the finished video: titles, overlays and all sound fade too.
 
 ## One clip
 Select a clip and open **Transition and fades**. **Fade in from black** and **Fade out to black** fade that clip's picture and its own sound. On the first clip this is how you start the video from black (a transition needs a clip before it).
@@ -748,16 +756,16 @@ Select a clip and open **Transition and fades**. **Fade in from black** and **Fa
 The preview shows the fades as the export makes them.
 
 === filters
-title: Filters and warmth
+title: Filters and temperature
 section: Picture
 keywords: filter, filters, preset, warm, cool, cold, black and white, black & white, grey, gray, vintage, old, retro, vivid, colourful, colorful, warmth, temperature, orange, blue, tint
 related: look, freeze-frame
 
 Select a clip and tap **Look**. Under **Filter**, one tap gives the clip a look: warm, cool, black and white, vintage (faded and warm) or vivid (stronger colours). Tap None to remove it.
 
-**Warmth** makes the colours warmer (more orange) or cooler (more blue). It works on top of the filter.
+**Temperature** makes the colors warmer (more orange) or cooler (more blue). It works on top of the filter.
 
-Filters come after brightness, contrast and saturation, and **Apply to all clips** copies them too. The preview and the export use the same colour maths. In very bright or very dark parts of a strongly changed picture the export can differ very slightly from the preview.
+Filters come after exposure, contrast and saturation, and **Apply to all clips** copies them too. The preview and the export use the same colour maths. In very bright or very dark parts of a strongly changed picture the export can differ very slightly from the preview.
 
 === text-styles
 title: Text styles and animations
@@ -805,7 +813,7 @@ section: Export and files
 keywords: sound only, audio only, audio, m4a, mp3, podcast, music file, frame rate, fps, frames per second, 24, 25, 30, 60, smooth, cinema, export options
 related: export, graphics-card
 
-In the Export window, **Make** chooses what you get:
+In the Export window, choose **Custom**; **Make** then chooses what you get:
 
 - Video: an MP4 with picture and sound.
 - **Sound M4A**: only the sound, small and good quality. Good for podcasts.
@@ -823,28 +831,30 @@ related: keyboard-shortcuts, settings, suggestions, snapping, duplicate-copy
 
 On a computer the menu bar has every command of the editor. On a Mac it is at the top of the screen; on Windows and Linux at the top of the window.
 
-- **File**: **New project**, **Open project file…**, **Rename project…**, **Publishing notes…**, **Back to projects**, **Export…**, **Export several…**, **Export subtitles (.srt)…**, **Settings…** and Quit (Windows: Exit; on a Mac, Quit is in the ClipForge menu).
+- **File**: **New video**, **Open project file…**, **Open photo folder…** (Windows and Mac), **Rename project…**, **Publishing notes…**, **Back to the start page**, **Make a short from here…**, **Make shorts from markers…**, Shape, Video size, **Export…**, **Export several…**, **Export subtitles (.srt)…**, **Settings…** and Quit (Windows: Exit; on a Mac, Quit is in the ClipForge menu).
 - **Edit**: **Undo**, **Redo**, **History**; **Duplicate**, **Copy settings**, **Paste settings**, **Delete**; **Find in the text…**.
 - **Add**: **Videos or photos…**, **Music or sound…**, **Voice recording…**, **Title**, **Caption…**, **Subtitle file (.srt)…**, **Overlay video or photo…**, **Add from a folder path…**, **Good moment marker**.
-- **Clip**: **Split**, **Start at playhead**, **End at playhead**, **Freeze frame**, **Remove silences…**, **Crop and position…**, **Rotate right**, **Move earlier**, **Move later**; **Make a short from here…**, **Make shorts from markers…**, **Good moments…**.
-- **Part**: ways to select a part of the timeline (**Select a part**, **Part starts at playhead**, **Part ends at playhead**, this clip's time, this speaker's turn, the pause here, between markers, **Clear the selected part**) and what to do with it (**Cut out**, **Delete and leave a gap**, **Silence**, **Lower volume…**, **Speed…**, **Clean up sound here**, **Make a short from the part…**, **Duplicate the part**, **Title over the part**). See Select a part.
+- **Clip**: **Split**, **Start at playhead**, **End at playhead**, **Freeze frame**, **Remove silences…**, **Crop and position…**, **Rotate right**, **Move earlier**, **Move later**; **Edit in Photos** (a photo; Windows and Mac), **Good moments…**.
+- **Part**: ways to select a part of the timeline (**Select a part**, **Part starts at playhead**, **Part ends at playhead**, this clip's time, this speaker's turn, the pause here, between markers, **Clear the selected part**) and what to do with it (**Cut out and close the gap**, **Cut out and leave a gap**, **Silence**, **Lower volume…**, **Speed…**, **Clean up sound here**, **Make a short from the part…**, **Duplicate the part**, **Title over the part**). See Select a part.
 - **Sound**: **Fit music to video**, **Line up voice with video**, **Separate sound…**, **Put sound back**, **Add sound track**, **Lower music under speech**, **Only when speaking…**, **Copy music credits**.
 - **Text and speech**: **Text window**, and on a computer with speech to text: **Transcribe speech…**, **Captions from speech…**, **Remove filler words…**, **Automatic cuts…**.
-- **View**: **Zoom in**, **Zoom out**, **Snap to playhead and edges**, **Show sound waves**, **Show the side panel**, Shape, Video size.
+- **View**: **Zoom in**, **Zoom out**, **Snap to playhead and edges**, **Show sound waves**, **Show the side panel**.
 - **Playback**: **Play/Pause**, **Play backwards**, **Pause**, **Play forwards**, **Go to start**, **Go to end**, **Previous frame**, **Next frame**, **Previous speech start**, **Next speech start**.
 - **Help**: this help, **Keyboard shortcuts**, **Show the tour**, **What's new**, **Connect to Claude…**, **Check for updates…**, **Send feedback…**, **Copy version info** and About ClipForge.
 
 The shortcut of each item is shown next to it; where two keys do the same, both are shown (Windows and Linux). One thing moved in version 1.17: **I** and **O** now mark the start and end of a selected part, as in most editors; trimming the clip to the playhead is **Q** and **W**. Every other shortcut from earlier versions still works.
 
-**Photos** opens from the **Start** row of the project list, on Windows and the Mac. While that page is open, the menu bar shows its own menus instead:
+On the start page the menus are short: **File**, **View** (what **Recent** shows, and the tip) and **Help**.
 
-- **File**: **Open folder…**, **Read the folder again**, **Save as new JPEG…**, **Put in a video…**, **HDR from several photos…**, moving the rejected photos to the Recycle Bin, **Back to the start page**.
+While the Photos page is open (Windows and Mac), the menu bar shows its own menus instead:
+
+- **File**: **Open photo folder…**, **Read the folder again**, **Save as new JPEG…**, **Put in a video…**, **HDR from several photos…**, moving the rejected photos to the Recycle Bin, **Back to the start page**.
 - **Edit**: **Undo** and **Redo** for photos, **Copy the edits**, **Paste light and color**, **Paste with the crop too**, **Remove the edits**, **Select all**.
 - **Photo**: **Edit**, **Show it without the edits**, **Crop and straighten**, **Parts**, **Spots**, **Softer skin**, **Whiter teeth**, **Brighter eyes**, **Blur the background**. They open the photo for editing by themselves.
 - **Mark**: stars, colors, **Reject**, **Clear the reject**, **Keywords…**.
 - **View**: **All photos**, **One large photo**, **Compare two photos**, the zoom.
 
-On the project list the editing items are grey and say "open a project first"; in a project **New project** and **Open project file…** say "go back to the projects first".
+In a video, **New video** and **Open project file…** say "go back to the start page first".
 
 ## Greyed-out items say why
 
@@ -856,7 +866,7 @@ Right-click a clip, a sound, a title or caption, an overlay, a marker or an empt
 
 ## On a phone
 
-There is no menu bar. With nothing selected the bar at the bottom has **Add**, **Text**, **Split** and **More**. With something selected it shows that item's most used tools and **More**, which lists the rest under the same names as the menus: Clip, Part, Edit, Sound, Text. The three dots at the top of a project have **Shape and size**, **Fade in and out**, **Select part**, **Publishing notes**, **Text**, **History**, **Markers**, **Settings**, **Help** and **Send feedback**.
+There is no menu bar. With nothing selected the bar at the bottom has **Add**, **Text**, **Split**, **Select part** and **More**. **Undo** and **Redo** are next to Play. With something selected it shows that item's most used tools and **More**, which lists the rest under the same names as the menus: Clip, Part, Edit, Sound, Text. **Project** at the top has **Shape and size**, **Fade in and out**, **Select part**, **Publishing notes**, **Text**, **History**, **Markers**, **Settings**, **Help** and **Send feedback**.
 
 === settings
 title: Settings
@@ -867,20 +877,15 @@ related: menus, suggestions, snapping, who-is-speaking, updates, photos
 All the app's settings are on one page.
 
 - Computer: **File** > **Settings…** (Ctrl+comma; Mac: Cmd+comma).
-- Phone: the three dots at the top right of the project list, or the three dots at the top of a project, then **Settings**.
+- Phone: the three dots at the top right of the start page, or **Project** at the top of a video, then **Settings**.
 
 What is there:
 
-- **Editing**: **Snap to playhead and edges**, **Show sound waves**, on a computer **Show the side panel**, and on a phone **Smooth preview**. The first three are also in the **View** menu; it is the same switch.
-- **Text window** (computer): whether it opens at the right or below the picture.
-- **Export**: **Use graphics card (faster)**. It is remembered between exports; the switch in the Export window is the same one.
-- **Photos** (Windows and Mac): **Photos page (being tested)** shows or hides **Photos** in the Start row, and **Empty the small pictures** frees the space of the small copies (see Photos).
-- **Suggestions**: **Show suggestions**, **Show a tip on the project list**, and a button that brings back the ones you told not to show again.
-- **Updates**: **Check for updates automatically**, on Windows and the Mac **Also offer test builds** (see Updates), **Check now**, and which version you have.
-- **Claude** (computer): whether the helper for Claude is on this computer, and **Connect…**.
-- **About**: **About ClipForge**, **Copy version info**, **What's new** and **Licences**.
+- **General**: **Show suggestions**, **Show a tip on the start page**, and a button that brings back the suggestions you told not to show again. **Check for updates automatically**, on Windows and the Mac **Also offer test builds** (see Updates), **Check now**, and which version you have. On a computer also whether the helper for Claude is there, and **Connect…**. At the end **About ClipForge**, **Copy version info**, **What's new** and **Licences**.
+- **Photos** (Windows and Mac): the size new copies are saved in, **Your name on saved copies** (see Photos: saving edited photos), **Show Photos on the start page**, and **Empty the small pictures**, which frees the space of the small copies.
+- **Videos**: **Snap to playhead and edges**, **Show sound waves**, on a computer **Show the side panel** and where the **Text window** opens, on a phone **Smooth preview**, and **Use graphics card (faster)**. The first three are also in the **View** menu; it is the same switch.
 
-Settings belong to the app on this device, not to a project.
+Settings belong to the app on this device, not to a video.
 
 === suggestions
 title: Suggestions
@@ -912,7 +917,7 @@ A suggestion about a clip of another shape comes back for the next such clip aft
 
 The suggestions about talking (pauses in a long clip, music over speech, captions from speech) need the sound pictures: with **Show sound waves** switched off in Settings they are not made.
 
-The Export window has two more lines of this kind: a note when an upright video is longer than a short, and one line about the graphics card the first time you export. After an update the project list shows a card with what is new in the new version, and **All release notes**. The project list also has one tip a day (see Getting started).
+The Export window has two more lines of this kind: a note when an upright video is longer than a short, and one line about the graphics card the first time you export. After an update the start page shows a card with what is new in the new version, and **All release notes**. The start page also has one tip a day (see Getting started).
 
 To turn all suggestions off, or to bring back the ones you hid: **Settings** > **Show suggestions** and **Show hidden suggestions again**.
 
@@ -926,7 +931,7 @@ On Windows and Mac you can ask Claude, the AI assistant, to edit your ClipForge 
 
 Claude changes the same project files the app uses. Afterwards you open the project in ClipForge and see the result, or let Claude export the video.
 
-The one rule: close the project in ClipForge first (go back to the project list). Otherwise the app saves over Claude's changes. While a project is open, ClipForge marks it, and Claude will not change it: it tells you to close it first. Claude can still look at it and export it.
+The one rule: close the project in ClipForge first (go back to the start page). Otherwise the app saves over Claude's changes. While a project is open, ClipForge marks it, and Claude will not change it: it tells you to close it first. Claude can still look at it and export it.
 
 Good to know:
 
@@ -975,7 +980,7 @@ From version 1.8 on, every new ClipForge installs over the one you have, and you
 
 Once only, when you go from 1.7 or older to 1.8: Android says "App not installed" (the old versions were signed differently). Then:
 
-1. Keep your projects first: on the project list, tap the three dots on each project you want and choose **Share project file**. Send it somewhere safe (your computer, a cloud drive, or save it to Files).
+1. Keep your projects first: on the start page, tap the three dots on each project you want and choose **Share project file**. Send it somewhere safe (your computer, a cloud drive, or save it to Files).
 2. Uninstall the old ClipForge (this removes its projects).
 3. Install the new one.
 4. Tap **Open project file** and pick each saved file to bring your projects back.
@@ -1008,10 +1013,10 @@ related: crashes, getting-started, send-feedback
 
 Every copy of ClipForge has a version number (like 1.4.0), a build number and the date it was made. When you report a problem, send them along, so it is clear exactly which build you used.
 
-- The project list shows them in small grey text at the bottom. Tap that line for **About ClipForge**.
+- The start page shows them in small grey text at the bottom. Tap that line for **About ClipForge**.
 - On a Mac: the **ClipForge** menu > **About ClipForge**.
 - On Windows: **Help** > **About ClipForge** in the menu bar at the top of the window.
-- On a phone: the three dots at the top right of the project list > **About ClipForge**.
+- On a phone: the three dots at the top right of the start page > **About ClipForge**.
 - In Help: at the bottom of the topic list.
 
 **Copy version info** (in About ClipForge, in Help, and in the same menus) copies the version, build, date and your device's details. Paste it into your message or test checklist.
@@ -1033,7 +1038,7 @@ related: crashes, about-version, updates
 A problem, an idea, something you liked, a question: you can write to the person who makes ClipForge from inside the app. A person reads every message.
 
 - On a computer: **Help** > **Send feedback…**
-- On a phone: the three dots at the top right of the project list (or at the top of a project) > **Send feedback**.
+- On a phone: the three dots at the top right of the start page (or **Project** at the top of a video) > **Send feedback**.
 - Also in About ClipForge, at the bottom of Help, in **Settings**, and on the message of an update that did not work.
 
 On the page:
@@ -1076,7 +1081,7 @@ section: Troubleshooting
 keywords: update, updates, upgrade, new version, newer, latest, download, install, installer, setup, check for updates, automatic, banner, available, skip, later, restart, apk, privacy, internet, network, update-new, tidy up, folder, log, copy details, failed
 related: about-version, where-files-go, crashes
 
-When a newer ClipForge is out, the project list shows a line at the top: "Version … is available".
+When a newer ClipForge is out, the start page shows a line at the top: "Version … is available".
 
 - **What's new** opens the list of changes.
 - **Update** gets the new version (see below).
@@ -1093,7 +1098,7 @@ Your projects and videos are never touched by an update.
 
 ## The Applications folder (Mac)
 
-On a Mac, ClipForge can only update itself when it is in the Applications folder. If you open it straight from the download, the project list says "Move ClipForge to the Applications folder so it can update itself", with **Show me how** (see Move ClipForge to the Applications folder).
+On a Mac, ClipForge can only update itself when it is in the Applications folder. If you open it straight from the download, the start page says "Move ClipForge to the Applications folder so it can update itself", with **Show me how** (see Move ClipForge to the Applications folder).
 
 ## The ClipForge folder (Windows)
 
@@ -1124,7 +1129,7 @@ Your projects and videos are not touched. Unpacking the zip makes no desktop or 
 
 ## Checking
 
-ClipForge looks for a newer version by itself, at most once a day, when it starts. To ask right now: **Help** > **Check for updates…**, or **Settings** > **Check now** (on a phone: the three dots at the top right of the project list > **Check for updates**).
+ClipForge looks for a newer version by itself, at most once a day, when it starts. To ask right now: **Help** > **Check for updates…**, or **Settings** > **Check now** (on a phone: the three dots at the top right of the start page > **Check for updates**).
 
 To switch the automatic check off, turn off **Check for updates automatically** in **Settings** (computer: **File** > **Settings…**; phone: the three dots > **Settings**).
 
@@ -1153,7 +1158,7 @@ related: updates, about-version, getting-started
 
 On a Mac, an app that is opened straight from the download runs from a hidden, read-only copy that macOS makes. ClipForge works there, but it cannot update itself, and the next time you may open an older ClipForge that is still in your Applications folder.
 
-ClipForge tells you with one line on the project list. It never moves anything by itself. To put it right:
+ClipForge tells you with one line on the start page. It never moves anything by itself. To put it right:
 
 1. Quit ClipForge (**Cmd+Q**).
 2. Open Finder and go to the folder with the ClipForge you downloaded (usually Downloads).
@@ -1174,6 +1179,8 @@ related: menus, keyboard-shortcuts, settings, timeline
 
 The panel at the right of the editor has the settings of what is selected on the timeline: a clip, a sound, a title, an overlay, or the whole video when nothing is selected.
 
+It is as high as the window. The name of what is selected and a row of small buttons (split, duplicate, delete) stay at the top while the settings scroll. A photo starts with its **Seconds on the screen** and **Edit in Photos**. To add something, use **Add** above the timeline.
+
 The settings are in groups with a heading each, for example **Speed**, **Look**, **Sound** and **Transition and fades** for a video clip.
 
 - Click a heading to open or close its group. Several can be open at once.
@@ -1184,6 +1191,8 @@ The settings are in groups with a heading each, for example **Speed**, **Look**,
 ## More room for the picture
 
 **View** > **Show the side panel** (**Ctrl+Shift+P**) hides the whole panel and gives its width to the picture. The small arrow at the top right of the panel does the same; when the panel is hidden, a button in its place brings it back. The same switch is in **Settings**.
+
+In a small window there is room for the side panel or the **Text** window, not for both: opening one puts the other away.
 
 ## On a phone
 
@@ -1439,9 +1448,10 @@ In the Export window, **Where is it going?** chooses the right kind of file for 
 - YouTube: wide 16:9, 1080p, full quality.
 - Shorts / Reels / TikTok: upright 9:16, 1080p.
 - Instagram post: tall 4:5 or square 1:1.
+- Facebook: the shape your video has now, 1080p.
 - WhatsApp / Telegram: a small file that is quick to send.
 - Podcast audio: the sound only, as MP3 or M4A.
-- Custom: choose the size, quality and kind of file yourself, as before.
+- **Custom**: choose the size, quality and kind of file yourself. This is also where the graphics card and the frames per second are.
 
 ClipForge does not upload anything and never asks you to sign in. It makes the files; you post them yourself.
 
@@ -1510,7 +1520,7 @@ In the Text window, select the sentences you want and choose **Make a short from
 
 ## From the playhead
 
-**Make a short from here…** takes 30, 45 or 60 seconds starting where the playhead is. Computer: the **Clip** menu, or the panel at the right when nothing is selected. Phone: **More**, then **Shorts and good moments** (or the three dots > **Markers**).
+**Make a short from here…** takes 30, 45 or 60 seconds starting where the playhead is. Computer: the **File** menu, or the panel at the right when nothing is selected. Phone: **More**, then **Shorts and good moments** (or **Project** > **Markers**).
 
 ## Good moments
 
@@ -1542,7 +1552,7 @@ Select a part of the timeline, say which rows it is about, then do something wit
 The ruler itself still moves the playhead, as always.
 
 ## Selecting on a phone
-Tap **More** (or the three dots at the top, or hold an empty place of the timeline) and choose **Select part**. Two handles appear on the timeline: drag them. The bar under the timeline shows the start, the end and the length, with arrows that move an edge by one frame or by 0.1 s (tap **Step** to change which).
+With nothing selected, tap **Select part** in the bar at the bottom. It is also under **More**, under **Project**, and when you hold an empty place of the timeline. Two handles appear on the timeline: drag them. The bar under the timeline shows the start, the end and the length, with arrows that move an edge by one frame or by 0.1 s (tap **Step** to change which).
 
 ## Quick selections
 - Double-click a clip (or **Part** > **Select this clip's time**): exactly that clip. The same works for a sound, a title and an overlay.
@@ -1558,8 +1568,8 @@ While a part is selected every row has a tick box at its left: the video, each s
 ## What you can do with it
 The bar next to the timeline (phone: **Actions**) has the actions; they are also in the **Part** menu and on a right-click inside the selected part. Each is one step in **Undo** and History.
 
-- **Cut out**: removes that time from everything and closes the gap. It needs every row: if only some rows lost time, lips and voice would no longer match afterwards. It is listed under **Automatic cuts**, where **Put back** brings it back later, with the captions and titles that were on it.
-- **Delete and leave a gap**: removes the part from the ticked rows; nothing moves. For music, sound effects, overlays, titles and captions. The video row cannot have a gap, and a voice lined up with the video follows its clip: use **Silence** for those.
+- **Cut out and close the gap**: removes that time from everything. It needs every row: if only some rows lost time, lips and voice would no longer match afterwards. It is listed under **Automatic cuts**, where **Put back** brings it back later, with the captions and titles that were on it.
+- **Cut out and leave a gap**: removes the part from the ticked rows; nothing moves. For music, sound effects, overlays, titles and captions. The video row cannot have a gap, and a voice lined up with the video follows its clip: use **Silence** for those.
 - **Silence** and **Lower volume…**: see Silence or lower a part.
 - **Speed…**: see Slow down a part.
 - **Clean up sound here**: **Clean up sound** for this part only, on the ticked rows. The video and the sound are cut at the part's edges.
@@ -1635,15 +1645,19 @@ section: Photos
 keywords: photo, photos, picture, pictures, foto, image, raw, nef, nikon, jpeg, jpg, lightroom, cull, culling, choose, select, pick, best, stars, rating, reject, color, label, album, keyword, tag, compare, side by side, shoot, recycle bin, trash
 related: photos-edit, photos-save, photos-marks, photos-rejects, photos-folders
 
-Photos helps you find the best pictures of a shoot. It is on Windows and Macs, and it is being tested: tap **Photos** in the **Start** row of the project list. Inside a project, first go **Back to projects** (in the **File** menu). If you do not need it, turn it off in **Settings** > **Photos page (being tested)**.
+Photos helps you find the best pictures of a shoot and edits them. It is in ClipForge for Windows and Mac, not in the phone app. If you do not need it, turn it off in **Settings** > **Show Photos on the start page**.
 
-1. Tap **Open folder** and choose the folder with your photos.
+1. On the start page, tap **Open photo folder** and choose the folder with your photos.
 2. Go through them with the arrow keys. **Enter** or a double-click shows one large, **Esc** goes back to all of them.
 3. Give stars with the keys 1 to 5, and press X for the ones you do not want.
 4. Use the line **Show only** at the top to see only the best ones.
 5. Press **Edit (E)** at the bottom to edit one: light, color and crop. **Save…** next to it makes a new JPEG, and **More** has the rest: put in a video, HDR, copy and paste the edits.
 
 Your photos stay in your folder and are never changed. Your stars, other marks and edits are kept in ClipForge's own data.
+
+## A photo that is in a video
+
+Click the photo on the timeline and press **Edit in Photos** at the right (or in the **Clip** menu). It opens on the Photos page. Edit it, then press **Back to the video**: the edited picture is in its place, in the same spot, with the same length. It is a new copy; your photo does not change, and **Undo** in the video brings the old picture back. A photo you had put in the video from the Photos page opens with the edits it had.
 
 ## RAW and JPEG
 
@@ -1739,7 +1753,7 @@ With the wheel you zoom in; hold the space bar and drag to move the photo. Parts
 === photos-save
 title: Photos: saving edited photos as new JPEGs
 section: Photos
-keywords: save, export, jpeg, jpg, facebook, instagram, social media, full size, print, share, send, resize, small, quality, folder, 2048
+keywords: save, export, jpeg, jpg, facebook, instagram, social media, watermark, name, copyright, logo, signature, full size, print, share, send, resize, small, quality, folder, 2048
 related: photos, photos-edit
 
 Select the photos and press Ctrl+S, or use **Save as a new JPEG…** while editing.
@@ -1752,6 +1766,10 @@ Then choose a folder. ClipForge makes new files there and never writes over a fi
 **Stop** ends saving at once: the photos that were ready are kept, and the one being made is dropped. If you close ClipForge while it is saving, it asks first. A very large photo, or HDR in full size, can take some minutes on a slow computer.
 
 The new files keep the date and the camera, but not the place where the photo was taken. Of a photo with a RAW and a JPEG file, the one you edit is saved.
+
+## Your name in the corner
+
+In **Settings**, under Photos, type **Your name on saved copies**, for example "© Anna". It is written small and white at the bottom right of the new JPEG files. When you save, the window shows it with a tick, so you can leave it out this time. Your originals never get it, and neither do photos you put in a video or copies that Claude saves.
 
 === photos-hdr
 title: HDR: one photo from several

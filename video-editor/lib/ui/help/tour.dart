@@ -245,14 +245,14 @@ List<TourStep> buildTourSteps({required bool wide, required bool canDrop}) => [
     anchors: const [TourIds.shape],
     inEditor: true,
     setup: TourSetup.nothingSelected,
-    title: wide ? 'Shape' : 'Shape, and the project menu',
+    title: wide ? 'Shape' : 'Shape, and Project',
     body: wide
         ? 'Make the whole video upright for phones (9:16), wide (16:9) '
             'or square. The same choices are in the File menu; '
             'File > Settings… has the app\'s settings.'
-        : 'The three dots open the project menu. "Shape and size" makes '
-            'the whole video upright for phones (9:16), wide (16:9) or '
-            'square. History, Text and Settings are here too.',
+        : '"Project" at the top has what belongs to the whole video. '
+            '"Shape and size" makes it upright for phones (9:16), wide '
+            '(16:9) or square. History, Text and Settings are here too.',
   ),
   const TourStep(
     id: 'save-export',

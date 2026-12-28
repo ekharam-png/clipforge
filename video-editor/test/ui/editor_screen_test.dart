@@ -88,7 +88,7 @@ void main() {
       expect(clipBlocks(), findsNWidgets(5));
 
       // Back flushes the autosave.
-      await tester.tap(find.byTooltip('Back to projects'));
+      await tester.tap(find.byTooltip('Back to the start page'));
       await tester.pumpAndSettle();
       expect(saved(fakes).clips, hasLength(5));
       expect(saved(fakes).clips[0].outMs, 2000);
@@ -130,7 +130,7 @@ void main() {
     expect(tester.widget<IconButton>(
             find.widgetWithIcon(IconButton, Icons.undo))
         .onPressed, isNull);
-    await tester.tap(find.byTooltip('Back to projects'));
+    await tester.tap(find.byTooltip('Back to the start page'));
     await tester.pumpAndSettle();
     expect(saved(fakes).clips.first.outMs, 6000);
   });
@@ -150,13 +150,12 @@ void main() {
     await tester.ensureVisible(find.text('Move later'));
     await tester.tap(find.text('Move later'));
     await tester.pumpAndSettle();
-    await tester.tap(block('clip-d'));
-    await tester.pumpAndSettle();
+    await tapBlock(tester, 'clip-d');
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
     expect(find.text('Delete'), findsNothing); // selection cleared
 
-    await tester.tap(find.byTooltip('Back to projects'));
+    await tester.tap(find.byTooltip('Back to the start page'));
     await tester.pumpAndSettle();
     final p = saved(fakes);
     expect([for (final c in p.clips) c.id], ['b', 'a', 'c']);
@@ -211,7 +210,7 @@ void main() {
     expect(clipBlocks(), findsNWidgets(4));
     await tester.tap(find.byTooltip('Redo'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Back to projects'));
+    await tester.tap(find.byTooltip('Back to the start page'));
     await tester.pumpAndSettle();
     expect(clipIds(saved(fakes)).sublist(0, 4), ['a', 'b', 'c', 'd']);
     final added = saved(fakes).clips.sublist(4);
@@ -264,7 +263,7 @@ void main() {
     expect(find.text('Hello'), findsNothing);
     expect(block('title-t1'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Back to projects'));
+    await tester.tap(find.byTooltip('Back to the start page'));
     await tester.pumpAndSettle();
     final p = saved(fakes);
     expect(p.audio.last.startMs, 3000);
@@ -293,7 +292,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Road movie'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Back to projects'));
+    await tester.tap(find.byTooltip('Back to the start page'));
     await tester.pumpAndSettle();
     expect(saved(fakes).aspect, CanvasAspect.portrait9x16);
     expect(saved(fakes).name, 'Road movie');
@@ -316,6 +315,7 @@ void main() {
       final fakes = await openEditor(tester, desktop, missingFiles: {});
       await tester.tap(find.text('Export'));
       await tester.pumpAndSettle();
+      await exportAsCustom(tester);
       await fakes.screenshot(tester, 'export_options_desktop');
       await tester.tap(find.text('Small file'));
       await tester.tap(find.widgetWithText(FilledButton, 'Export').last);
@@ -345,6 +345,7 @@ void main() {
       fakes.files.desktop = false;
       await tester.tap(find.text('Export'));
       await tester.pumpAndSettle();
+      await exportAsCustom(tester);
       await tester.tap(find.widgetWithText(FilledButton, 'Export').last);
       await tester.pump();
       await tester.pump();
@@ -366,6 +367,7 @@ void main() {
         ..galleryAllowed = false;
       await tester.tap(find.text('Export'));
       await tester.pumpAndSettle();
+      await exportAsCustom(tester);
       await tester.tap(find.widgetWithText(FilledButton, 'Export').last);
       await tester.pump();
       await tester.pump();
@@ -389,6 +391,7 @@ void main() {
       final fakes = await openEditor(tester, phone, missingFiles: {});
       await tester.tap(find.text('Export'));
       await tester.pumpAndSettle();
+      await exportAsCustom(tester);
       await tester.tap(find.widgetWithText(FilledButton, 'Export').last);
       await tester.pump();
       await tester.pump();
@@ -419,6 +422,7 @@ void main() {
       fakes.files.savePath = null;
       await tester.tap(find.text('Export'));
       await tester.pumpAndSettle();
+      await exportAsCustom(tester);
       await tester.tap(find.widgetWithText(FilledButton, 'Export').last);
       await tester.pumpAndSettle();
       expect(find.text('Export video'), findsOneWidget);

@@ -25,7 +25,7 @@ import 'fakes.dart';
 const zoomedOut = 60 / 1.5 / 1.5;
 
 Future<void> back(WidgetTester tester) async {
-  await tester.tap(find.byTooltip('Back to projects'));
+  await tester.tap(find.byTooltip('Back to the start page'));
   await tester.pumpAndSettle();
 }
 
@@ -239,8 +239,7 @@ void main() {
         (tester) async {
       final fakes = await openEditor(tester, size);
       await zoomOutTwice(tester);
-      await tester.tap(block('clip-c'));
-      await tester.pumpAndSettle();
+      await tapBlock(tester, 'clip-c');
       // In the picture and among the clip's actions.
       expect(find.text('Find file…'), findsOneWidget);
       expect(find.text('Find file'), findsOneWidget);
@@ -274,7 +273,7 @@ void main() {
       expect(find.text('Not saved — retry'), findsOneWidget);
       await fakes.screenshot(tester, 'editor_${label}_not_saved');
 
-      await tester.tap(find.byTooltip('Back to projects'));
+      await tester.tap(find.byTooltip('Back to the start page'));
       await tester.pumpAndSettle();
       expect(find.text('Your latest changes are not saved'), findsOneWidget);
       expect(find.textContaining('No space left on device'), findsOneWidget);
@@ -317,8 +316,7 @@ void main() {
         await fakes.screenshot(tester, 'editor_phone_add');
         await tester.tap(find.text('Videos or photos'));
       } else {
-        await tester.ensureVisible(find.text('Add media'));
-        await tester.tap(find.text('Add media'));
+        await tapAdd(tester, 'Add media');
       }
       await tester.pumpAndSettle();
       expect(clipBlocks(), findsNWidgets(5));
@@ -335,6 +333,7 @@ void main() {
       final fakes = await openEditor(tester, size, missingFiles: {});
       await tester.tap(find.text('Export'));
       await tester.pumpAndSettle();
+      await exportAsCustom(tester);
       expect(find.textContaining('high frame rate'), findsNothing);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
@@ -342,6 +341,7 @@ void main() {
       fakes.engine.infos['/media/hike.mp4'] = video60;
       await tester.tap(find.text('Export'));
       await tester.pumpAndSettle();
+      await exportAsCustom(tester);
       expect(find.textContaining('high frame rate'), findsOneWidget);
       expect(find.textContaining('Length 18.0 s.'), findsOneWidget);
       await tester.ensureVisible(find.text('60'));
@@ -468,7 +468,7 @@ void main() {
     // From the end of the video (18 s; the music starts at 1 s) to its end.
     expect(dimmed.left, closeTo(music.left + 17 * 60, 0.01));
     expect(dimmed.right, closeTo(music.right, 0.01));
-    await tester.tap(block('audio-m1'));
+    await tester.tapAt(music.topLeft + const Offset(40, 15));
     await tester.pumpAndSettle();
     expect(find.textContaining('The video ends 13.0 s before this does'),
         findsOneWidget);
@@ -512,6 +512,7 @@ void main() {
     final fakes = await openEditor(tester, phone, missingFiles: {});
     await tester.tap(find.text('Export'));
     await tester.pumpAndSettle();
+    await exportAsCustom(tester);
     await tester.tap(find.widgetWithText(FilledButton, 'Export').last);
     await tester.pump();
     await tester.pump();
@@ -554,7 +555,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Back to projects'));
+    await tester.tap(find.byTooltip('Back to the start page'));
     await tester.pumpAndSettle();
     expect(find.text('Your latest changes are not saved'), findsOneWidget);
 
@@ -577,7 +578,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Back to projects'));
+    await tester.tap(find.byTooltip('Back to the start page'));
     await tester.pumpAndSettle();
     fakes.store.failSaves = false;
     await tester.tap(find.text('Try again'));
@@ -756,12 +757,10 @@ void main() {
       // Nothing selected: Delete does nothing.
       await press(tester, LogicalKeyboardKey.delete);
       expect(clipBlocks(), findsNWidgets(5));
-      await tester.tap(block('clip-d'));
-      await tester.pumpAndSettle();
+      await tapBlock(tester, 'clip-d');
       await press(tester, LogicalKeyboardKey.delete);
       expect(clipBlocks(), findsNWidgets(4));
-      await tester.tap(block('title-t1'));
-      await tester.pumpAndSettle();
+      await tapBlock(tester, 'title-t1');
       await press(tester, LogicalKeyboardKey.backspace);
       expect(block('title-t1'), findsNothing);
       await back(tester);

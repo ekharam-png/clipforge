@@ -17,8 +17,9 @@ const List<(String, String)> kWhatMovedComputer = [
   ('Split, trim, freeze, crop', 'The new Clip menu'),
   ('Everything about sound', 'The new Sound menu'),
   ('Text window and speech', 'The new Text and speech menu'),
-  ('Zoom, snapping, sound waves, shape, video size', 'The new View menu'),
-  ('Check for updates automatically', 'Settings > Updates'),
+  ('Zoom, snapping, sound waves', 'The new View menu'),
+  ('Shape, video size', 'The File menu, next to Export'),
+  ('Check for updates automatically', 'Settings, under General'),
   ('Right-click on the timeline', 'A menu with what you can do with that '
       'clip, sound or title'),
   kKeysMoved117,
@@ -81,10 +82,10 @@ Future<void> showKeysMoved(BuildContext context) {
 const List<(String, String)> kWhatMovedPhone = [
   ('Add', 'One button at the bottom lists everything you can add'),
   ('Text', 'Has its own button at the bottom'),
-  ('Shape, fades, notes, History', 'The three dots at the top of a project'),
-  ('Settings', 'One page: the three dots on the start page or in a '
-      'project'),
-  ('Sound waves, smooth preview', 'Settings > Editing'),
+  ('Shape, fades, notes, History', 'Project, at the top of a video'),
+  ('Settings', 'One page: the three dots on the start page, or Project in a '
+      'video'),
+  ('Sound waves, smooth preview', 'Settings, under Videos'),
   ('More', 'Now grouped: Clip, Sound, Text'),
   ('Hold a clip, sound or title', 'A list of what you can do with it'),
   ('Trim start / end to here', 'More, under Clip'),

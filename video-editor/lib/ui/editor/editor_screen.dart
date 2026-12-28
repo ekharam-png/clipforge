@@ -1251,167 +1251,21 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
               final notSaved = _NotSavedBar(session: s, onRetry: _retrySave);
               final suggestions = _suggestions;
               if (wide) {
-                // Narrower than this, a Text window at the right would
-                // leave no room for the picture: it sits under it.
-                final roomAtRight = box.maxWidth >= 340 + kTextMinWidth + 200;
-                return Column(
-                  children: [
-                    notSaved,
-                    // Suggestions: one thin line under the top bar.
-                    if (suggestions != null)
-                      SuggestionBar(controller: suggestions, phone: false),
-                    Expanded(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(
-                            child: ListenableBuilder(
-                              listenable: Listenable.merge(
-                                  [s.showText, s.textDock, s.textHeight]),
-                              builder: (context, _) {
-                                final below = s.showText.value &&
-                                    (s.textDock.value == TextDock.below ||
-                                        !roomAtRight);
-                                return LayoutBuilder(
-                                  builder: (context, column) => Column(
-                                    children: [
-                                      Expanded(child: preview),
-                                      TransportBar(session: s),
-                                      if (below) ...[
-                                        _SizeHandle(
-                                          key: const ValueKey('text-size-handle'),
-                                          vertical: true,
-                                          onDrag: (d) => s.textHeight.value =
-                                              (s.textHeight.value - d)
-                                                  .clamp(kTextMinHeight, 2000.0)
-                                                  .toDouble(),
-                                          onEnd: () => _rememberTextSize(s),
-                                        ),
-                                        SizedBox(
-                                          // The preview keeps at least a
-                                          // strip of 120.
-                                          height: s.textHeight.value.clamp(
-                                              kTextMinHeight,
-                                              math.max(
-                                                  kTextMinHeight,
-                                                  column.maxHeight - 56 - 126)),
-                                          child: _textPanel(s),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                          // The side panel, or (hidden: View > Show the
-                          // side panel) a slim strip with the button that
-                          // brings it back; the preview gets the width.
-                          ValueListenableBuilder<bool>(
-                            valueListenable: s.showSidePanel,
-                            builder: (context, shown, _) => Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const VerticalDivider(width: 1),
-                                if (shown)
-                                  TourAnchor(
-                                    id: TourIds.inspector,
-                                    child: SizedBox(
-                                      width: 340,
-                                      child: Stack(
-                                        children: [
-                                          Positioned.fill(
-                                              child:
-                                                  InspectorPanel(session: s)),
-                                          Positioned(
-                                            top: 6,
-                                            right: 4,
-                                            child: _panelButton(s, shown),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  )
-                                else
-                                  Material(
-                                    color: AppColors.panel,
-                                    child: SizedBox(
-                                      width: 40,
-                                      child: Align(
-                                        alignment: Alignment.topCenter,
-                                        child: Padding(
-                                          padding:
-                                              const EdgeInsets.only(top: 6),
-                                          child: _panelButton(s, shown),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                          ValueListenableBuilder<bool>(
-                            valueListenable: s.showHistory,
-                            builder: (context, shown, _) => shown
-                                ? Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const VerticalDivider(width: 1),
-                                      SizedBox(
-                                          width: 260,
-                                          child: HistoryPanel(session: s)),
-                                    ],
-                                  )
-                                : const SizedBox.shrink(),
-                          ),
-                          ListenableBuilder(
-                            listenable: Listenable.merge([
-                              s.showText, s.textDock, s.textWidth, //
-                              s.showHistory,
-                            ]),
-                            builder: (context, _) {
-                              if (!s.showText.value ||
-                                  s.textDock.value != TextDock.right ||
-                                  !roomAtRight) {
-                                return const SizedBox.shrink();
-                              }
-                              // At least 420 wide; the preview keeps
-                              // 300 where the window allows.
-                              final most = math.max(
-                                  kTextMinWidth,
-                                  box.maxWidth -
-                                      340 -
-                                      (s.showHistory.value ? 261 : 0) -
-                                      300);
-                              return Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  _SizeHandle(
-                                    key: const ValueKey('text-size-handle'),
-                                    vertical: false,
-                                    onDrag: (d) => s.textWidth.value =
-                                        (s.textWidth.value.clamp(
-                                                    kTextMinWidth, most) -
-                                                d)
-                                            .clamp(kTextMinWidth, most)
-                                            .toDouble(),
-                                    onEnd: () => _rememberTextSize(s),
-                                  ),
-                                  SizedBox(
-                                    width: s.textWidth.value
-                                        .clamp(kTextMinWidth, most),
-                                    child: _textPanel(s),
-                                  ),
-                                ],
-                              );
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                    PartBar(session: s, phone: false, entry: _partEntry),
-                    timeline,
-                  ],
+                return ListenableBuilder(
+                  listenable: Listenable.merge([
+                    s.showText, s.textDock, s.textHeight, s.textWidth, //
+                    s.showHistory, s.showSidePanel,
+                  ]),
+                  builder: (context, _) => Column(
+                    children: [
+                      notSaved,
+                      // Suggestions: one thin line under the top bar.
+                      if (suggestions != null)
+                        SuggestionBar(controller: suggestions, phone: false),
+                      Expanded(
+                          child: _wide(s, box.maxWidth, preview, timeline)),
+                    ],
+                  ),
                 );
               }
               return Column(
@@ -1421,7 +1275,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
                   // While something is selected the tool bar shows that
                   // item's tools; adding stays within reach here.
                   TransportBar(
-                      session: s, onAdd: () => showAddSheet(context, s)),
+                      session: s,
+                      undo: true,
+                      onAdd: () => showAddSheet(context, s)),
                   timeline,
                   // A selected part: start, end, length, nudge, Actions.
                   PartBar(session: s, phone: true, entry: _partEntry),
@@ -1435,6 +1291,125 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
             },
           ),
         ),
+    );
+  }
+
+  static const double _panelWidth = 340;
+
+  /// Computers: the picture (with the history and the Text window next to
+  /// it) above the timeline, and the side panel over the full height.
+  Widget _wide(
+      EditorSession s, double width, Widget preview, Widget timeline) {
+    final history = s.showHistory.value ? 261.0 : 0.0;
+    // Without this much room the Text window takes the place of the side
+    // panel, or the picture would get too small.
+    s.textTakesPanel =
+        width - history < _panelWidth + kTextMinWidth + 300;
+    final panel = s.sidePanelVisible;
+    final room = width - history - (panel ? _panelWidth + 1 : 41);
+    final text = s.showText.value;
+    final below = text &&
+        (s.textDock.value == TextDock.below || room < kTextMinWidth + 200);
+    // At least 420 wide; the preview keeps 300 where the window allows.
+    final most = math.max(kTextMinWidth, room - 300);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (context, column) => Column(
+                          children: [
+                            Expanded(child: preview),
+                            if (below) ...[
+                              _SizeHandle(
+                                key: const ValueKey('text-size-handle'),
+                                vertical: true,
+                                onDrag: (d) => s.textHeight.value =
+                                    (s.textHeight.value - d)
+                                        .clamp(kTextMinHeight, 2000.0)
+                                        .toDouble(),
+                                onEnd: () => _rememberTextSize(s),
+                              ),
+                              SizedBox(
+                                // The preview keeps at least a strip of 120.
+                                height: s.textHeight.value.clamp(
+                                    kTextMinHeight,
+                                    math.max(kTextMinHeight,
+                                        column.maxHeight - 126)),
+                                child: _textPanel(s),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (s.showHistory.value) ...[
+                      const VerticalDivider(width: 1),
+                      SizedBox(width: 260, child: HistoryPanel(session: s)),
+                    ],
+                    if (text && !below) ...[
+                      _SizeHandle(
+                        key: const ValueKey('text-size-handle'),
+                        vertical: false,
+                        onDrag: (d) => s.textWidth.value =
+                            (s.textWidth.value.clamp(kTextMinWidth, most) - d)
+                                .clamp(kTextMinWidth, most)
+                                .toDouble(),
+                        onEnd: () => _rememberTextSize(s),
+                      ),
+                      SizedBox(
+                        width: s.textWidth.value.clamp(kTextMinWidth, most),
+                        child: _textPanel(s),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              TransportBar(session: s, add: AddButton(session: s)),
+              PartBar(session: s, phone: false, entry: _partEntry),
+              timeline,
+            ],
+          ),
+        ),
+        const VerticalDivider(width: 1),
+        // The side panel, or (hidden) a slim strip with the button that
+        // brings it back; the preview gets the width.
+        if (panel)
+          TourAnchor(
+            id: TourIds.inspector,
+            child: SizedBox(
+              width: _panelWidth,
+              child: Stack(
+                children: [
+                  Positioned.fill(child: InspectorPanel(session: s)),
+                  Positioned(top: 6, right: 4, child: _panelButton(s, panel)),
+                ],
+              ),
+            ),
+          )
+        else
+          Material(
+            color: AppColors.panel,
+            child: SizedBox(
+              width: 40,
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: _panelButton(s, panel),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 
@@ -1478,8 +1453,15 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
     ];
     return PopupMenuButton<Object>(
       key: const ValueKey('project-menu'),
-      tooltip: 'Project menu',
-      icon: const Icon(Icons.more_horiz, semanticLabel: 'Project menu'),
+      tooltip: 'Project',
+      // Not "…": the tool bar's More has the selected thing's settings.
+      icon: const Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.tune, size: 20),
+          Text('Project', style: TextStyle(fontSize: 11)),
+        ],
+      ),
       onSelected: (v) {
         // The menu closes first, then the sheet or page opens.
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1582,38 +1564,34 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
           builder: (context, _) => Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              IconButton(
-                tooltip: 'Undo',
-                icon: const Icon(Icons.undo, semanticLabel: 'Undo'),
-                onPressed: s.editor.canUndo ? s.editor.undo : null,
-              ),
-              IconButton(
-                tooltip: 'Redo',
-                icon: const Icon(Icons.redo, semanticLabel: 'Redo'),
-                onPressed: s.editor.canRedo ? s.editor.redo : null,
-              ),
+              // (phones have these next to Play)
+              if (!narrow) UndoRedo(session: s),
               // Phones open the history from the More menu.
               if (!narrow)
                 ValueListenableBuilder<bool>(
                   valueListenable: s.showHistory,
-                  builder: (context, shown, _) => IconButton(
+                  builder: (context, shown, _) => _WordButton(
                     key: const ValueKey('history-button'),
-                    tooltip: shown ? 'Hide history' : 'History',
-                    isSelected: shown,
-                    icon: const Icon(Icons.history, semanticLabel: 'History'),
+                    tooltip: shown
+                        ? 'Hide history'
+                        : 'History: every step, and back to any of them',
+                    selected: shown,
+                    icon: Icons.history,
+                    word: 'History',
                     onPressed: () => toggleHistory(context, s),
                   ),
                 ),
               if (!narrow)
                 ValueListenableBuilder<bool>(
                   valueListenable: s.showText,
-                  builder: (context, shown, _) => IconButton(
+                  builder: (context, shown, _) => _WordButton(
                     key: const ValueKey('text-button'),
                     tooltip: shown
                         ? 'Hide the Text window'
                         : 'Text: read and search what is said',
-                    isSelected: shown,
-                    icon: const Icon(Icons.subject, semanticLabel: 'Text'),
+                    selected: shown,
+                    icon: Icons.subject,
+                    word: 'Text',
                     onPressed: () => toggleTextWindow(context, s),
                   ),
                 ),
@@ -1732,6 +1710,84 @@ class _EditorScreenState extends ConsumerState<EditorScreen>
   }
 }
 
+/// Undo and redo.
+class UndoRedo extends StatelessWidget {
+  const UndoRedo({super.key, required this.session, this.density});
+  final EditorSession session;
+  final VisualDensity? density;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: session.editor,
+        builder: (context, _) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              visualDensity: density,
+              tooltip: 'Undo',
+              icon: const Icon(Icons.undo, semanticLabel: 'Undo'),
+              onPressed:
+                  session.editor.canUndo ? session.editor.undo : null,
+            ),
+            IconButton(
+              visualDensity: density,
+              tooltip: 'Redo',
+              icon: const Icon(Icons.redo, semanticLabel: 'Redo'),
+              onPressed:
+                  session.editor.canRedo ? session.editor.redo : null,
+            ),
+          ],
+        ),
+      );
+}
+
+/// A button of the top bar with its word under the picture.
+class _WordButton extends StatelessWidget {
+  const _WordButton({
+    super.key,
+    required this.icon,
+    required this.word,
+    required this.tooltip,
+    required this.selected,
+    required this.onPressed,
+  });
+  final IconData icon;
+  final String word;
+  final String tooltip;
+  final bool selected;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? AppColors.accent : null;
+    return Semantics(
+      button: true,
+      toggled: selected,
+      label: word,
+      onTap: onPressed,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: tooltip,
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 20, color: color),
+                const SizedBox(height: 2),
+                Text(word, style: TextStyle(fontSize: 11, color: color)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The edge of the Text window that is dragged to resize it.
 class _SizeHandle extends StatelessWidget {
   const _SizeHandle({
@@ -1827,16 +1883,29 @@ class _NotSavedBar extends StatelessWidget {
 
 /// Play / pause, the current time and the timeline zoom buttons.
 class TransportBar extends StatelessWidget {
-  const TransportBar({super.key, required this.session, this.onAdd});
+  const TransportBar(
+      {super.key,
+      required this.session,
+      this.onAdd,
+      this.add,
+      this.undo = false});
   final EditorSession session;
 
   /// Phones: opens the Add sheet. Shown only while something is selected
   /// (with nothing selected the tool bar itself starts with Add).
   final VoidCallback? onAdd;
 
+  /// Computers: the Add button, always there.
+  final Widget? add;
+
+  /// Phones: undo and redo next to Play (the top bar has no room for them).
+  final bool undo;
+
   @override
   Widget build(BuildContext context) {
     final playback = session.playback;
+    // A phone's width has to hold all of it.
+    final density = undo ? VisualDensity.compact : null;
     return SizedBox(
       height: 56,
       child: Padding(
@@ -1849,6 +1918,7 @@ class TransportBar extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
+                    visualDensity: density,
                     tooltip: 'Go to start',
                     icon: const Icon(Icons.skip_previous, semanticLabel: 'Go to start'),
                     onPressed:
@@ -1865,21 +1935,27 @@ class TransportBar extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 12),
+            if (undo) UndoRedo(session: session, density: density),
+            if (add != null) ...[const SizedBox(width: 10), add!],
+            SizedBox(width: undo ? 4 : 12),
             Expanded(
               child: ListenableBuilder(
                 listenable: Listenable.merge([playback.position, playback]),
-                builder: (context, _) => Text(
-                  '${formatTime(playback.positionMs)} / '
-                  '${formatTime(playback.durationMs)}',
-                  maxLines: 1,
-                  overflow: TextOverflow.fade,
-                  softWrap: false,
-                  style: const TextStyle(
-                    fontFeatures: [FontFeature.tabularFigures()],
-                    fontSize: 14,
-                  ),
-                ),
+                builder: (context, _) {
+                  final now = formatTime(playback.positionMs);
+                  final all = formatTime(playback.durationMs);
+                  return Text(
+                    '$now / $all',
+                    // On a phone it takes two lines.
+                    maxLines: undo ? 2 : 1,
+                    softWrap: undo,
+                    overflow: TextOverflow.fade,
+                    style: TextStyle(
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      fontSize: undo ? 11.5 : 14,
+                    ),
+                  );
+                },
               ),
             ),
             // Where speech starts (when the sound pictures show any, and
@@ -1893,6 +1969,7 @@ class TransportBar extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           IconButton(
+                    visualDensity: density,
                             key: const ValueKey('previous-speech'),
                             tooltip: shortcutText('Previous speech start (Ctrl+Left)'),
                             icon: const Icon(Icons.keyboard_double_arrow_left,
@@ -1901,6 +1978,7 @@ class TransportBar extends StatelessWidget {
                                 session.goToSpeechStart(forward: false),
                           ),
                           IconButton(
+                    visualDensity: density,
                             key: const ValueKey('next-speech'),
                             tooltip: shortcutText('Next speech start (Ctrl+Right)'),
                             icon: const Icon(Icons.keyboard_double_arrow_right,
@@ -1918,6 +1996,7 @@ class TransportBar extends StatelessWidget {
                 builder: (context, selected, _) => selected == null
                     ? const SizedBox.shrink()
                     : IconButton(
+                    visualDensity: density,
                         key: const ValueKey('transport-add'),
                         tooltip: 'Add',
                         icon: const Icon(Icons.add_circle_outline,
@@ -1931,6 +2010,7 @@ class TransportBar extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
+                    visualDensity: density,
                     tooltip: 'Zoom out',
                     icon: const Icon(Icons.zoom_out, semanticLabel: 'Zoom out'),
                     onPressed: zoom > EditorSession.minZoom
@@ -1938,6 +2018,7 @@ class TransportBar extends StatelessWidget {
                         : null,
                   ),
                   IconButton(
+                    visualDensity: density,
                     tooltip: 'Zoom in',
                     icon: const Icon(Icons.zoom_in, semanticLabel: 'Zoom in'),
                     onPressed: zoom < EditorSession.maxZoom
