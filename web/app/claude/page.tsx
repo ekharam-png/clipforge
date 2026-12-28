@@ -7,7 +7,7 @@ import { CLAUDE_SETUP_URL } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Editing with Claude",
   description:
-    "On Windows and Mac, Claude can edit your ClipForge projects when you describe what you want: what it means, how it works, what it cannot do, and how to connect it.",
+    "On Windows and Mac, Claude can edit your ClipForge videos and photos when you describe what you want: what it means, how it works, what it cannot do, and how to connect it.",
 };
 
 const css = (c: string) => ({ "--c": `var(--c-${c})` }) as React.CSSProperties;
@@ -23,13 +23,19 @@ const ASK = [
   "Export Bread talk for YouTube and as podcast audio, and write chapters from the titles.",
 ];
 
+const ASK_PHOTOS = [
+  "Look at the photos in D:\\Photos\\Mountain trip and give the best ten 5 stars. Tell me why.",
+  "Bring up the shadows and add a little saturation on all photos with 5 stars.",
+  "Save the photos with 5 stars as new pictures and put them into a new video.",
+];
+
 export default function Claude() {
   return (
     <>
       <PageHead eyebrow="Optional · computer only" title="Claude can edit for you">
         <p className="lede">
           Claude is an AI assistant made by Anthropic. On Windows and Mac, ClipForge comes with a small helper that
-          lets Claude work on your projects: you say what you want in plain words, and Claude does the cutting.
+          lets Claude work on your videos and photos: you say what you want in plain words, and Claude does the work.
         </p>
         <p className="small" style={{ marginTop: 12 }}>
           You do not need this to use ClipForge. Claude is a separate product with its own account and terms; ClipForge
@@ -52,7 +58,8 @@ export default function Claude() {
             </li>
             <li style={css("music")}>
               <b>The helper edits</b>
-              The helper changes the same project the app uses. Claude never deletes a project or any of your files.
+              The helper changes the same project the app uses. Claude never deletes a project or any of your files, and
+              never changes an original photo.
             </li>
             <li style={css("title")}>
               <b>You watch</b>
@@ -79,6 +86,12 @@ export default function Claude() {
               ))}
             </div>
           </div>
+          <h3 style={{ marginTop: 22 }}>With photos</h3>
+          {ASK_PHOTOS.map((a) => (
+            <p className="say" key={a}>
+              {a}
+            </p>
+          ))}
           <p className="small">
             Use your own project names. For files that are not in a project yet, give the full location, like{" "}
             <code>C:\Users\me\Videos\clip.mp4</code>.
@@ -86,26 +99,34 @@ export default function Claude() {
         </section>
 
         <section className="band" aria-labelledby="limits">
-          <h2 id="limits">What it cannot do</h2>
-          <div className="grid c3">
+          <h2 id="limits">What it can see, and what it cannot do</h2>
+          <div className="grid c2">
             <div className="card" style={css("caption")}>
-              <h3>It cannot see the picture</h3>
+              <h3>It cannot see your video</h3>
               <p>
-                Claude works from times, pauses and, with voice to text, the words that are said. It cannot tell
+                In a video Claude works from times, pauses and, with voice to text, the words that are said. It cannot tell
                 whether a shot is pretty, who is in it, or whether a cut looks right. You watch; it cuts.
+              </p>
+            </div>
+            <div className="card" style={css("photo")}>
+              <h3>Photos it can look at</h3>
+              <p>
+                Claude gets a small copy of each photo you ask about. It can choose, mark, edit with the sliders and
+                save new pictures, and it can darken a sky or remove a spot. It works only in folders you opened on the
+                Photos page, and does not see the names of people.
               </p>
             </div>
             <div className="card" style={css("video")}>
               <h3>Computer only</h3>
               <p>
-                It needs Windows or a Mac (with an Apple chip, M1 or newer), ClipForge 1.12 or newer, and Claude
-                Desktop or Claude Code. It does not work on the phone.
+                It needs Windows or a Mac (with an Apple chip, M1 or newer), ClipForge 1.12 or newer (for photos: the
+                newest version), and Claude Desktop or Claude Code. It does not work on the phone.
               </p>
             </div>
             <div className="card" style={css("title")}>
               <h3>One at a time</h3>
               <p>
-                Before Claude changes a project, go back to ClipForge&rsquo;s project list. A project that is open in
+                Before Claude changes a video, go back to ClipForge&rsquo;s start page. A video that is open in
                 the app is marked, and Claude will not change it; it tells you to close it first.
               </p>
             </div>
@@ -115,7 +136,8 @@ export default function Claude() {
             <li>Speech recognition makes mistakes, mostly with names and numbers. Read captions before you post.</li>
             <li>
               What you write to Claude and what it reads from a project goes to Anthropic, under Claude&rsquo;s own
-              terms. Your video files stay on your computer. See <Link href="/privacy">Privacy</Link>.
+              terms. So do the small copies of photos it looks at. Your video files and original photos stay on your
+              computer. See <Link href="/privacy">Privacy</Link>.
             </li>
           </ul>
         </section>
@@ -190,7 +212,7 @@ export default function Claude() {
                 </tr>
                 <tr>
                   <td>&quot;… is open in the ClipForge app&quot;</td>
-                  <td>Go back to ClipForge&rsquo;s project list, then tell Claude to try again.</td>
+                  <td>Go back to ClipForge&rsquo;s start page, then tell Claude to try again.</td>
                 </tr>
                 <tr>
                   <td>Claude finds no projects</td>

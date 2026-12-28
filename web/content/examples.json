@@ -1,6 +1,6 @@
 {
   "// how to add an example": "Copy one entry and change it. 'before', 'after' and 'poster' are screenshot names from shots.json. To show a real video add ONE line: \"video\": \"https://…/my-video.mp4\" (anywhere that serves the file over https), or \"video\": \"/media/my-video.mp4\" for a small web-ready file (under 5 MB) saved in web/public/media. See web/README.md.",
-  "notice": "Sample videos are coming. Until then, every picture here is a real screenshot of ClipForge at work on small test clips, which is why the preview shows a plain blue picture instead of somebody's holiday.",
+  "notice": "Sample videos are coming. Until then, every picture here is a real screenshot of ClipForge at work on small test clips, which is why the preview shows a plain blue picture instead of somebody's holiday. The photos are drawn landscapes.",
   "examples": [
     {
       "id": "family-trip",
@@ -18,6 +18,37 @@
       "beforeLabel": "The music runs on after the video",
       "afterLabel": "After Fit music to video",
       "link": { "href": "/walkthrough#family", "label": "The family video recipe" }
+    },
+    {
+      "id": "trip-photos",
+      "title": "A folder of trip photos, down to the good ones",
+      "kind": "Photos (Windows and Mac)",
+      "description": "A folder of photos becomes a handful of good ones with light and color put right, saved as new pictures and put into a video. The originals are not touched.",
+      "done": [
+        "Went through with the arrow keys, and gave stars with 1 to 5",
+        "Show only: the photos with 5 stars",
+        "Shadows up, a little Saturation and Clarity, then copied to the others",
+        "Saved for social media, and put into a new video"
+      ],
+      "before": "photos_edit_before",
+      "after": "photos_edit",
+      "beforeLabel": "As it came from the camera",
+      "afterLabel": "Shadows, Saturation, Clarity and Exposure",
+      "link": { "href": "/walkthrough#photos", "label": "Photos, step by step" }
+    },
+    {
+      "id": "photo-sky",
+      "title": "Only the sky",
+      "kind": "Photos (Windows and Mac)",
+      "description": "The land is right, the sky is too bright. ClipForge finds the sky, and the sliders change nothing else.",
+      "done": [
+        "Parts, then Sky",
+        "Checked the red area, and painted what was missing",
+        "Exposure down for the sky only"
+      ],
+      "after": "photos_sky",
+      "afterLabel": "The sky in red, with sliders of its own",
+      "link": { "href": "/help/photos-parts", "label": "Only a part of the picture" }
     },
     {
       "id": "podcast",

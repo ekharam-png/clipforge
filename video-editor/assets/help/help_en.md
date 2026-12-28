@@ -1837,7 +1837,7 @@ related: photos-save, photos-edit, photos
 2. Choose **More** > **Put in a video…** at the bottom.
 3. Choose **A new video** and its shape, or one of your videos, and press **Put in the video**.
 
-ClipForge makes copies with your edits in the folder of the video and opens it: the photos are at the end, 3 seconds each. Music, titles, transitions and moving photos around work as always. Your originals stay as they are. If you change the edits of a photo later, put it in again: the copy in the video does not follow.
+ClipForge makes copies with your edits in the folder of the video and opens it: the photos are at the end, 3 seconds each. Music, titles, transitions and moving photos around work as always. Your originals stay as they are. To change a photo there later, press **Edit in Photos** (see Photos: choosing the best pictures).
 
 ## The look of a photo on a video
 
@@ -1845,7 +1845,7 @@ ClipForge makes copies with your edits in the folder of the video and opens it: 
 2. Open the video, select a clip and open **Look**.
 3. Press **Like photo** with the name of the photo.
 
-ClipForge sets brightness, contrast, saturation and warmth so that the clip changes as the photo did. That comes close, but not exactly: a video clip has no sliders for only the shadows or only the bright parts. You can move the sliders afterwards, or give the look to every clip with **Apply to all clips**. Photos you put in from the Photos page have their edits already and stay as they are.
+ClipForge sets **Exposure**, **Contrast**, **Temperature** and **Saturation** so that the clip changes as the photo did. That comes close, but not exactly: a video clip has no sliders for only the shadows or only the bright parts. You can move the sliders afterwards, or give the look to every clip with **Apply to all clips**. Photos you put in from the Photos page have their edits already and stay as they are.
 
 === photos-claude
 title: Photos: let Claude look and edit

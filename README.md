@@ -1,6 +1,7 @@
 # ClipForge
 
-A free, simple video editor for Windows, Mac and Android. Made for family
+Edit your photos and videos on your own computer: free and simple. Videos on
+Windows, Mac and Android, photos on Windows and Mac. Made for family
 videos, podcast clips and sport clips.
 
 ![The ClipForge editor](video-editor/docs/screenshots/editor_desktop.png)
@@ -70,7 +71,7 @@ first steps, updates and what is new. All versions are on the
 From version 1.12 on the app updates itself: it shows "Version … is
 available" on the start page and installs the new version when you press
 **Update**. For that check it reads one small file from the release page,
-at most once a day (it can be switched off in the Help menu); nothing about
+at most once a day (it can be switched off in Settings); nothing about
 you or your videos is sent.
 
 ClipForge is a beta, made for personal use, and comes with no warranty.

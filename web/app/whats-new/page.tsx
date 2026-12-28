@@ -15,7 +15,7 @@ export default function WhatsNew() {
       <PageHead eyebrow="What's new" title="What's new in ClipForge">
         <p className="lede">
           Newest first. The version you have is in <b>Help</b> &gt; <b>About ClipForge</b>, and at the bottom of the
-          project list. From version 1.12 on the app <Link href="/help/updates">updates itself</Link>.
+          start page. From version 1.12 on the app <Link href="/help/updates">updates itself</Link>.
         </p>
       </PageHead>
       <div className="wrap">

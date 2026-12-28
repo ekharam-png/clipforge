@@ -6,7 +6,7 @@ import { examples, shots } from "@/lib/content";
 
 export const metadata: Metadata = {
   title: "Examples",
-  description: "What people make with ClipForge: a family video, a podcast, a sport highlight and a vertical short.",
+  description: "What people make with ClipForge: a family video, the photos of a trip, a podcast, a sport highlight and a vertical short.",
 };
 
 // The whole gallery comes from content/examples.json. See web/README.md for
@@ -17,7 +17,7 @@ export default function Examples() {
   return (
     <>
       <PageHead eyebrow="Examples" title="What you can make">
-        <p className="lede">Four everyday videos, and what was done to make each one.</p>
+        <p className="lede">Everyday videos and photos, and what was done to make each one.</p>
       </PageHead>
       <div className="wrap">
         <section className="band" aria-label="Examples">

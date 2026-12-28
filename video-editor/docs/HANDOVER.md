@@ -2565,6 +2565,14 @@ an order, see the end of this section.
   not get a size by accident. After that the last choice is there.
 - The part bar has two rows where the side panel leaves it under 1240 px.
 
+### Pictures for the website
+
+`tool/make_tour_photos.py build/site-shoot` draws twelve landscapes, and
+`integration_test/photos_pictures_test.dart` takes the `photos_*` pictures
+of the real Photos page with them. The others come from
+`flutter test --dart-define=SCREENSHOTS=true`. The texts of all of them are in
+`web/content/shots.json`; the link picture is made of `photos_in_video.png`.
+
 ### Release day, in this order (needs the owner's yes)
 
 1. Version number, CHANGELOG ("Next version" gets it), merge into main.
