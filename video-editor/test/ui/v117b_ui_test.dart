@@ -37,7 +37,7 @@ import 'package:material_ui/material_ui.dart';
 import 'fakes.dart';
 import 'sound_waves_test.dart' show fakesFor, key, session, talk, WaveFakes;
 
-const desk = Size(1400, 900);
+const desk = Size(1400, 1100);
 
 /// The two-speaker talk of the sound tests, with captions to read.
 Project talkWithCaptions() => talk().copyWith(titles: [
@@ -122,6 +122,7 @@ void main() {
             await tester.tap(key('text-button'));
             await tester.pumpAndSettle();
           }
+          await tester.pump(const Duration(milliseconds: 700));
           // (Another sentence each time: twice the same one quickly is
           // a double-click, which opens the sentence to edit.)
           await tapInTextWindow(

@@ -371,7 +371,7 @@ class UpdateController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Once per run, when the project list is up: tidy up after an earlier
+  /// Once per run, when the start page is up: tidy up after an earlier
   /// update, then the automatic check (at most once a day, not when
   /// switched off, never for builds made on someone's own computer).
   Future<void> onAppStart() async {

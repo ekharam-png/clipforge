@@ -4,6 +4,7 @@ import '../../core/photos/photo_filter.dart';
 import '../../core/photos/photo_library.dart';
 import '../../core/photos/photo_scan.dart';
 import '../app_menu.dart' show shortcutText;
+import '../editor/panel_sections.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'photo_edit_panel.dart' show copyEdits, pasteEdits;
@@ -43,28 +44,41 @@ class PhotoMarkBar extends StatelessWidget {
     final rejected = marks.isNotEmpty && marks.every((m) => m.rejected);
     return Container(
       width: double.infinity,
-      color: AppColors.panel,
+      decoration: const BoxDecoration(
+          color: AppColors.panel,
+          border: Border(top: BorderSide(color: AppColors.outline))),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: Material(
         type: MaterialType.transparency,
         child: Wrap(
-          spacing: 14,
+          spacing: 6,
           runSpacing: 4,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             // Always as wide, so that the buttons stay where they are.
             SizedBox(
-              width: 150,
-              child: Text(
-                key: const ValueKey('photo-targets'),
-                none
-                    ? 'No photo selected'
-                    : on.length == 1
-                        ? on.single.title
-                        : '${photoCount(on.length)} selected',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: AppColors.textDim),
+              width: 126,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(on.length > 1 ? 'Mark these photos' : 'Mark this photo',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleSmall),
+                  Text(
+                    key: const ValueKey('photo-targets'),
+                    none
+                        ? 'No photo selected'
+                        : on.length == 1
+                            ? on.single.title
+                            : '${photoCount(on.length)} selected',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        color: AppColors.textDim, fontSize: 12),
+                  ),
+                ],
               ),
             ),
             Row(mainAxisSize: MainAxisSize.min, children: [
@@ -94,6 +108,7 @@ class PhotoMarkBar extends StatelessWidget {
             ]),
             TextButton.icon(
               key: const ValueKey('mark-reject'),
+              style: markButton,
               onPressed: none ? null : () => setRejected(s, !rejected),
               icon: Icon(Icons.close,
                   size: 20, color: rejected ? AppColors.danger : null),
@@ -103,13 +118,36 @@ class PhotoMarkBar extends StatelessWidget {
             _TagMenu(session: s, album: true),
             TextButton.icon(
               key: const ValueKey('mark-keywords'),
+              style: markButton,
               onPressed: none ? null : () => showKeywords(context, s),
               icon: const Icon(Icons.sell_outlined, size: 18),
               label: const Text('Keywords…'),
             ),
-            _EditsMenu(
-                session: s, onEdit: onEdit, onSave: onSave, onVideo: onVideo,
-                onHdr: onHdr, onSay: onSay),
+            // Over a large picture Edit is at the top, and while editing
+            // Save is under the sliders.
+            if (s.view == PhotoView.grid)
+              FilledButton.tonalIcon(
+                key: const ValueKey('mark-edit'),
+                style: _button,
+                onPressed: s.current == null || !s.canShow(s.current!)
+                    ? null
+                    : onEdit,
+                icon: const Icon(Icons.tune, size: 18),
+                label: const Text('Edit (E)'),
+              ),
+            if (s.view != PhotoView.edit)
+              Tooltip(
+                message: shortcutText('Save as new JPEG… (Ctrl+S)'),
+                child: FilledButton.tonalIcon(
+                  key: const ValueKey('mark-save'),
+                  style: _button,
+                  onPressed: on.any(s.canSave) ? onSave : null,
+                  icon: const Icon(Icons.save_alt, size: 18),
+                  label: const Text('Save…'),
+                ),
+              ),
+            _MoreMenu(
+                session: s, onVideo: onVideo, onHdr: onHdr, onSay: onSay),
             ...trailing,
           ],
         ),
@@ -118,17 +156,23 @@ class PhotoMarkBar extends StatelessWidget {
   }
 }
 
-/// What can be done with the edits of the selected photos.
-class _EditsMenu extends StatelessWidget {
-  const _EditsMenu(
+/// The buttons of the row that marks stand close, to fit in one row.
+final markButton = TextButton.styleFrom(
+    visualDensity: VisualDensity.compact,
+    padding: const EdgeInsets.symmetric(horizontal: 8));
+final _button = FilledButton.styleFrom(
+    visualDensity: VisualDensity.compact,
+    padding: const EdgeInsets.symmetric(horizontal: 14));
+
+/// What else can be done with the selected photos.
+class _MoreMenu extends StatelessWidget {
+  const _MoreMenu(
       {required this.session,
-      required this.onEdit,
-      required this.onSave,
       required this.onVideo,
       required this.onHdr,
       required this.onSay});
   final PhotoSession session;
-  final VoidCallback onEdit, onSave, onVideo, onHdr;
+  final VoidCallback onVideo, onHdr;
   final ValueChanged<String> onSay;
 
   @override
@@ -152,9 +196,12 @@ class _EditsMenu extends StatelessWidget {
         );
     return MenuAnchor(
       menuChildren: [
-        if (s.view != PhotoView.edit)
-          item('open', Icons.tune, 'Edit', 'E',
-              current == null || !s.canShow(current) ? null : onEdit),
+        item('video', Icons.movie_outlined, 'Put in a video…', null,
+            on.any(s.canSave) ? onVideo : null),
+        item('hdr', Icons.hdr_on_outlined,
+            on.length < 2 ? 'HDR from several photos…' : 'HDR from ${photoCount(on.length)}…',
+            null, on.length < 2 ? null : onHdr),
+        const Divider(height: 9),
         item(
             'copy',
             Icons.copy,
@@ -173,21 +220,18 @@ class _EditsMenu extends StatelessWidget {
             s.copied == null ? null : () => pasteEdits(s, onSay, crop: true)),
         item('remove', Icons.layers_clear_outlined, 'Remove the edits$some',
             null, edited ? s.removeEdits : null),
-        item('save', Icons.save_alt, 'Save as new JPEG…', 'Ctrl+S',
-            on.any(s.canSave) ? onSave : null),
-        item('video', Icons.movie_outlined, 'Put in a video…', null,
-            on.any(s.canSave) ? onVideo : null),
-        item('hdr', Icons.hdr_on_outlined,
-            on.length < 2 ? 'HDR from several photos…' : 'HDR from ${photoCount(on.length)}…',
-            null, on.length < 2 ? null : onHdr),
       ],
-      builder: (context, menu, _) => TextButton.icon(
-        key: const ValueKey('mark-edits'),
-        onPressed: on.isEmpty
-            ? null
-            : () => menu.isOpen ? menu.close() : menu.open(),
-        icon: const Icon(Icons.tune, size: 18),
-        label: const Text('Edits'),
+      builder: (context, menu, _) => Tooltip(
+        message: 'Put in a video, HDR, copy and paste the edits',
+        child: TextButton.icon(
+          key: const ValueKey('mark-more'),
+              style: markButton,
+          onPressed: on.isEmpty
+              ? null
+              : () => menu.isOpen ? menu.close() : menu.open(),
+          icon: const Icon(Icons.more_horiz, size: 18),
+          label: const Text('More'),
+        ),
       ),
     );
   }
@@ -222,6 +266,23 @@ class ColorDot extends StatelessWidget {
           border: Border.all(
               width: 3, color: on ? Colors.white : AppColors.panel),
         ),
+      );
+}
+
+/// A color in the row that filters.
+class _ColorSquare extends StatelessWidget {
+  const _ColorSquare(this.color, {required this.on});
+  final PhotoColor color;
+  final bool on;
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 16,
+        height: 16,
+        decoration: BoxDecoration(
+            color: kPhotoColors[color],
+            borderRadius: BorderRadius.circular(3),
+            border: on ? Border.all(width: 2, color: Colors.white) : null),
+        child: on ? const Icon(Icons.check, size: 12, color: Colors.black) : null,
       );
 }
 
@@ -283,6 +344,7 @@ class _TagMenu extends StatelessWidget {
       ],
       builder: (context, menu, _) => TextButton.icon(
         key: ValueKey('mark-${what}s'),
+              style: markButton,
         onPressed: on.isEmpty
             ? null
             : () => menu.isOpen ? menu.close() : menu.open(),
@@ -454,15 +516,33 @@ class PhotoFilterBar extends StatelessWidget {
         tags.where((t) => t.id == id).firstOrNull?.name ?? '?';
     Widget chosen(String text, PhotoFilter without) => InputChip(
         label: Text(text), onDeleted: () => s.setFilter(without));
+    Widget box(List<Widget> children) => Container(
+          height: 32,
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          decoration: BoxDecoration(
+              border: Border.all(color: AppColors.outline),
+              borderRadius: BorderRadius.circular(8)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: children),
+        );
+    // Looks different from the bar that marks: boxes with a thin line, blue
+    // where something is chosen, squares for the colors.
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
       child: Wrap(
-        spacing: 14,
+        spacing: 8,
         runSpacing: 6,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          const Text('Show', style: TextStyle(color: AppColors.textDim)),
           Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.filter_alt_outlined,
+                size: 18,
+                color: f.isEmpty ? AppColors.textDim : AppColors.accent),
+            const SizedBox(width: 4),
+            Text('Show only',
+                style: TextStyle(
+                    color: f.isEmpty ? AppColors.textDim : AppColors.accent)),
+          ]),
+          box([
             for (var i = 1; i <= 5; i++)
               _Small(
                 key: ValueKey('filter-star-$i'),
@@ -470,44 +550,48 @@ class PhotoFilterBar extends StatelessWidget {
                 onTap: () => s.setFilter(f.copyWith(
                     minStars: f.minStars == i ? 0 : i, unrated: false)),
                 child: Icon(i <= f.minStars ? Icons.star : Icons.star_border,
-                    size: 20,
-                    color: i <= f.minStars ? kStarColor : AppColors.textDim),
+                    size: 16,
+                    color:
+                        i <= f.minStars ? AppColors.accent : AppColors.textDim),
               ),
-            const SizedBox(width: 4),
-            FilterChip(
-              key: const ValueKey('filter-unrated'),
-              label: const Text('No stars'),
-              selected: f.unrated,
-              onSelected: (v) =>
-                  s.setFilter(f.copyWith(unrated: v, minStars: 0)),
-            ),
+            const Text('or more ',
+                style: TextStyle(color: AppColors.textDim, fontSize: 12)),
           ]),
-          Row(mainAxisSize: MainAxisSize.min, children: [
+          FilterChip(
+            key: const ValueKey('filter-unrated'),
+            labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+            label: const Text('No stars'),
+            selected: f.unrated,
+            onSelected: (v) =>
+                s.setFilter(f.copyWith(unrated: v, minStars: 0)),
+          ),
+          box([
             for (final c in PhotoColor.values)
               _Small(
                 key: ValueKey('filter-color-${c.name}'),
                 tip: 'Only ${c.name}',
                 onTap: () => s.setFilter(f.copyWith(colors: _flip(f.colors, c))),
-                child: ColorDot(c, on: f.colors.contains(c)),
+                child: _ColorSquare(c, on: f.colors.contains(c)),
               ),
           ]),
-          DropdownButtonHideUnderline(
+          box([const SizedBox(width: 4), DropdownButtonHideUnderline(
             child: DropdownButton<RejectFilter>(
               key: const ValueKey('filter-rejected'),
               value: f.rejected,
+              style: Theme.of(context).textTheme.labelLarge,
               isDense: true,
               focusColor: Colors.transparent,
               items: const [
                 DropdownMenuItem(
-                    value: RejectFilter.all, child: Text('With rejected')),
+                    value: RejectFilter.all, child: Text('Rejected: shown')),
                 DropdownMenuItem(
-                    value: RejectFilter.hide, child: Text('Without rejected')),
+                    value: RejectFilter.hide, child: Text('Rejected: hidden')),
                 DropdownMenuItem(
-                    value: RejectFilter.only, child: Text('Only rejected')),
+                    value: RejectFilter.only, child: Text('Rejected: only these')),
               ],
               onChanged: (v) => s.setFilter(f.copyWith(rejected: v)),
             ),
-          ),
+          )]),
           for (final (v, name) in const [
             (PhotoFiles.rawAndJpeg, 'RAW+JPEG'),
             (PhotoFiles.rawOnly, 'RAW alone'),
@@ -515,6 +599,7 @@ class PhotoFilterBar extends StatelessWidget {
           ])
             FilterChip(
               key: ValueKey('filter-files-${v.name}'),
+              labelPadding: const EdgeInsets.symmetric(horizontal: 2),
               label: Text(name),
               selected: f.files.contains(v),
               onSelected: (_) => s.setFilter(f.copyWith(files: _flip(f.files, v))),
@@ -600,93 +685,121 @@ class PhotoSidebar extends StatelessWidget {
               },
             ),
         ]);
+    Widget part(String id, String title, List<Widget> children,
+            {bool on = false, Widget? action}) =>
+        PanelSection(
+          id: 'photos.$id',
+          title: title,
+          side: 8,
+          changed: on,
+          changedTip: 'Only some photos are shown because of this list',
+          action: action,
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children),
+        );
+    Widget add(String tip, VoidCallback run) => IconButton(
+        tooltip: tip,
+        visualDensity: VisualDensity.compact,
+        icon: Icon(Icons.add, size: 18, semanticLabel: tip),
+        onPressed: run);
     return Material(
       color: AppColors.panel,
       child: Column(children: [
         Expanded(child: ListView(
         padding: const EdgeInsets.fromLTRB(8, 4, 8, 16),
         children: [
-          const _Heading('Folders'),
-          if (m.folders.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(8),
-              child: Text('Folders you open are listed here.',
-                  style: TextStyle(color: AppColors.textDim, fontSize: 12)),
-            ),
-          for (final folder in m.folders)
-            _Line(
-              key: ValueKey('folder ${folder.path}'),
-              icon: s.lostFolders.contains(folder.path)
-                  ? Icons.folder_off_outlined
-                  : Icons.folder_outlined,
-              text: folderName(folder.path),
-              tip: folder.path,
-              detail: s.lostFolders.contains(folder.path)
-                  ? 'Not there. Where is it now?'
-                  : null,
-              on: folderKey(folder.path) == open,
-              onTap: () => s.lostFolders.contains(folder.path)
-                  ? onFind(folder)
-                  : onOpen(folder),
-              menu: {
-                'It moved: show me where…': () => onFind(folder),
-                'Take off this list (the marks stay)': () =>
-                    m.forgetFolder(folder.path),
-              },
-            ),
-          _Heading('Albums',
-              tip: 'New album', onAdd: () => newTag(context, s, album: true)),
-          if (m.albums.isEmpty)
-            const Padding(
-              padding: EdgeInsets.fromLTRB(8, 0, 8, 4),
-              child: Text('None yet. A photo can be in several.',
-                  style: TextStyle(color: AppColors.textDim, fontSize: 12)),
-            ),
-          tags(m.albums, album: true),
-          _Heading('People',
-              tip: 'Find faces and name them',
-              icon: Icons.face_outlined,
-              onAdd: () => showPeople(context, s)),
-          if (m.people.isEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(
-                  key: const ValueKey('photos-people'),
-                  onPressed: () => showPeople(context, s),
-                  child: const Text('Find faces…'),
-                ),
+          part('folders', 'Folders', [
+            if (m.folders.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(8),
+                child: Text('Folders you open are listed here.',
+                    style: TextStyle(color: AppColors.textDim, fontSize: 12)),
               ),
-            ),
-          for (final t in m.people)
-            _Line(
-              key: ValueKey('person ${t.name}'),
-              icon: Icons.person_outline,
-              text: t.name,
-              count: count[t.id] ?? 0,
-              on: f.people.contains(t.id),
-              onTap: () =>
-                  s.setFilter(f.copyWith(people: _flip(f.people, t.id))),
-              menu: {
-                'Show the faces…': () => showPeople(context, s, person: t.id),
-                'Rename…': () => renamePerson(context, s, t),
-                'Delete the person': () => deletePerson(s, t.id),
-              },
-            ),
-          _Heading('Labels',
-              tip: 'New label', onAdd: () => newTag(context, s, album: false)),
-          tags(m.labels, album: false),
-          if (m.keywords.isNotEmpty) const _Heading('Keywords'),
-          for (final k in m.keywords)
-            _Line(
-              key: ValueKey('keyword $k'),
-              icon: Icons.sell_outlined,
-              text: k,
-              count: count['keyword $k'] ?? 0,
-              on: f.keywords.contains(k),
-              onTap: () => s.setFilter(f.copyWith(keywords: _flip(f.keywords, k))),
-            ),
+            for (final folder in m.folders)
+              _Line(
+                key: ValueKey('folder ${folder.path}'),
+                icon: s.lostFolders.contains(folder.path)
+                    ? Icons.folder_off_outlined
+                    : Icons.folder_outlined,
+                text: folderName(folder.path),
+                tip: folder.path,
+                detail: s.lostFolders.contains(folder.path)
+                    ? 'Not there. Where is it now?'
+                    : null,
+                on: folderKey(folder.path) == open,
+                onTap: () => s.lostFolders.contains(folder.path)
+                    ? onFind(folder)
+                    : onOpen(folder),
+                menu: {
+                  'It moved: show me where…': () => onFind(folder),
+                  'Take off this list (the marks stay)': () =>
+                      m.forgetFolder(folder.path),
+                },
+              ),
+          ]),
+          part('albums', 'Albums', on: f.albums.isNotEmpty,
+              action: add('New album', () => newTag(context, s, album: true)), [
+            if (m.albums.isEmpty)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(8, 0, 8, 4),
+                child: Text('None yet. A photo can be in several.',
+                    style: TextStyle(color: AppColors.textDim, fontSize: 12)),
+              ),
+            tags(m.albums, album: true),
+          ]),
+          part('people', 'People', on: f.people.isNotEmpty,
+              action: Tooltip(
+                message: 'Find faces and name them',
+                child: TextButton.icon(
+                  key: const ValueKey('photos-people'),
+                  style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 6)),
+                  onPressed: () => showPeople(context, s),
+                  icon: const Icon(Icons.face_outlined, size: 18),
+                  label: const Text('Find faces',
+                      maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+              ), [
+            if (m.people.isEmpty)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(8, 0, 8, 4),
+                child: Text('Nobody has a name yet.',
+                    style: TextStyle(color: AppColors.textDim, fontSize: 12)),
+              ),
+            for (final t in m.people)
+              _Line(
+                key: ValueKey('person ${t.name}'),
+                icon: Icons.person_outline,
+                text: t.name,
+                count: count[t.id] ?? 0,
+                on: f.people.contains(t.id),
+                onTap: () =>
+                    s.setFilter(f.copyWith(people: _flip(f.people, t.id))),
+                menu: {
+                  'Show the faces…': () => showPeople(context, s, person: t.id),
+                  'Rename…': () => renamePerson(context, s, t),
+                  'Delete the person': () => deletePerson(s, t.id),
+                },
+              ),
+          ]),
+          part('labels', 'Labels', on: f.labels.isNotEmpty,
+              action: add('New label', () => newTag(context, s, album: false)),
+              [tags(m.labels, album: false)]),
+          if (m.keywords.isNotEmpty)
+            part('keywords', 'Keywords',
+                on: f.keywords.isNotEmpty, [
+            for (final k in m.keywords)
+              _Line(
+                key: ValueKey('keyword $k'),
+                icon: Icons.sell_outlined,
+                text: k,
+                count: count['keyword $k'] ?? 0,
+                on: f.keywords.contains(k),
+                onTap: () => s.setFilter(f.copyWith(keywords: _flip(f.keywords, k))),
+              ),
+          ]),
         ],
         )),
         if (rejected > 0)
@@ -733,28 +846,6 @@ void sayInPhotos(BuildContext context, String text) =>
 String folderName(String path) {
   final parts = path.split(RegExp(r'[\\/]')).where((s) => s.isNotEmpty);
   return parts.isEmpty ? path : parts.last;
-}
-
-class _Heading extends StatelessWidget {
-  const _Heading(this.text, {this.tip, this.onAdd, this.icon = Icons.add});
-  final IconData icon;
-  final String text;
-  final String? tip;
-  final VoidCallback? onAdd;
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        height: 40,
-        child: Row(children: [
-          const SizedBox(width: 8),
-          Expanded(
-              child: Text(text, style: Theme.of(context).textTheme.titleSmall)),
-          if (onAdd != null)
-            IconButton(
-                tooltip: tip,
-                icon: Icon(icon, size: 18, semanticLabel: tip),
-                onPressed: onAdd),
-        ]),
-      );
 }
 
 class _Line extends StatelessWidget {

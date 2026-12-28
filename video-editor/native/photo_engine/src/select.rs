@@ -8,6 +8,8 @@ use std::collections::VecDeque;
 use lightcraft_color::perceptual::oklab_from_2020;
 use lightcraft_raster::Rgb32f;
 
+use crate::faces::{Head, heads};
+
 /// The long side the photo is looked at in. The edge follows the photo's own
 /// pixels again when the selection is drawn.
 const LONG: usize = 384;
@@ -31,26 +33,162 @@ pub enum What {
 /// (above 0: selected); None: nothing was found.
 pub fn select(src: &Rgb32f, what: What, side: usize) -> Option<Vec<f32>> {
     let (w, h, px) = small(src)?;
-    Some(grid(&cells(&px, w, h, what)?, w, h, side))
+    let people = match what {
+        What::Inside(_) => heads(src),
+        _ => Vec::new(),
+    };
+    let found = cells(&px, w, h, what, &people)?;
+    let mut sure = soft(&found, w, h);
+    if what == What::Sky {
+        between_twigs(src, &px, &found, &mut sure, w, h);
+    }
+    Some(grid(&sure, w, h, side))
 }
 
-fn cells(px: &[V3], w: usize, h: usize, what: What) -> Option<Vec<bool>> {
+/// The bits of sky in the crown of a tree, too small to be found on their
+/// own: left out, they shine when the sky is made darker. A cell that is
+/// part twig and part sky gets a doubtful value; there the drawing goes by
+/// the photo's own pixels.
+fn between_twigs(src: &Rgb32f, px: &[V3], sky: &[bool], sure: &mut [f32], w: usize, h: usize) {
+    const REACH: u8 = 20;
+    // The color of the sky nearest to each cell close to it (not of its
+    // very edge, which is part tree already).
+    let light = px.iter().zip(sky).filter(|(_, s)| **s).fold((0f32, 0f32), |(s, n), (c, _)| (s + c[0], n + 1.0));
+    let light = light.0 / light.1.max(1.0) - 10.0;
+    let inner = |i: usize| {
+        let (x, y) = (i % w, i / w);
+        (y.saturating_sub(2)..(y + 3).min(h)).all(|y| sky[y * w + x.saturating_sub(2)..y * w + (x + 3).min(w)].iter().all(|v| *v))
+    };
+    let mut near: Vec<Option<V3>> = (0..w * h).map(|i| (sky[i] && px[i][0] > light && inner(i)).then(|| px[i])).collect();
+    let mut queue: VecDeque<(usize, u8)> = (0..w * h).filter(|i| near[*i].is_some()).map(|i| (i, 0)).collect();
+    while let Some((i, far)) = queue.pop_front() {
+        let (x, y) = (i % w, i / w);
+        for (nx, ny) in [(x.wrapping_sub(1), y), (x + 1, y), (x, y + 1), (x, y.wrapping_sub(1))] {
+            if far < REACH && nx < w && ny < h && near[ny * w + nx].is_none() {
+                near[ny * w + nx] = near[i];
+                queue.push_back((ny * w + nx, far + 1));
+            }
+        }
+    }
+    // How much of each cell is sky, by the photo's own pixels. (What is
+    // yellower is a bright meadow or a leaf.)
+    let share = |i: usize, sky: V3| {
+        let (mut yes, mut all) = (0f32, 0f32);
+        let (x, y) = (i % w, i / w);
+        for yy in y * src.height / h..((y + 1) * src.height / h).max(y * src.height / h + 1) {
+            for xx in x * src.width / w..((x + 1) * src.width / w).max(x * src.width / w + 1) {
+                let c = look(src.data[yy * src.width + xx].map(|v| v.clamp(0.0, 1.0)));
+                let up = (c[0] - sky[0]).max(0.0);
+                // (lower down the sky is paler)
+                yes += f32::from(dist2(c, sky) - up * up * 0.75 < 1000.0 && c[2] - sky[2] < 9.0);
+                all += 1.0;
+            }
+        }
+        yes / all
+    };
+    let like: Vec<f32> = (0..w * h)
+        .map(|i| match near[i] {
+            Some(c) if !sky[i] => match share(i, c) {
+                s if s > 0.06 => (24.0 * (s - 0.35)).max(-2.0),
+                _ => -12.0,
+            },
+            _ => -12.0,
+        })
+        .collect();
+    // (a white wall or a snowy mountain is no gap between twigs)
+    let gap: Vec<bool> = like.iter().map(|v| *v > 0.0).collect();
+    let (of, size, _) = pieces(&gap, w, h);
+    for i in 0..w * h {
+        if !gap[i] || size[of[i]] < w * h / 700 {
+            sure[i] = sure[i].max(like[i]);
+        }
+    }
+}
+
+/// How far each cell is from the middle of the head (below 0.3: certainly
+/// part of it; 0.9: about where the hair ends), and from the body under it.
+fn from_head(head: &Head, w: usize, h: usize) -> Vec<[f32; 2]> {
+    let (fw, fh) = (w as f32, h as f32);
+    let [l, t, r, b] = head.face;
+    let (cx, cy, wide, tall) = ((l + r) / 2.0 * fw, (t + b) / 2.0 * fh, (r - l) * fw, (b - t) * fh);
+    let up = (head.up[0] * fw, head.up[1] * fh);
+    let long = up.0.hypot(up.1).max(1e-3);
+    let up = (up.0 / long, up.1 / long);
+    (0..w * h)
+        .map(|i| {
+            let (x, y) = ((i % w) as f32 + 0.5 - cx, (i / w) as f32 + 0.5 - cy);
+            // Along the head and across it, in faces.
+            let (a, s) = ((x * up.0 + y * up.1) / tall, (x * up.1 - y * up.0) / wide);
+            // From the chin to where the hair starts, a little inside.
+            let face = ((a - 0.1) / 0.58).hypot(s / 0.47);
+            if face < 1.0 {
+                return [face * 0.29, 9.0];
+            }
+            let hair = 0.9 * ((a - 0.12) / 0.66).hypot(s / 0.72);
+            let down = -a - 0.45;
+            let body = if down > 0.0 { (0.8 * s.abs() / (0.45 + down.min(1.0))).max(0.75) } else { 9.0 };
+            [hair.max(0.3), body]
+        })
+        .collect()
+}
+
+fn cells(px: &[V3], w: usize, h: usize, what: What, people: &[Head]) -> Option<Vec<bool>> {
     let n = w * h;
     let label = |f: &dyn Fn(usize, usize) -> bool| (0..n).map(|i| f(i % w, i / w)).collect::<Vec<bool>>();
+    // What was boxed is most likely in the middle of the box.
+    let mut middle = Vec::new();
+    let mut person = false;
     let (mut fg, may) = match what {
         What::Inside([l, t, r, b]) => {
             let (l, r) = (l.min(r) * w as f64, l.max(r) * w as f64);
             let (t, b) = (t.min(b) * h as f64, t.max(b) * h as f64);
-            let inside = label(&|x, y| {
+            let mut inside = label(&|x, y| {
                 let (x, y) = (x as f64 + 0.5, y as f64 + 0.5);
                 x >= l && x <= r && y >= t && y <= b
             });
             let count = inside.iter().filter(|v| **v).count();
             // A box around nothing, or around everything, says nothing.
-            if count < 16 || count + 16 > n {
+            if count < 16 || (count + 16 > n && people.is_empty()) {
                 return None;
             }
-            (inside.clone(), inside)
+            let (cx, cy, rx, ry) = ((l + r) / 2.0, (t + b) / 2.0, (r - l) / 2.0, (b - t) / 2.0);
+            middle = (0..n)
+                .map(|i| {
+                    let (x, y) = ((i % w) as f64 + 0.5 - cx, (i / w) as f64 + 0.5 - cy);
+                    (x / rx).hypot(y / ry) as f32
+                })
+                .collect();
+            // A person is known by the face, wherever it is in the box.
+            let mut large = false;
+            let mut near = vec![9f32; n];
+            for p in people {
+                let (x, y) = ((p.face[0] + p.face[2]) / 2.0 * w as f32, (p.face[1] + p.face[3]) / 2.0 * h as f32);
+                if (x as f64) < l || (x as f64) > r || (y as f64) < t || (y as f64) > b {
+                    continue;
+                }
+                large |= (p.face[3] - p.face[1]) as f64 * h as f64 > (b - t) * 0.12;
+                for (i, [head, body]) in from_head(p, w, h).into_iter().enumerate() {
+                    near[i] = near[i].min(head).min(body);
+                    // (a box drawn too small still gets the whole head)
+                    inside[i] |= head < 1.2;
+                }
+            }
+            if large {
+                person = true;
+                middle = near;
+                // (nobody means to leave out a thin strip at the edge)
+                let near = |v: f64, edge: usize| (v - edge as f64).abs() < edge.max(w.min(h)) as f64 * 0.04;
+                let (l, r) = (if near(l, 0) { 0.0 } else { l }, if near(r, w) { w as f64 } else { r });
+                let (t, b) = (if near(t, 0) { 0.0 } else { t }, if near(b, h) { h as f64 } else { b });
+                for (i, v) in inside.iter_mut().enumerate() {
+                    let (x, y) = ((i % w) as f64 + 0.5, (i / w) as f64 + 0.5);
+                    *v |= x >= l && x <= r && y >= t && y <= b;
+                }
+            } else {
+                middle.iter_mut().zip(near).for_each(|(m, d)| *m = m.min(d));
+            }
+            // (its corners show what is behind it)
+            (middle.iter().map(|m| *m < 0.8).collect(), inside)
         }
         What::Sky => {
             let sky = sky_seed(px, w, h)?;
@@ -63,24 +201,34 @@ fn cells(px: &[V3], w: usize, h: usize, what: What) -> Option<Vec<bool>> {
     let edges = Edges::new(px, w, h);
     for round in 0..5 {
         let (front, back) = (Mix::fit(px, &fg)?, Mix::fit(px, &fg.iter().map(|v| !v).collect::<Vec<_>>())?);
+        // (less with every round: by then its colors are known)
+        let hold = 20.0 * 0.65f32.powi(round);
         let mut next = edges.cut(|i| {
             if !may[i] {
                 return (0.0, 1e6);
             }
             let (f, b) = (front.cost(px[i]), back.cost(px[i]));
             // (what it costs to call it background, and to call it selected)
-            (b, if sky { f + low(i / w, h) } else { f })
+            match middle.get(i) {
+                Some(m) if *m < 0.3 => (1e6, 0.0),
+                // (above and beside a head is mostly what is behind it)
+                Some(m) if person => (b + ((0.9 - m) * hold.max(35.0)).max(0.0), f + ((m - 1.0) * 2.0).clamp(0.0, 1.0) * hold.max(8.0)),
+                Some(m) => (b + ((0.9 - m) * hold).max(0.0), f),
+                None => (b, f + low(i / w, h)),
+            }
         });
         if sky {
             keep_from_top(&mut next, w, h);
             close_clouds(px, &mut next, w, h);
+        } else {
+            whole(&mut next, &middle, w, h);
         }
         if next.iter().filter(|v| **v).count() < n / 400 {
             return None;
         }
         let same = next == fg;
         fg = next;
-        if same || round == 4 {
+        if (same && middle.is_empty()) || round == 4 {
             break;
         }
     }
@@ -91,18 +239,37 @@ fn cells(px: &[V3], w: usize, h: usize, what: What) -> Option<Vec<bool>> {
     Some(fg)
 }
 
+/// One thing: without holes (eyes, a dark collar), and without the pieces
+/// far from its middle that only look alike.
+fn whole(fg: &mut [bool], middle: &[f32], w: usize, h: usize) {
+    let (of, size, _) = pieces(fg, w, h);
+    let (mut core, mut open) = (vec![false; size.len()], vec![false; size.len()]);
+    for (i, p) in of.iter().enumerate() {
+        core[*p] |= middle[i] < 0.3;
+        open[*p] |= i % w == 0 || i % w == w - 1 || i < w || i >= w * (h - 1);
+    }
+    let main = (0..size.len()).filter(|p| core[*p]).map(|p| size[p]).max().unwrap_or(0);
+    for (v, p) in fg.iter_mut().zip(&of) {
+        *v = if *v { core[*p] || size[*p] * 5 > main } else { !open[*p] };
+    }
+}
+
 /// Grass or snow: what has its color, below the sky.
 fn ground(px: &[V3], w: usize, h: usize, what: What) -> Option<Vec<bool>> {
     let n = w * h;
-    let sky = cells(px, w, h, What::Sky).unwrap_or_else(|| vec![false; n]);
+    let sky = cells(px, w, h, What::Sky, &[]).unwrap_or_else(|| vec![false; n]);
     let grass = what == What::Grass;
     let rough = if grass { roughness(px, w, h) } else { Vec::new() };
+    let meadow = if grass { Some(meadow(px, &sky, &rough, w, h)?) } else { None };
     // Above 0: it can be; the more, the surer.
     let like = |i: usize| -> f32 {
         if sky[i] {
             return -1e3;
         }
-        if grass { grass_like(px[i]) - high(i / w, h) * (0.4 + rough[i]) } else { snow_like(px[i]) }
+        match &meadow {
+            Some(m) => grass_like(px[i]).min(1.0) - high(i / w, h) * 0.3 - rough[i] * close(i / w, h) - ((m.far(px[i]) - 4.0) / 4.0).clamp(0.0, 3.0),
+            None => snow_like(px[i]),
+        }
     };
     let like: Vec<f32> = (0..n).map(like).collect();
     let mut fg = Edges::new(px, w, h).cut(|i| {
@@ -112,6 +279,9 @@ fn ground(px: &[V3], w: usize, h: usize, what: What) -> Option<Vec<bool>> {
     let (of, size, _) = pieces(&fg, w, h);
     for (v, p) in fg.iter_mut().zip(&of) {
         *v &= size[*p] >= n / 1500;
+    }
+    if !grass {
+        leave_clouds(&mut fg, &sky, w, h);
     }
     // A few green or white things are no meadow and no snow.
     if fg.iter().filter(|v| **v).count() < if grass { n / 100 } else { n / 40 } {
@@ -143,24 +313,95 @@ fn high(y: usize, h: usize) -> f32 {
     ((0.7 - y as f32 / h as f32) / 0.25).clamp(0.0, 1.0)
 }
 
-/// How much light and dark change around each cell: little on a meadow (0),
-/// much in a tree (to 4).
+/// 1, down to 0.3 at the bottom: single blades show in the grass close by.
+fn close(y: usize, h: usize) -> f32 {
+    1.0 - 0.7 * ((y as f32 / h as f32 - 0.6) / 0.25).clamp(0.0, 1.0)
+}
+
+/// How much light and dark change from cell to cell, for how light it is
+/// there: little on a meadow (0), much in the leaves of a tree (to 3).
 fn roughness(px: &[V3], w: usize, h: usize) -> Vec<f32> {
-    const R: usize = 4;
-    (0..w * h)
-        .map(|i| {
-            let (x, y) = (i % w, i / w);
-            let (mut s, mut q, mut n) = (0f32, 0f32, 0f32);
-            for yy in y.saturating_sub(R)..(y + R + 1).min(h) {
-                for c in &px[yy * w + x.saturating_sub(R)..yy * w + (x + R + 1).min(w)] {
-                    s += c[0];
-                    q += c[0] * c[0];
-                    n += 1.0;
+    // Mean of `v` around each cell.
+    let mean = |v: &dyn Fn(usize) -> f32, r: usize| -> Vec<f32> {
+        (0..w * h)
+            .map(|i| {
+                let (x, y) = (i % w, i / w);
+                let (mut s, mut n) = (0f32, 0f32);
+                for yy in y.saturating_sub(r)..(y + r + 1).min(h) {
+                    for xx in x.saturating_sub(r)..(x + r + 1).min(w) {
+                        s += v(yy * w + xx);
+                        n += 1.0;
+                    }
                 }
-            }
-            (((q / n - (s / n).powi(2)).max(0.0).sqrt() - 3.0) / 1.5).clamp(0.0, 4.0)
-        })
-        .collect()
+                s / n
+            })
+            .collect()
+    };
+    let (one, two) = (mean(&|i| px[i][0], 1), mean(&|i| px[i][0] * px[i][0], 1));
+    let change: Vec<f32> = (0..w * h).map(|i| (two[i] - one[i] * one[i]).max(0.0).sqrt() / (one[i] + 8.0)).collect();
+    mean(&|i| change[i], 4).iter().map(|v| ((v - 0.06) / 0.015).clamp(0.0, 3.0)).collect()
+}
+
+/// The colors of the surest meadow: even, green, and low in the photo. The
+/// trees behind it are green too, but another green. None: no meadow.
+fn meadow(px: &[V3], sky: &[bool], rough: &[f32], w: usize, h: usize) -> Option<Mix> {
+    let mut sure: Vec<bool> = (0..w * h).map(|i| !sky[i] && rough[i] < 0.4 && grass_like(px[i]) > 0.3).collect();
+    let (of, size, _) = pieces(&sure, w, h);
+    let mut lies = vec![0f64; size.len()];
+    for (i, p) in of.iter().enumerate() {
+        lies[*p] += if sure[i] { ((i / w) as f64 / h as f64).powi(2) } else { 0.0 };
+    }
+    let best = (0..size.len()).max_by(|a, b| lies[*a].total_cmp(&lies[*b]))?;
+    if size[best] < w * h / 400 {
+        return None;
+    }
+    // (its upper edge may have run into the trees)
+    let mut left = size[best] * 7 / 10;
+    for i in (0..w * h).rev() {
+        sure[i] &= of[i] == best && left > 0;
+        left -= usize::from(sure[i]);
+    }
+    Mix::fit(px, &sure)
+}
+
+/// A white piece that has the sky above it and on its sides is a cloud on
+/// the horizon; snow on a mountain has rock at its sides. So is a small
+/// bright piece high up, between branches.
+fn leave_clouds(fg: &mut [bool], sky: &[bool], w: usize, h: usize) {
+    let Some(end) = sky.iter().rposition(|v| *v).map(|i| i / w) else { return };
+    let (of, size, _) = pieces(fg, w, h);
+    let around = beside(fg, sky, &of, size.len(), w, h);
+    let mut low = vec![0usize; size.len()];
+    for (i, p) in of.iter().enumerate() {
+        low[*p] = low[*p].max(i / w);
+    }
+    for (v, p) in fg.iter_mut().zip(&of) {
+        let [above, sides, rock] = around[*p];
+        *v &= !(low[*p] <= end && size[*p] < w * h / 100) && (above == 0 || rock * 20 >= sides + rock);
+    }
+}
+
+/// For every piece of `fg`: how many of its cells have sky above them, and
+/// in its upper half sky beside them, and something else beside them. (The
+/// lower half of a cloud can stand between two hills.)
+fn beside(fg: &[bool], sky: &[bool], of: &[usize], count: usize, w: usize, h: usize) -> Vec<[usize; 3]> {
+    let mut rows = vec![(h, 0); count];
+    for i in (0..w * h).filter(|i| fg[*i]) {
+        let r = &mut rows[of[i]];
+        *r = (r.0.min(i / w), r.1.max(i / w));
+    }
+    let mut out = vec![[0; 3]; count];
+    for i in (0..w * h).filter(|i| fg[*i]) {
+        let (o, x) = (&mut out[of[i]], i % w);
+        o[0] += usize::from(i >= w && sky[i - w] && !fg[i - w]);
+        if i / w * 2 > rows[of[i]].0 + rows[of[i]].1 {
+            continue;
+        }
+        for j in [(x > 0).then(|| i - 1), (x + 1 < w).then_some(i + 1)].into_iter().flatten().filter(|j| !fg[*j]) {
+            o[if sky[j] { 1 } else { 2 }] += 1;
+        }
+    }
+    out
 }
 
 /// White mountains in front of a blue sky look like its clouds, but they
@@ -181,8 +422,11 @@ fn leave_peaks(px: &[V3], sky: &mut [bool], w: usize, h: usize) {
             stands[of[i]] += usize::from(!sky[i + w]);
         }
     }
+    // (a cloud on the horizon stands there as well, with sky at its sides)
+    let around = beside(&white, sky, &of, size.len(), w, h);
     for (i, p) in of.iter().enumerate() {
-        if white[i] && stands[*p] * 6 > ends[*p] {
+        let [_, sides, rock] = around[*p];
+        if white[i] && stands[*p] * 6 > ends[*p] && rock * 20 >= sides + rock {
             sky[i] = false;
         }
     }
@@ -191,6 +435,12 @@ fn leave_peaks(px: &[V3], sky: &mut [bool], w: usize, h: usize) {
 /// Sky gets less likely toward the bottom of the photo.
 fn low(y: usize, h: usize) -> f32 {
     3.0 * ((y as f32 / h as f32 - 0.45) / 0.55).max(0.0)
+}
+
+/// Color counts for more than light: shadows cross everything.
+fn look(rgb: V3) -> V3 {
+    let [l, a, b] = oklab_from_2020(rgb);
+    [l * 100.0, a * 200.0, b * 200.0]
 }
 
 /// The photo at most LONG long, in a space where distances look alike.
@@ -215,9 +465,7 @@ fn small(src: &Rgb32f) -> Option<(usize, usize, Vec<V3>)> {
                     n += 1.0;
                 }
             }
-            let [l, a, b] = oklab_from_2020(s.map(|v| v / n));
-            // Color counts for more than light: shadows cross everything.
-            out.push([l * 100.0, a * 200.0, b * 200.0]);
+            out.push(look(s.map(|v| v / n)));
         }
     }
     Some((w, h, out))
@@ -341,21 +589,26 @@ fn tidy(fg: &mut [bool], w: usize, h: usize) {
     }
 }
 
-fn grid(fg: &[bool], w: usize, h: usize, side: usize) -> Vec<f32> {
+/// How sure each cell is, with a soft step two cells wide at the edge.
+fn soft(fg: &[bool], w: usize, h: usize) -> Vec<f32> {
     let at = |x: isize, y: isize| {
         let (x, y) = (x.clamp(0, w as isize - 1) as usize, y.clamp(0, h as isize - 1) as usize);
         if fg[y * w + x] { 1.0f32 } else { -1.0 }
     };
-    // A soft step two cells wide.
-    let soft = |x: isize, y: isize| {
+    let one = |x: isize, y: isize| {
         let mut s = 0.0;
         for dy in -1..=1isize {
             for dx in -1..=1isize {
                 s += at(x + dx, y + dy) * [2.0, 1.0][dx.unsigned_abs()] * [2.0, 1.0][dy.unsigned_abs()];
             }
         }
-        s / 16.0
+        s / 16.0 * 12.0
     };
+    (0..w * h).map(|i| one((i % w) as isize, (i / w) as isize)).collect()
+}
+
+fn grid(sure: &[f32], w: usize, h: usize, side: usize) -> Vec<f32> {
+    let at = |x: isize, y: isize| sure[y.clamp(0, h as isize - 1) as usize * w + x.clamp(0, w as isize - 1) as usize];
     let mut out = Vec::with_capacity(side * side);
     for y in 0..side {
         let fy = (y as f32 + 0.5) * h as f32 / side as f32 - 0.5;
@@ -364,9 +617,9 @@ fn grid(fg: &[bool], w: usize, h: usize, side: usize) -> Vec<f32> {
             let (x0, y0) = (fx.floor(), fy.floor());
             let (tx, ty) = (fx - x0, fy - y0);
             let (x0, y0) = (x0 as isize, y0 as isize);
-            let a = soft(x0, y0) * (1.0 - tx) + soft(x0 + 1, y0) * tx;
-            let b = soft(x0, y0 + 1) * (1.0 - tx) + soft(x0 + 1, y0 + 1) * tx;
-            out.push((a * (1.0 - ty) + b * ty) * 12.0);
+            let a = at(x0, y0) * (1.0 - tx) + at(x0 + 1, y0) * tx;
+            let b = at(x0, y0 + 1) * (1.0 - tx) + at(x0 + 1, y0 + 1) * tx;
+            out.push(a * (1.0 - ty) + b * ty);
         }
     }
     out
@@ -448,6 +701,15 @@ impl Mix {
             parts.push(Part { mean: *m, inv, base: (-(n / mine.len() as f64).ln() + 0.5 * det.ln()) as f32 });
         }
         Some(Mix { parts })
+    }
+
+    /// How far `c` is from the nearest of these colors, in their own spread.
+    fn far(&self, c: V3) -> f32 {
+        let one = |p: &Part| {
+            let d = [c[0] - p.mean[0], c[1] - p.mean[1], c[2] - p.mean[2]];
+            p.inv.iter().zip(d).map(|(row, a)| a * (row[0] * d[0] + row[1] * d[1] + row[2] * d[2])).sum::<f32>()
+        };
+        self.parts.iter().map(one).fold(f32::MAX, f32::min)
     }
 
     /// How badly `c` goes with these colors.
@@ -750,6 +1012,101 @@ mod tests {
         let g = select(&p, What::Inside([0.3, 0.15, 0.72, 0.8]), 256).unwrap();
         let wrong = (0..256 * 256).filter(|i| (g[*i] > 0.0) != disc((i % 256) * 400 / 256, (i / 256) * 260 / 256)).count();
         assert!(wrong < 256 * 256 / 100, "{wrong} wrong");
+    }
+
+    /// Eyes and hair as dark as the room behind: they are part of the face.
+    #[test]
+    fn a_face_keeps_its_eyes_and_hair() {
+        let oval = |x: usize, y: usize, cx: f32, cy: f32, rx: f32, ry: f32| ((x as f32 - cx) / rx).hypot((y as f32 - cy) / ry) < 1.0;
+        let noise = |x: usize, y: usize| ((x * 7919 + y * 104_729) % 97) as f32 / 97.0;
+        let eye = |x, y| oval(x, y, 165.0, 130.0, 14.0, 8.0) || oval(x, y, 235.0, 130.0, 14.0, 8.0);
+        let face = |x, y| oval(x, y, 200.0, 150.0, 75.0, 95.0);
+        let hair = |x, y| oval(x, y, 200.0, 115.0, 95.0, 90.0) && !face(x, y);
+        let p = picture(400, 300, |x, y| {
+            let k = 0.9 + 0.2 * noise(x, y);
+            if eye(x, y) {
+                [0.03 * k, 0.03 * k, 0.03 * k]
+            } else if face(x, y) {
+                [0.5 * k, 0.3 * k, 0.2 * k]
+            } else if hair(x, y) {
+                [0.035 * k, 0.022 * k, 0.015 * k]
+            } else {
+                [0.04 * k + x as f32 / 8000.0, 0.04 * k + x as f32 / 8000.0, 0.045 * k]
+            }
+        });
+        let g = select(&p, What::Inside([0.2, 0.05, 0.8, 0.85]), 256).unwrap();
+        let share = |f: &dyn Fn(usize, usize) -> bool| {
+            let of: Vec<f32> = (0..256 * 256).filter(|i| f((i % 256) * 400 / 256, (i / 256) * 300 / 256)).map(|i| g[i]).collect();
+            of.iter().filter(|v| **v > 0.0).count() as f32 / of.len() as f32
+        };
+        assert!(share(&eye) == 1.0 && share(&face) > 0.98, "{} {}", share(&eye), share(&face));
+        assert!(share(&hair) > 0.7, "{}", share(&hair));
+        assert!(share(&|x, y| !hair(x, y) && !face(x, y)) < 0.05);
+    }
+
+    /// Hair, forehead and one eye look like what is behind them: the face
+    /// that was found still keeps the head whole, also when the box is
+    /// drawn too small or around the whole photo.
+    #[test]
+    fn a_found_face_keeps_the_whole_head() {
+        // Head: 0.35..0.65 across; hair from 0.12, eyes at 0.4, chin at 0.7.
+        let p = picture(300, 300, |x, y| {
+            let (u, v) = (x as f32 / 300.0, y as f32 / 300.0);
+            let head = ((u - 0.5) / 0.19).hypot((v - 0.42) / 0.3) < 1.0;
+            let dark = [0.05, 0.04, 0.03];
+            match (head, v) {
+                (true, v) if v < 0.27 => dark,
+                (true, v) if (0.38..0.42).contains(&v) => dark,
+                (true, v) if v < 0.36 => [0.5, 0.4, 0.3],
+                (true, _) => [0.6, 0.35, 0.25],
+                _ if (x / 20 + y / 20) % 2 == 0 => dark,
+                _ => [0.5, 0.4, 0.3],
+            }
+        });
+        let (w, h, px) = small(&p).unwrap();
+        let face = Head { face: [0.35, 0.28, 0.65, 0.7], up: [0.0, -1.0] };
+        for around in [[0.4, 0.3, 0.6, 0.65], [0.0, 0.0, 1.0, 1.0], [0.02, 0.02, 0.98, 0.98]] {
+            let fg = cells(&px, w, h, What::Inside(around), std::slice::from_ref(&face)).unwrap();
+            let at = |u: f32, v: f32| fg[(v * h as f32) as usize * w + (u * w as f32) as usize];
+            for (u, v) in [(0.5, 0.2), (0.42, 0.3), (0.58, 0.3), (0.42, 0.4), (0.58, 0.4), (0.5, 0.66)] {
+                assert!(at(u, v), "{around:?}: {u} {v}");
+            }
+            assert!(!at(0.05, 0.1) && !at(0.95, 0.1) && !at(0.05, 0.5) && !at(0.95, 0.5), "{around:?}");
+        }
+        assert!(heads(&p).is_empty());
+    }
+
+    #[test]
+    fn a_cloud_on_a_ridge_is_no_snow_and_trees_are_no_meadow() {
+        let blue = |y: usize| [0.12 + y as f32 / 2000.0, 0.25 + y as f32 / 1800.0, 0.6];
+        let ridge = |x: usize| 150.0 + 12.0 * (x as f32 / 40.0).sin();
+        let cloud = |x: usize, y: usize| (x as f32 / 9.0 - 22.0).powi(2) + (y as f32 / 5.0 - 28.0).powi(2) < 100.0;
+        let p = picture(400, 260, |x, y| {
+            if y as f32 >= ridge(x) { [0.03, 0.04, 0.02] } else if cloud(x, y) { [0.75, 0.76, 0.78] } else { blue(y) }
+        });
+        assert!(select(&p, What::Snow, 256).is_none());
+
+        // Leaves: light and dark, close together.
+        let leaf = |x: usize, y: usize| if ((x / 3) * 7919 + (y / 3) * 104_729) % 7 < 3 { 1.6 } else { 0.5 };
+        let p = picture(400, 260, |x, y| match y {
+            0..60 => blue(y),
+            60..150 => [0.10, 0.17, 0.04].map(|v| v * leaf(x, y)),
+            _ => [0.10, 0.22, 0.04].map(|v| v * (1.0 + ((x * 7919 + y * 104_729) % 97) as f32 / 970.0)),
+        });
+        let g = select(&p, What::Grass, 256).unwrap();
+        let wrong = (0..256 * 256).filter(|i| (g[*i] > 0.0) != ((i / 256) * 260 / 256 >= 150)).count();
+        assert!(wrong < 256 * 256 / 40, "{wrong} wrong");
+    }
+
+    /// Sky that shines through a tree is sky; a white wall further down is not.
+    #[test]
+    fn the_sky_between_twigs_counts() {
+        let gap = |x: usize, y: usize| (108..124).contains(&y) && x % 40 < 5;
+        let p = picture(400, 260, |x, y| if y < 100 || gap(x, y) || ((180..240).contains(&y) && (150..250).contains(&x)) { [0.7, 0.74, 0.8] } else { [0.03, 0.05, 0.02] });
+        let g = select(&p, What::Sky, 256).unwrap();
+        let at = |x: usize, y: usize| g[(y * 256 / 260) * 256 + x * 256 / 400];
+        assert!(at(202, 116) > 0.0, "{}", at(202, 116));
+        assert!(at(220, 116) < 0.0 && at(200, 210) < 0.0 && at(200, 150) < 0.0);
     }
 
     #[test]

@@ -35,7 +35,7 @@ export const DOWNLOADS = {
 } as const;
 
 export const TAGLINE =
-  "A free, simple video editor for family videos, podcast clips and sport clips.";
+  "A free, simple app for your videos and your photos: family videos, podcast and sport clips, and the best pictures of a shoot.";
 
 // The public address of the site, for the sitemap and link previews: set by
 // hand (NEXT_PUBLIC_SITE_URL), else the address in links.json for the
@@ -52,6 +52,7 @@ export function siteUrl(): string {
 export const NAV = [
   { href: "/install", label: "Install" },
   { href: "/walkthrough", label: "Walk-through" },
+  { href: "/photos", label: "Photos" },
   { href: "/features", label: "Features" },
   { href: "/examples", label: "Examples" },
   { href: "/claude", label: "Claude" },

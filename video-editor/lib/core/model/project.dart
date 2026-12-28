@@ -508,6 +508,8 @@ class Clip {
     String? path,
     int? inMs,
     int? outMs,
+    int? width,
+    int? height,
     double? volume,
     bool? muted,
     FitMode? fit,
@@ -539,8 +541,8 @@ class Clip {
         sourceDurationMs: sourceDurationMs,
         inMs: inMs ?? this.inMs,
         outMs: outMs ?? this.outMs,
-        width: width,
-        height: height,
+        width: width ?? this.width,
+        height: height ?? this.height,
         hasAudio: hasAudio ?? this.hasAudio,
         volume: volume ?? this.volume,
         muted: muted ?? this.muted,
@@ -932,11 +934,17 @@ class AudioClip {
     this.loopMs = 0,
     this.credit,
     this.quiet = const [],
+    this.cameraMuted = false,
   });
 
   final String id;
   final String path;
   final int sourceDurationMs;
+
+  /// For a separated sound: its clip was muted already when the sound was
+  /// taken out (or a voice took its place since), so "Put sound back"
+  /// leaves the clip muted.
+  final bool cameraMuted;
 
   /// Silenced or lowered stretches, in SOURCE time (see [QuietRange] and
   /// [Clip.quiet]).
@@ -1137,6 +1145,7 @@ class AudioClip {
     MusicCredit? credit,
     bool clearCredit = false,
     List<QuietRange>? quiet,
+    bool? cameraMuted,
   }) =>
       AudioClip(
         id: id ?? this.id,
@@ -1162,6 +1171,7 @@ class AudioClip {
         loopMs: loopMs ?? this.loopMs,
         credit: clearCredit ? null : credit ?? this.credit,
         quiet: quiet ?? this.quiet,
+        cameraMuted: cameraMuted ?? this.cameraMuted,
       );
 
   Map<String, dynamic> toJson() => {
@@ -1194,6 +1204,7 @@ class AudioClip {
         if (syncOffsetMs != null && sourceClipId != null) 'voiceLinked': linked,
         if (loopMs > 0) 'loopMs': loopMs,
         if (credit != null) 'credit': credit!.toJson(),
+        if (cameraMuted) 'cameraMuted': true,
         if (quiet.isNotEmpty) 'quiet': [for (final r in quiet) r.toJson()],
       };
 
@@ -1229,6 +1240,7 @@ class AudioClip {
         credit: j['credit'] is Map
             ? MusicCredit.fromJson((j['credit'] as Map).cast<String, dynamic>())
             : null,
+        cameraMuted: j['cameraMuted'] == true,
         quiet: QuietRange.listFromJson(j['quiet']),
       );
 }
@@ -1873,6 +1885,14 @@ class Project {
   final String id;
   final String name;
   final DateTime createdAt;
+
+  /// No clip, sound, title or overlay, and no text for publishing.
+  bool get hasNothing =>
+      clips.isEmpty &&
+      audio.isEmpty &&
+      titles.isEmpty &&
+      overlays.isEmpty &&
+      publishing.isEmpty;
   final DateTime updatedAt;
   final CanvasAspect aspect;
   final List<Clip> clips;

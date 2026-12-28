@@ -241,7 +241,7 @@ class ExportDialog extends StatefulWidget {
   final ValueChanged<PublishingNotes>? onNotes;
 
   /// "Make a copy in this shape": saves [variant] as a new project called
-  /// [name] in the project list and returns it. Null: shape copies exist
+  /// [name] on the start page and returns it. Null: shape copies exist
   /// only for the export.
   final Future<Project?> Function(Project variant, String name)? onKeepCopy;
 
@@ -286,6 +286,9 @@ class _ExportDialogState extends State<ExportDialog> {
   /// "Where is it going?": a row of [kDestinations]. Custom = the controls
   /// below, as before 1.14.
   ExportDestination _dest = kCustomDestination;
+
+  /// Nothing was chosen yet, now or last time: only the question shows.
+  bool _chosen = false;
   CanvasAspect? _destShape;
   ExportFormat? _destFormat;
 
@@ -305,7 +308,7 @@ class _ExportDialogState extends State<ExportDialog> {
   String? _textPath;
 
   /// What the finished file(s) were made for (upload pages, short-form
-  /// text), and shape copies that were added to the project list.
+  /// text), and shape copies that were added to the start page.
   List<KitChoice> _made = const [];
   final List<Project> _copies = [];
   String? _copyNote;
@@ -376,6 +379,7 @@ class _ExportDialogState extends State<ExportDialog> {
   void initState() {
     super.initState();
     _useGpu = widget.settings?.graphicsCard ?? true;
+    _takeLastChoice(widget.settings?.exportTo ?? '');
     _lookForFastVideo();
     _lookForGraphicsCard();
     _loadNotes();
@@ -509,7 +513,41 @@ class _ExportDialogState extends State<ExportDialog> {
         ),
       );
 
+  /// What was chosen last time: "instagram:1x1", or "custom:mp3:full:30"
+  /// (kind of file, quality, frames per second; 0: like the clips).
+  void _takeLastChoice(String text) {
+    final parts = text.split(':');
+    if (parts.first == kCustomDestination.id && parts.length == 4) {
+      _customFormat = ExportFormat.values
+              .where((f) => f.name == parts[1])
+              .firstOrNull ??
+          _customFormat;
+      _customQuality = ExportQuality.values
+              .where((q) => q.name == parts[2])
+              .firstOrNull ??
+          _customQuality;
+      final fps = int.tryParse(parts[3]);
+      if (fps == 0) _fps = null;
+      if (ExportOptions.frameRateChoices.contains(fps)) _fps = fps;
+      _chosen = true;
+    } else if (kitChoiceByKey(text) case final last?) {
+      _dest = last.destination;
+      _destShape = last.shape;
+      _destFormat = last.format;
+      _chosen = true;
+    }
+  }
+
+  void _rememberChoice() {
+    if (_several) return;
+    widget.settings?.setExportTo(_dest.custom
+        ? [_dest.id, _customFormat.name, _customQuality.name, _fps ?? 0]
+            .join(':')
+        : _choice.key);
+  }
+
   void _noteExportStarted() {
+    _rememberChoice();
     widget.settings?.prefs
         .setFlag(kExportedOnceFlag)
         .catchError((Object _) {});
@@ -666,7 +704,7 @@ class _ExportDialogState extends State<ExportDialog> {
         processedSound: widget.processedSound?.call() ?? const {});
     if (!await _roomFor(path, options) || !mounted) return;
     // A destination: the project in its shape and size. "Make a copy in
-    // this shape" adds that copy to the project list (it can then be
+    // this shape" adds that copy to the start page (it can then be
     // opened to keep the person in shot with Crop and position); the
     // project itself is never changed by an export.
     var project = _project;
@@ -1104,7 +1142,14 @@ class _ExportDialogState extends State<ExportDialog> {
   Widget build(BuildContext context) {
     return PopScope(
       canPop: _phase != _Phase.running,
-      child: AlertDialog(
+      child: CallbackShortcuts(
+        bindings: {
+          // (Not while it runs: "Cancel export" is one click away.)
+          const SingleActivator(LogicalKeyboardKey.escape): () {
+            if (_phase != _Phase.running) Navigator.of(context).pop();
+          },
+        },
+        child: FocusScope(autofocus: true, child: AlertDialog(
         title: Text(switch (_phase) {
           _Phase.options => _several
               ? 'Export several'
@@ -1143,7 +1188,9 @@ class _ExportDialogState extends State<ExportDialog> {
               FilledButton(
                   key: const ValueKey('export-go'),
                   onPressed:
-                      _several && _tickedChoices.isEmpty ? null : _start,
+                      (_several ? _tickedChoices.isEmpty : !_chosen)
+                          ? null
+                          : _start,
                   child: Text(_several
                       ? 'Export ${_tickedChoices.length} '
                           '${_tickedChoices.length == 1 ? 'file' : 'files'}'
@@ -1177,7 +1224,7 @@ class _ExportDialogState extends State<ExportDialog> {
               ),
             ],
         },
-      ),
+      ))),
     );
   }
 
@@ -1233,6 +1280,13 @@ class _ExportDialogState extends State<ExportDialog> {
 
     final onSize = widget.onVideoSize;
     final audio = _format.audioOnly;
+    if (!_chosen) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: _destinationPicker(text),
+      );
+    }
     if (!_dest.custom) {
       return Column(
         mainAxisSize: MainAxisSize.min,
@@ -1240,9 +1294,6 @@ class _ExportDialogState extends State<ExportDialog> {
         children: [
           ..._destinationPicker(text),
           ..._presetDetails(text),
-          if (!audio && _gpuAvailable != null) _encoderPlan(text),
-          if (!audio && _gpuAvailable == true && _firstExport)
-            _firstExportNote(text),
           _sizeLine(text),
           const SizedBox(height: 4),
           Text(_lengthLine(audio),
@@ -1414,7 +1465,7 @@ class _ExportDialogState extends State<ExportDialog> {
               ChoiceChip(
                 key: ValueKey('export-dest-${d.id}'),
                 label: Text(d.label, style: const TextStyle(fontSize: 13)),
-                selected: _dest.id == d.id,
+                selected: _chosen && _dest.id == d.id,
                 showCheckmark: false,
                 // Small enough for two in a row on a phone.
                 visualDensity: VisualDensity.compact,
@@ -1423,6 +1474,7 @@ class _ExportDialogState extends State<ExportDialog> {
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
                 onSelected: (_) => setState(() {
                   _dest = d;
+                  _chosen = true;
                   _destShape = null;
                   _destFormat = null;
                   _asIs = false;
@@ -1431,7 +1483,11 @@ class _ExportDialogState extends State<ExportDialog> {
           ],
         ),
         const SizedBox(height: 4),
-        Text(_dest.detail,
+        Text(
+            _chosen
+                ? _dest.detail
+                : 'Choose one: the size and the kind of file follow from it. '
+                    'Next time it is remembered.',
             key: const ValueKey('export-dest-detail'),
             style: text.bodySmall?.copyWith(color: AppColors.textDim)),
         const SizedBox(height: 10),
@@ -1512,12 +1568,10 @@ class _ExportDialogState extends State<ExportDialog> {
           ),
         ),
       ],
-      if (!_format.audioOnly)
+      if (!_format.audioOnly && smaller)
         Text(
-            smaller
-                ? '${written.width} × ${written.height}: made smaller for '
-                    'sending (the project is ${canvas.width} × ${canvas.height})'
-                : '${written.width} × ${written.height}',
+            '${written.width} × ${written.height}: made smaller for '
+            'sending (the project is ${canvas.width} × ${canvas.height})',
             key: const ValueKey('export-dest-size'),
             style: text.bodySmall?.copyWith(color: AppColors.textDim)),
       for (final w in destinationWarnings(_project, choice))
@@ -1620,7 +1674,7 @@ class _ExportDialogState extends State<ExportDialog> {
               title: const Text('Keep the shape copies as projects'),
               subtitle: Text(
                   'To adjust Crop and position in them later. Otherwise '
-                  'nothing is added to your project list.',
+                  'nothing is added to the start page.',
                   style: text.bodySmall?.copyWith(color: AppColors.textDim)),
             ),
         ],
@@ -1914,7 +1968,7 @@ class _ExportDialogState extends State<ExportDialog> {
         Padding(
           padding: const EdgeInsets.only(top: 8),
           child: Text(
-              'The copy "${c.name}" is in your project list: open it to '
+              'The copy "${c.name}" is on the start page: open it to '
               'adjust Crop and position.',
               key: const ValueKey('export-copy-made'),
               style: const TextStyle(fontSize: 12)),

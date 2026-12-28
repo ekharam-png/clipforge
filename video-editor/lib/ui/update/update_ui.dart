@@ -7,11 +7,11 @@ import '../feedback/feedback_screen.dart';
 import '../theme.dart';
 import 'update_controller.dart';
 
-// What the user sees of updates: the quiet banner on the project list
+// What the user sees of updates: the quiet banner on the start page
 // ("Version X is available"), the Update window with its progress, and the
 // answer to "Check for updates".
 
-/// The banner on the project list. Takes no room when there is nothing to
+/// The banner on the start page. Takes no room when there is nothing to
 /// say.
 class UpdateBanner extends ConsumerWidget {
   const UpdateBanner({super.key});
@@ -108,7 +108,7 @@ class UpdateBanner extends ConsumerWidget {
   }
 }
 
-/// "Updated to 1.15.0 · What's new": one quiet line on the project list
+/// "Updated to 1.15.0 · What's new": one quiet line on the start page
 /// after the app became a newer version (by its own Update or by hand),
 /// until it is closed. What's new is one tap.
 class UpdatedLine extends StatelessWidget {
@@ -191,7 +191,7 @@ Future<void> checkForUpdatesNow(BuildContext context) async {
       (c.available == null
           ? null
           : 'Version ${c.available!.label} is available: see the top of '
-              'the project list.');
+              'the start page.');
   if (text == null) return;
   messenger
     ?..hideCurrentSnackBar()
@@ -451,7 +451,7 @@ Future<void> showUpdateOutcome(BuildContext context, UpdateController c,
     return;
   }
   if (result.updated) {
-    // [quietSuccess]: the project list already shows "Updated to X".
+    // [quietSuccess]: the start page already shows "Updated to X".
     if (quietSuccess && note == null) return;
     // Two test builds often have the same version: name the build too.
     final version = result.version.isEmpty

@@ -9,7 +9,7 @@ not mention.
 
 Versions so far: 1.0.0, 1.1.0, 1.2.0, 1.3.0, 1.4.0, 1.5.0, 1.6.0, 1.7.0,
 1.8.0, 1.9.0, 1.10.0, 1.11.0, 1.12.0, 1.13.0, 1.14.0, 1.14.1, 1.15.0,
-1.16.0, 1.17.0, 1.18.0.
+1.16.0, 1.17.0, 1.18.0, 1.19.0, 1.20.0.
 
 ## Projects
 
@@ -33,52 +33,81 @@ Versions so far: 1.0.0, 1.1.0, 1.2.0, 1.3.0, 1.4.0, 1.5.0, 1.6.0, 1.7.0,
 | Clean-up never deletes what is in use | 1.8.0 | Files the open project or its undo history still needs are always kept. |
 | "Open in the app" mark | 1.9.0 | An open project is marked, so Claude does not change it at the same time; leftovers of a crash are ignored and cleaned up. |
 
-## Photos (being tested, not in a release yet; Windows and Mac)
+## Photos (1.19.0; Windows and Mac)
 
-On by default; Settings > Photos turns it off. Phase 1: choosing the best pictures. Phase 2:
-editing. Phase 3: parts of a photo. Phase 4: spots and skin. Phase 6: editing RAW.
+On by default; Settings > Show Photos on the start page turns it off.
+
+Built in seven phases, all done:
+
+1. Choosing: the page, RAW and JPEG as one photo, compare, stars and other marks, rejects.
+2. Editing: light, color, crop, copy and paste of edits, saving new JPEGs.
+3. Parts: sky, grass, snow, a subject, or what you paint, each with its own sliders.
+4. Spots and skin: taking things away, duplicating, ready-made skin, teeth and eyes.
+5. Faces and names: finding faces, naming people, showing one person.
+6. RAW: editing Nikon NEF files themselves.
+7. HDR: several photos of one scene, darker and brighter, as one.
 
 | Feature | Since | What it does |
 |---|---|---|
-| Photos page | in test | Open a folder: small pictures, then one large picture; arrow keys go on and back. The photos are never changed or copied. |
-| RAW and JPEG as one photo | in test | Same name, same folder: one set of marks. Side by side with one zoom; pick which one is edited. |
-| RAW shown at once | in test | Shows the camera's own picture inside a Nikon NEF; says so when it is small or missing. |
-| Compare two photos | in test | Side by side, zoom and move together or apart. |
-| Marks | in test | 0 to 5 stars, five colors, reject, labels, albums, keywords; by key, on many photos at once, with undo and redo. |
-| Show only some | in test | By stars, color, label, album, keyword, rejected, RAW or JPEG. |
-| Rejects to the Recycle Bin | in test | After a question with the number of photos and files; both files, only RAW or only JPEG. Refused where there is no Recycle Bin. |
-| Light and color | in test | Shadows, saturation, clarity; exposure, contrast, highlights, whites, blacks; temperature, tint, vibrance. Live while dragging, with before and after. |
-| Editing Nikon RAW | in test | The same tools on NEF files, starting from the camera's own look, with the lens straightened as the camera says. High Efficiency NEFs are refused with the reason. |
-| Crop and straighten | in test | Free or fixed shapes, portrait or landscape, a grid, an angle slider, automatic level, quarter turns. |
-| Parts of a photo | in test | Sky, grass, snow, subject in a box, brush, gradient, circle; each with 14 sliders of its own, shown in red, turned around, switched off, corrected with the brush. No trained model, nothing is downloaded. |
-| Ready-made parts | in test | Softer skin, Whiter teeth, Brighter eyes, Blur the background. |
-| Spots | in test | A click covers a spot from a place nearby; a painted stroke rebuilds larger things. |
-| Duplicate a thing | in test | Paint over it, drag the copy to its place; as it is or blended in, soft edge, more copies. With removing the first one: a thing is moved. |
-| Texture and Dehaze | in test | For the whole photo and for a part. |
-| Edits on many photos | in test | Copy from one, paste on all selected, with or without the crop; one undo step. |
-| Save as new JPEG | in test | Social media (2048 pixels) or full size, one or many, into a folder you choose; no file is ever written over. |
-| Photos in a video | in test | Edits > Put in a video…: copies with the edits go into a new or existing video project, which opens. |
-| The look of a photo on a video clip | in test | Copy the edits of a photo, then Look > Like photo …: brightness, contrast, saturation and warmth are set as close to it as they come. |
-| Claude: photos | in test | list_photos, look_at_photos (small copies), edit_photos, mark_photos, undo_photo_change, save_photos. Only folders opened on the Photos page; not while that page is open. |
-| HDR | in test | Edits > HDR: 2 to 9 photos of one scene, darker and brighter, become one new JPEG; from the RAW files when all have one. Lined up; what moves comes from one of them. |
-| People: faces and names | in test | Finds faces in a folder, only when asked; a person is named once, then other faces are offered to confirm. Filter by person, rename, delete, forget all. All on the computer. Needs the SFace file, which the user downloads once: it does not come with the app. |
-| Files that change while the folder is open | in test | New, deleted and replaced photos are noticed within seconds and before anything is marked, edited or saved. Marks and edits never go to another photo under the same name; edits of a RAW that is gone are not put on the JPEG by themselves. |
-| Stop and close while saving | in test | Stop ends at once, without a half file. Closing the app asks first. |
-| A folder that moved | in test | Show where it is now: the marks come back by the content of the photos. |
+| Photos page | 1.19.0 | Open a folder: small pictures, then one large picture; arrow keys go on and back. The photos are never changed or copied. |
+| RAW and JPEG as one photo | 1.19.0 | Same name, same folder: one set of marks. Side by side with one zoom; pick which one is edited. |
+| RAW shown at once | 1.19.0 | Shows the camera's own picture inside a Nikon NEF; says so when it is small or missing. |
+| Compare two photos | 1.19.0 | Side by side, zoom and move together or apart. |
+| Marks | 1.19.0 | 0 to 5 stars, five colors, reject, labels, albums, keywords; by key, on many photos at once, with undo and redo. |
+| Show only some | 1.19.0 | By stars, color, label, album, keyword, rejected, RAW or JPEG. |
+| Rejects to the Recycle Bin | 1.19.0 | After a question with the number of photos and files; both files, only RAW or only JPEG. Refused where there is no Recycle Bin. |
+| Light and color | 1.19.0 | Shadows, saturation, clarity; exposure, contrast, highlights, whites, blacks; temperature, tint, vibrance. Live while dragging, with before and after. |
+| Editing Nikon RAW | 1.19.0 | The same tools on NEF files, starting from the camera's own look, with the lens straightened as the camera says. High Efficiency NEFs are refused with the reason. |
+| Crop and straighten | 1.19.0 | Free or fixed shapes, portrait or landscape, a grid, an angle slider, automatic level, quarter turns. |
+| Parts of a photo | 1.19.0 | Sky, grass, snow, subject in a box, brush, gradient, circle; each with 14 sliders of its own, shown in red, turned around, switched off, corrected with the brush. No trained model, nothing is downloaded. |
+| Ready-made parts | 1.19.0 | Softer skin, Whiter teeth, Brighter eyes, Blur the background: a button each over the sliders; its own sliders first, the rest under More. |
+| Folding groups on the Photos page | 1.19.0 | The sliders (Used most, Light, Color, Detail) and the lists at the left, with a blue dot where something is set; the scroll bar stays. |
+| Menus for photos | 1.19.0 | File, Edit, Photo, Mark, View and Help while the Photos page is open; Undo is that of photos. |
+| Spots | 1.19.0 | A click covers a spot from a place nearby; a painted stroke rebuilds larger things. |
+| Duplicate a thing | 1.19.0 | Paint over it, drag the copy to its place; as it is or blended in, soft edge, more copies. With removing the first one: a thing is moved. |
+| Texture and Dehaze | 1.19.0 | For the whole photo and for a part. |
+| Edits on many photos | 1.19.0 | Copy from one, paste on all selected, with or without the crop; one undo step. |
+| Save as new JPEG | 1.19.0 | Social media (2048 pixels) or full size, one or many, into a folder you choose; no file is ever written over. |
+| Photos in a video | 1.19.0 | More > Put in a video…: copies with the edits go into a new or existing video project, which opens. |
+| The look of a photo on a video clip | 1.19.0 | Copy the edits of a photo, then Look > Like photo …: exposure, contrast, saturation and temperature are set as close to it as they come. |
+| Edit in Photos | 1.19.0 | A photo in a video opens on the Photos page with the edits it had; Back to the video puts the new copy in the same spot, one undo step. |
+| Your name on saved copies | 1.19.0 | Settings > Photos: a name, small and white in the corner of new JPEGs. Never on an original. |
+| Tour of the Photos page | 1.19.0 | Five steps on four drawn landscapes that come with the app and are deleted afterwards. |
+| Undo after the Recycle Bin | 1.19.0 | Says that the files are restored from the Recycle Bin or Trash; the next Undo takes the reject back. |
+| True brush size | 1.19.0 | The circle of the brush and of a spot is as large as what it changes. |
+| Claude: photos | 1.19.0 | list_photos, look_at_photos (small copies), edit_photos, mark_photos, undo_photo_change, save_photos (also HDR, also into a video). Parts, spots, grass, snow and duplicating. Only folders opened on the Photos page; changes only while that page is closed. set_clip_properties has look_from_photo. |
+| HDR | 1.19.0 | More > HDR: 2 to 9 photos of one scene, darker and brighter, become one new JPEG; from the RAW files when all have one. Lined up; what moves comes from one of them. |
+| People: faces and names | 1.19.0 | Finds faces in a folder, only when asked; a person is named once, then other faces are offered to confirm. Filter by person, rename, delete, forget all. All on the computer. Needs the SFace file, which the user downloads once: it does not come with the app. |
+| Files that change while the folder is open | 1.19.0 | New, deleted and replaced photos are noticed within seconds and before anything is marked, edited or saved. Marks and edits never go to another photo under the same name; edits of a RAW that is gone are not put on the JPEG by themselves. |
+| Stop and close while saving | 1.19.0 | Stop ends at once, without a half file. Closing the app asks first. |
+| A folder that moved | 1.19.0 | Show where it is now: the marks come back by the content of the photos. |
 
-## A long video in parts for Instagram (not in a release yet)
+## Photos and videos in one app (1.19.0)
+
+| Feature | Since | What it does |
+|---|---|---|
+| Start page with Photos and Videos | 1.19.0 | A place for each; one Recent list that marks each thing (Video, Video from 12 photos, Photos), with All, Videos and Photos to choose from. |
+| No empty videos | 1.19.0 | A new video that nothing was put into is not kept. |
+| Help for photos or videos | 1.19.0 | Help asks what it is about; a tour for each. |
+| Full-height side panel | 1.19.0 | Fixed heading, small buttons, the settings first; a photo starts with its seconds. One Add button above the timeline. |
+| Light and Color in the video editor | 1.19.0 | Exposure, Contrast, Temperature and Saturation, named and ordered as for photos; empty at 0, filled from the middle, numbers can be typed. |
+| Export asks one thing | 1.19.0 | Where is it going? The rest follows; Custom has everything technical. Facebook is new. The choice is remembered. |
+| Settings in three parts | 1.19.0 | General, Photos, Videos. |
+| Phone: everything within reach | 1.19.0 | Undo and redo next to Play, Select part in the bottom bar, Project at the top, panels of half the screen at most. |
+
+## A long video in parts for Instagram (1.20.0)
 
 Tested on Linux with a real FFmpeg and with pretend engines; the Android share sheet and the
 Windows / Mac engines have not been tried by a person yet.
 
 | Feature | Since | Where | What it does |
 |---|---|---|---|
-| Inspect my video for Instagram | unreleased | Everywhere | File > Inspect for Instagram…, phone More, and the Export window next to the Instagram, Shorts and WhatsApp destinations. Listens for pauses in the talk (the sound pictures of the files mapped through the timeline; music on its own row left out; no AI, no network) and proposes cuts in the middle of pauses: "One-minute parts" (each under 60 s, about 55 s), "Natural breaks" (the longest pauses), "Longer parts" (each under 3 min; only for videos longer than that). Under a minute: "This video already fits in one part". A selected part of the timeline limits it. |
-| Check the cuts | unreleased | Everywhere | Every cut with its confidence (clear pause / weak pause / no pause found, cut at the quietest moment). Play a few seconds around it; move it by dragging a 10-second strip (snaps to a pause within 0.4 s) or by ±0.1 / ±0.5 s; Nearest pause; remove it (asks when the joined part is over the limit). Lengths update at once. |
-| Numbered parts | unreleased | Everywhere | "Name, part 1 of 4.mp4" as one job with "Part 2 of 4" progress and Cancel; never overwrites (a second set is "Name (2), part …"). Shape: keep, or upright 9:16 with blurred sides (proposed for Longer parts). Size: full 1080p or small (WhatsApp). The project is not changed; History has no step. Titles and captions are kept; one over a cut is in both parts. |
-| Sharing the parts | unreleased | Phone | "Next part" shares one at a time and shows which is next, Back goes back; "Share all" gives every part to the share sheet (WhatsApp). The text says that sharing all to Instagram Stories at once is untried. Computer: Show in folder, Open Instagram. |
-| Suggestion in the Export window | unreleased | Everywhere | Longer than a minute and Instagram chosen: one line that offers the inspection; ✕ closes it for the project, Don't show again for good (Settings > Show hidden suggestions again brings it back). Only with suggestions on. |
-| Claude: inspect_for_instagram, export_parts | unreleased | Computer | The proposals with cut times, confidence and part lengths; the numbered files as one background job (get_export_status, cancel_export), from a proposal or from a list of cut times. 82 tools. |
+| Inspect my video for Instagram | 1.20.0 | Everywhere | File > Inspect for Instagram…, phone More, and the Export window next to the Instagram, Shorts and WhatsApp destinations. Listens for pauses in the talk (the sound pictures of the files mapped through the timeline; music on its own row left out; no AI, no network) and proposes cuts in the middle of pauses: "One-minute parts" (each under 60 s, about 55 s), "Natural breaks" (the longest pauses), "Longer parts" (each under 3 min; only for videos longer than that). Under a minute: "This video already fits in one part". A selected part of the timeline limits it. |
+| Check the cuts | 1.20.0 | Everywhere | Every cut with its confidence (clear pause / weak pause / no pause found, cut at the quietest moment). Play a few seconds around it; move it by dragging a 10-second strip (snaps to a pause within 0.4 s) or by ±0.1 / ±0.5 s; Nearest pause; remove it (asks when the joined part is over the limit). Lengths update at once. |
+| Numbered parts | 1.20.0 | Everywhere | "Name, part 1 of 4.mp4" as one job with "Part 2 of 4" progress and Cancel; never overwrites (a second set is "Name (2), part …"). Shape: keep, or upright 9:16 with blurred sides (proposed for Longer parts). Size: full 1080p or small (WhatsApp). The project is not changed; History has no step. Titles and captions are kept; one over a cut is in both parts. |
+| Sharing the parts | 1.20.0 | Phone | "Next part" shares one at a time and shows which is next, Back goes back; "Share all" gives every part to the share sheet (WhatsApp). The text says that sharing all to Instagram Stories at once is untried. Computer: Show in folder, Open Instagram. |
+| Suggestion in the Export window | 1.20.0 | Everywhere | Longer than a minute and Instagram chosen: one line that offers the inspection; ✕ closes it for the project, Don't show again for good (Settings > Show hidden suggestions again brings it back). Only with suggestions on. |
+| Claude: inspect_for_instagram, export_parts | 1.20.0 | Computer | The proposals with cut times, confidence and part lengths; the numbered files as one background job (get_export_status, cancel_export), from a proposal or from a list of cut times. 82 tools. |
 
 ## Folding side panel, Start row, fixes from a Mac test (1.18.0)
 
@@ -137,7 +166,7 @@ No new editing feature: the same commands, sorted so that they can be found. Eve
 
 | Feature | Since | Where | What it does |
 |---|---|---|---|
-| Menus by task | 1.15.0 | Computer | File, Edit, Add, Clip, Sound, Text and speech, View, Playback, Help. One tree for the macOS menu bar and the bar in the window on Windows and Linux. The full tree is in the README ("Where everything is") and in the "menus" help article. |
+| Menus by task | 1.15.0 | Computer | File, Edit, Add, Clip, Part (since 1.17.0), Sound, Text and speech, View, Playback, Help. One tree for the macOS menu bar and the bar in the window on Windows and Linux. The full tree is in the README ("Where everything is") and in the "menus" help article. |
 | Greyed-out items say why | 1.15.0 | Both | An item that cannot be used stays in place and its label (menus, context menu) or second line (phone sheets) or tooltip (panel buttons) gives the reason: "Fit music to video (select a music clip)". One source for menus, side panel, phone and context menu. |
 | Timeline context menu | 1.15.0 | Both | Right-click (computer) or hold (phone) a clip, sound, title or caption, overlay, marker or an empty place: the actions of that item. Holding and dragging a clip still moves it. |
 | Settings page | 1.15.0 | Both | One page: Editing (Snap to playhead and edges, Show sound waves, Smooth preview on phones), Text window position (computers), Export (Use graphics card, remembered), Suggestions, Updates (Check for updates automatically, Check now, version), Claude (computers), About (About, Copy version info, What's new, Licences). File > Settings… / Ctrl+comma; phones: the three dots on the project list and in a project. The View menu and the Export window use the same switches. |
@@ -222,7 +251,7 @@ ClipForge uploads nothing and has no logins: it makes the files and the text, th
 |---|---|---|---|
 | "Version X is available" | 1.12.0 | Both | A quiet line on the project list when a newer version is out: What's new, Update, Later, Skip this version. |
 | Check for updates (automatic, once a day; or by hand) | 1.12.0 | Both | Reads one small file (latest.json) from the release page; nothing else is sent or read. Can be switched off. |
-| Also offer test builds | after 1.18.0 (branch photos-phase-2) | Computer (Windows, Mac) | Settings > Updates. Off in a finished version, on in a test build: then the Update button also reads the latest.json of the pre-release `test-builds` and offers the newer of the two, as "1.18.0 (test build 152)". |
+| Also offer test builds | 1.19.0 | Computer (Windows, Mac) | Settings > Updates. Off in a finished version, on in a test build: then the Update button also reads the latest.json of the pre-release `test-builds` and offers the newer of the two, as "1.18.0 (test build 152)". |
 | Update on Windows | 1.12.0 | Windows | Downloads the zip, checks size and SHA-256, unpacks next to the app, swaps the folders after the app closed and restarts; rolls back on failure; opens the download page when the folder cannot be written. |
 | Update on Mac | 1.12.0 | Mac | The same with ClipForge.app; shows the new app in Finder instead when the app's place cannot be changed. |
 | Update on Android | 1.12.0 | Android | Downloads the APK, checks it, hands it to the system installer (Android asks to confirm). |
@@ -398,12 +427,12 @@ Both = phones too.
 From the roadmap in `docs/HANDOVER.md`; not built yet.
 
 - AI voice separation (voice and background as two levels), on the device.
+- Photos: another sky put in from a different photo, Nikon RAW files of the "High Efficiency" kind, the exact look of a photo on a video clip, photos on phones.
 - Speech to text on phones, and a speech engine built into the app (1.11 uses a speech program installed on the computer).
 - Signed and notarized Mac app, a signed Windows installer (the 1.14.1 installer is unsigned); updates for the Linux development build.
-- Removing filler words ("um", "uh") and captions from speech (with the planned on-device transcription).
 - Transcript-based editing, then a local AI assistant (computers, experimental).
 - A separate personal "Publisher" helper that posts for the owner (on hold; see docs/HANDOVER.md). ClipForge itself will not upload or log in anywhere.
-- Voiceover recording.
+- Recording your voice with the microphone inside the app. (A recording you already have can be added and lined up today: Add > Voice recording….)
 - Saved title styles and intro / outro templates.
 - Skip back / forward 5 s buttons; zoom the preview; animated zoom and pan (Ken Burns).
 - Camera-angle sync by sound for overlay items; rounded picture-in-picture corners.

@@ -17,7 +17,7 @@ import 'theme.dart';
 import 'update/update_controller.dart' show updatePlatformProvider;
 
 // "Which build is this?": the About ClipForge box, the small version line
-// on the project list and in Help, and "Copy version info" for bug
+// on the start page and in Help, and "Copy version info" for bug
 // reports. The version itself is lib/core/build_info.dart.
 
 /// This app's build. Tests put another one here.
@@ -172,7 +172,10 @@ class AboutClipForgeDialog extends ConsumerWidget {
             children: [
               Text('ClipForge ${info.version}', style: text.headlineSmall),
               const SizedBox(height: 4),
-              const Text('A video editor for your phone and computer.',
+              Text(
+                  aboutInMenuBar
+                      ? 'Edit your photos and videos on your own computer.'
+                      : 'Edit your videos on your own phone.',
                   style: dim),
               const SizedBox(height: 10),
               row('Build', info.buildNumber ?? 'unknown'),
@@ -292,7 +295,7 @@ class VersionLine extends ConsumerWidget {
 }
 
 /// Whether About ClipForge is in a menu bar (macOS app menu, Windows and
-/// Linux Help menu); phones offer it on the project list's "More" menu.
+/// Linux Help menu); phones offer it on the start page's "More" menu.
 bool get aboutInMenuBar =>
     !kIsWeb &&
     (defaultTargetPlatform == TargetPlatform.macOS ||

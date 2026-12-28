@@ -94,12 +94,12 @@ void main() {
       final calls = _Calls();
       await tester.pumpWidget(_app(c, calls));
       expect(find.byType(MenuBar), findsOneWidget);
-      for (final m in [
-        'File', 'Edit', 'Add', 'Clip', 'Sound', 'Text and speech', 'View', //
-        'Playback', 'Help',
-      ]) {
-        expect(find.widgetWithText(SubmenuButton, m), findsOneWidget);
+      // The start page has three menus; a video has them all.
+      Finder menu(String m) => find.widgetWithText(SubmenuButton, m);
+      for (final m in ['File', 'View', 'Help']) {
+        expect(menu(m), findsOneWidget);
       }
+      expect(menu('Edit'), findsNothing);
       expect(
         tester.getSize(find.byType(MenuBar)).height,
         lessThanOrEqualTo(WindowMenuBar.height),
@@ -115,21 +115,17 @@ void main() {
       );
       await tester.pump();
       await _open(tester, 'File');
-      expect(_item(tester, 'New project').onPressed, isNotNull);
+      expect(_item(tester, 'New video').onPressed, isNotNull);
       expect(_item(tester, 'Open project file…').onPressed, isNotNull);
-      // 1.17: a greyed item says why, on the project list too.
-      expect(
-          _item(tester, 'Back to projects (open a project first)').onPressed,
-          isNull);
-      expect(_item(tester, 'Export… (open a project first)').onPressed, isNull);
+      // Nothing that only a video can do.
+      expect(find.textContaining('Export'), findsNothing);
       expect(
         find.text(platform == TargetPlatform.windows ? 'Exit' : 'Quit'),
         findsOneWidget,
       );
       // Shortcut labels as Windows / Linux write them.
       expect(find.text('Ctrl+N'), findsOneWidget);
-      expect(find.text('Ctrl+E'), findsOneWidget);
-      await tester.tap(find.text('New project'));
+      await tester.tap(find.text('New video'));
       await tester.pumpAndSettle();
       expect(calls['new'], 1);
       await _key(tester, LogicalKeyboardKey.keyO, control: true);
@@ -138,13 +134,20 @@ void main() {
       // An editor opens: its actions, enabled as it says.
       c.attach(c, _editor(calls, canUndo: false));
       await tester.pump();
+      for (final m in [
+        'File', 'Edit', 'Add', 'Clip', 'Sound', 'Text and speech', 'View', //
+        'Playback', 'Help',
+      ]) {
+        expect(menu(m), findsOneWidget);
+      }
       await _open(tester, 'File');
+      expect(find.text('Ctrl+E'), findsOneWidget);
       expect(
-          _item(tester, 'New project (go back to the projects first)')
+          _item(tester, 'New video (go back to the start page first)')
               .onPressed,
           isNull);
       expect(_item(tester, 'Export…').onPressed, isNotNull);
-      await tester.tap(find.text('Back to projects'));
+      await tester.tap(find.text('Back to the start page'));
       await tester.pumpAndSettle();
       expect(calls['back'], 1);
       await _open(tester, 'Edit');
@@ -251,7 +254,7 @@ void main() {
       expect(s.project.clips.length, n);
       expect(find.byType(ExportDialog), findsOneWidget);
       await _open(tester, 'File');
-      await tester.tap(find.text('Back to projects'));
+      await tester.tap(find.text('Back to the start page'));
       await tester.pumpAndSettle();
       expect(find.byType(ExportDialog), findsOneWidget);
       expect(find.byType(EditorScreen), findsOneWidget);

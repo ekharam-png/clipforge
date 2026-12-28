@@ -2,9 +2,15 @@
 
 Read this first in a new session. It records what was built, why, how it fits
 together, how to build and test it, and what is still open. Last updated
+28 December 2026 (1.20.0: "Inspect my video for Instagram", a long video in
+numbered parts cut in pauses, merged onto 1.19.0; the version number and the
+What's new text are set, nothing is released or tagged; see "Inspect my video
+for Instagram"). Before that, the same day (one app for photos and videos:
+start page, Edit in Photos,
+menus, side panel, Export, Settings, icon, website; see "Photos and videos in
+one app") and the release 1.19.0 with all of it. Before that
 25 December 2026 (the Photos page, merged from `photos-phase-2` into main on the
-owner's word and offered as test build 162; no official release yet: that
-needs the owner's yes. Before the merge main was the tag v1.18.0;
+owner's word and offered as test build 162. Before the merge main was the tag v1.18.0;
 see "Photos, phase 1" and "Photos, phase 2"). Before that
 21 November 2026 (1.18.0: fixes from a real test of 1.17.0 on a Mac - a
 probe that cannot wait for ever, the preview player asked from a helper
@@ -2316,7 +2322,7 @@ so neither class could show.
   remove list with non-ASCII paths in the cmd script (CI uses ASCII
   there); the 15 s wait on a slow PC with a scanner.
 
-## Photos, phase 1 (branch `photos-phase-1`, 24 Dec 2026, not released)
+## Photos, phase 1 (branch `photos-phase-1`, 24 Dec 2026; released in 1.19.0)
 
 The owner photographs people, comes home with about 400 pictures (JPEG,
 sometimes NEF of the same picture) and wants to stop paying for Lightroom.
@@ -2429,7 +2435,7 @@ again. Nobody has looked at the screenshots made on Windows and the Mac;
 those looked at came from Linux, also at both window
 sizes (`PHOTOS_SIZE=1028x749`, `1024x642`).
 
-## Photos, phase 2 (branch `photos-phase-2`, 24 Dec 2026, not released)
+## Photos, phase 2 (branch `photos-phase-2`, 24 Dec 2026; released in 1.19.0)
 
 Editing the JPEGs: light, color, crop, the same edits on many photos, saving
 new JPEGs in two sizes. The owner rules of phase 1 hold. Not built, on
@@ -2502,6 +2508,83 @@ with the new files. The speed test now also times plain reading.
 
 A push of `photos-phase-2` followed by a new run cancels the run before it:
 wait for the Mac jobs first, they are often short of machines.
+
+## Photos and videos in one app (1.19.0, 28 Dec 2026)
+
+The owner's 28 points: 14 for the app, 6 for Android, 8 for the website.
+Tried by hand on Windows as test build 173 (all 14 app points work); not
+tried by hand on a Mac or an Android phone, and released on the owner's word
+with that known. 1.19.0 is the code of build 173 with a new number and texts.
+Release day has an order, see the end of this section.
+
+### Where the code is
+
+- Start page: `ui/home/home_screen.dart` (areas Photos and Videos, `Recent`
+  with `RecentShown`), `ui/home/home_extras.dart` (cards, choosing a video for
+  a short). A project knows how many photos and videos it has
+  (`ProjectInfo.photos/videos/empty`).
+- Edit in Photos: `editor_screen.dart` `_editInPhotos` opens `PhotosScreen`
+  with a `PhotoOfVideo`; it gives back an `EditedForVideo` (a NEW copy in
+  `<project>/photos/`), and `ProjectEditor.replacePhoto` puts that in, one
+  undo step. `media/photos/photo_sources.dart` notes in
+  `<project>/photos/made-from.json` which original and which edits a copy
+  has, so the original opens again and not the copy.
+- Two tours: `ui/help/tour.dart` (`TourKind`), `tour_photos.dart`. The photo
+  tour has drawn pictures and its own data in a temporary folder.
+- Menus: `ui/app_menu.dart`; the snapshot has the start page and a video.
+- Side panel: `tools.dart` `InspectorPanel`; full height, `_wide` in
+  `editor_screen.dart`. `EditorSession.textTakesPanel`: below 1060 px (more
+  with History open) the Text window and the side panel take turns.
+- Sliders from the middle: `ui/middle_slider.dart`, used by Photos and Look.
+- Export: `export_dialog.dart`; the last choice is `AppSettings.exportTo`.
+- The name on a saved photo: `ui/photos/photo_mark.dart` draws the letters,
+  `native/photo_engine` `pe_save_marked` puts them on the finished pixels.
+- Icon: `design/icon.svg`, `tool/make_icons.py` makes every size of it.
+
+### Where things moved
+
+| Was | Is |
+|---|---|
+| New project | New video |
+| Project list, Back to projects | Start page, Back to the start page |
+| Add media (and four more Add buttons in the side panel) | one Add button above the timeline |
+| View > Shape, Video size | File, next to Export |
+| Clip > Make a short from here, Make shorts from markers | File |
+| Part > Cut out / Delete and leave a gap | Cut out and close the gap / Cut out and leave a gap |
+| Look: Warmth, Brightness | Temperature, Exposure (order and scale as in Photos) |
+| Settings: Editing, Text window, Export, Suggestions, Updates | General, Photos, Videos |
+| Phone: three dots in a video | Project |
+| Phone: Undo and Redo at the top | next to Play |
+
+### Small choices taken (the owner can change them)
+
+- A video with nothing in it is removed when it is left, and old empty ones
+  (over a day) once per run. One with a title or a sound only is kept.
+- Edit in Photos on a photo that did not come from the Photos page opens the
+  file itself, with no edits. The original is never changed there either.
+- The name is written on photos that are saved, not on those that go into a
+  video and not on what Claude saves.
+- The Shape button also stays at the top, next to Export.
+- Facebook keeps the shape of the video.
+- In the first Export window nothing is chosen, so that the first video does
+  not get a size by accident. After that the last choice is there.
+- The part bar has two rows where the side panel leaves it under 1240 px.
+
+### Pictures for the website
+
+`tool/make_tour_photos.py build/site-shoot` draws twelve landscapes, and
+`integration_test/photos_pictures_test.dart` takes the `photos_*` pictures
+of the real Photos page with them. The others come from
+`flutter test --dart-define=SCREENSHOTS=true`. The texts of all of them are in
+`web/content/shots.json`; the link picture is made of `photos_in_video.png`.
+
+### Release day, in this order (needs the owner's yes)
+
+1. Version number, CHANGELOG ("Next version" gets it), merge into main.
+   The website is built from main: it is live a few minutes after that, so
+   the merge and the release belong to the same hour.
+2. Tag, release with the Windows, Mac and Android files, latest.json.
+3. Look at the website: download buttons, the Photos page, the link picture.
 
 ## A real Mac test; the side panel; the project list (1.18.0, 21 Nov 2026)
 
@@ -4115,7 +4198,7 @@ tester, and must say exactly which build they ran).
    `ClipForge-<version>-claude-skill.zip`; the owner's guide is
    `docs/claude-setup.html`.
 
-History so far: 1.16 Send feedback (page, what-is-sent box, draft, local limit, update-log tick box), one source for outside addresses (links.json, in latest.json, remembered by the app), the website and the Pages signpost, RENAMING.md; 1.15 menus by task, one Settings page, suggestions, the phone layout, context menu, three downloads; 1.14.1 "Read me first.html" in the Windows and Mac downloads (instead of Release notes.txt), Windows update by replacing the folder's contents (the rename never happened on a real PC), helper must report in, cmd fallback, update-log.txt, tidy-up, Inno Setup installer; 1.14 publishing kit (destinations, export several, publishing notes, chapters, share / upload pages), shorts in the app, good-moment markers, suggest_shorts / export_kit for Claude, Connect to Claude buttons, update leftovers and apply-at-start; 1.13 Text window, sound waves, who is speaking; 1.12 self-update (banner, Windows / Mac swap, Android installer), Claude helper installed by the app + hand-over, Connect to Claude page, get_guide, self_test, Windows jobs survive Claude Code, old -> new answers, media table; 1.11 speech to text on computers (transcribe, captions from speech, gentle filler removal with put back, Transcript column, shorts for Claude, right-to-left text), unique project names, app lock fix; 1.10 voice recorded separately (asked on add, lined up by sound, linked, nudge, add_voice / align_audio); 1.9 Claude control from the owner's test (export jobs, short answers, open-in-app lock, dry runs, warnings); 1.8 Android media copies (missing-file fix), gallery search, fixed signing key, phone speed, fit/loop music, free music search, feature log; 1.7 fades, filters, text styles, snapping, duplicate / copy settings, sound-only export, frame rate, menus and keyboard; 1.6 crop and position, overlay track (picture-in-picture); 1.5 sound tracks, separate sound, adaptive silences, video size; 1.0 basic editor; 1.1 round-2 features; 1.2 review fixes +
+History so far: 1.20 Inspect my video for Instagram (a long video in numbered parts); 1.19 the Photos page, photos and videos in one app, test builds; 1.16 Send feedback (page, what-is-sent box, draft, local limit, update-log tick box), one source for outside addresses (links.json, in latest.json, remembered by the app), the website and the Pages signpost, RENAMING.md; 1.15 menus by task, one Settings page, suggestions, the phone layout, context menu, three downloads; 1.14.1 "Read me first.html" in the Windows and Mac downloads (instead of Release notes.txt), Windows update by replacing the folder's contents (the rename never happened on a real PC), helper must report in, cmd fallback, update-log.txt, tidy-up, Inno Setup installer; 1.14 publishing kit (destinations, export several, publishing notes, chapters, share / upload pages), shorts in the app, good-moment markers, suggest_shorts / export_kit for Claude, Connect to Claude buttons, update leftovers and apply-at-start; 1.13 Text window, sound waves, who is speaking; 1.12 self-update (banner, Windows / Mac swap, Android installer), Claude helper installed by the app + hand-over, Connect to Claude page, get_guide, self_test, Windows jobs survive Claude Code, old -> new answers, media table; 1.11 speech to text on computers (transcribe, captions from speech, gentle filler removal with put back, Transcript column, shorts for Claude, right-to-left text), unique project names, app lock fix; 1.10 voice recorded separately (asked on add, lined up by sound, linked, nudge, add_voice / align_audio); 1.9 Claude control from the owner's test (export jobs, short answers, open-in-app lock, dry runs, warnings); 1.8 Android media copies (missing-file fix), gallery search, fixed signing key, phone speed, fit/loop music, free music search, feature log; 1.7 fades, filters, text styles, snapping, duplicate / copy settings, sound-only export, frame rate, menus and keyboard; 1.6 crop and position, overlay track (picture-in-picture); 1.5 sound tracks, separate sound, adaptive silences, video size; 1.0 basic editor; 1.1 round-2 features; 1.2 review fixes +
 Claude control; 1.3 Voice focus, quit crash fix, drag and drop, graphics
 card; 1.4 help and tour, Windows menu bar, instant sound, History, long
 videos, version numbers.
@@ -4282,7 +4365,8 @@ Not verified:
   (today: https + SHA-256 from the same release page); update for the
   Linux build; MCP prompts.
 - Searchable music library — built in 1.8 (Openverse); Jamendo direct needs a client_id.
-- Voiceover recording — no microphone in the build container.
+- Recording a voice-over with the microphone inside the app — no microphone in the
+  build container. (Adding a finished recording is built: Add > Voice recording….)
 - Saved (user-made) title styles and intro / outro templates (one-tap filters and built-in title styles exist since 1.7).
 - iPhone (needs $99/year Apple account), stickers, keyframes, green screen.
 - Camera-angle sync by sound for overlay items (see "Crop and position,
@@ -4554,10 +4638,112 @@ object, gradient, change sky, snow or grass".
 - Before an official release: the owner's hand test on Windows and a Mac, a new
   version number (still 1.18.0), its release notes and what's-new text.
 
-## Inspect my video for Instagram: a long video in parts (Dec 2026, 82 tools)
+## Texts and the Claude test for build 162 (25 Dec 2026)
 
-Not in a release; no version number changed. CHANGELOG has it under "Unreleased"
-(the What's new parser skips that heading).
+- **What's new without a version number.** `CHANGELOG.md` starts with "## Next version (now in
+  the test builds)". Only the app shows it (`nextVersion` in `lib/ui/help/whats_new.dart`); the
+  website, the release notes, "Read me first" and the card after an update read numbered versions
+  only. For a release: give that heading the number and the date, take the "since test build 158"
+  points out, bump `pubspec.yaml`, and change "test" in the Photos table of `docs/FEATURES.md` and
+  the words "test builds" in both READMEs. The switch in Settings still says "(being tested)".
+- **Build 162 was made before these texts.** Its Help is right about the photos, but its What's new
+  and the guide inside its Claude helper are the old ones. The next build has the new ones.
+- **`docs/testing/claude-control-test-7.md`**: all 80 tools; section P is the photos, A to L are
+  test 6. Section P was tried with the real helper on Linux with public sample photos (P2, P19 and
+  the export in P18 need the app or a person and were not). NOT yet run on the owner's computer.
+- Give `look_from_photo` only to video clips: photos put in a video have their edits already, so
+  with `clip_id` "all" they get them twice.
+
+## Fixes after the hand test of build 162 (26 Dec 2026)
+
+On branch `claude/clever-hypatia-5vb5iv`; not merged, no test build published.
+
+- **Speed of a part** stays absolute (0.5x is 0.5x of the original, whatever the clip had). Only the
+  promise was wrong: `partLengthAtSpeed` tries the real edit on a scratch project and measures it.
+- **Put sound back**: `AudioClip.cameraMuted` (JSON only when true) remembers that the camera was
+  muted before or because of a separate voice. Older projects lack it: there the sound comes on.
+- **Tour from Help**: `HomeScreen._busy` stays true while a project just made is open, and a tour
+  asked for then was dropped. `_run` and `_openPhotos` look for a waiting tour when they end.
+- **Subject** (`select.rs`): a prior toward the middle of the box that fades round by round, holes
+  filled, far pieces dropped. **Grass**: a color model of the surest low, even green; roughness
+  counts less at the bottom, where single blades show. **Snow**: pieces that touch the sky more
+  than rock are clouds. **Sky edge**: `between_twigs` counts sky pixels in the edge cells.
+- Known: a subject can take a piece of the wall behind it; snow marks bright roads or white fur
+  where there is no snow; sky can take sunlit pale leaves; a large gap in a blurred tree stays
+  bright. The photo of the report (picsum p1027) could not be fetched here; a public-domain
+  close-up portrait was used and is not in the repository.
+- **Export guess**: a video counts by its own size on disk, a photo as nearly still
+  (`export_estimate.dart`). **Shorts**: a rest of a clip under 0.4 s is left out (`kSliverMs`).
+- FFmpeg advice names the download page for computers without winget
+  (`kFfmpegDownloadUrl`; opened only on a click). `C:\ffmpeg\bin` is a place the helper looks in.
+
+## Fixes after the hand test of build 165 (27 Dec 2026)
+
+Same branch; not merged, no test build published.
+
+- **A person in the box** (`select.rs`, `faces::heads`): the face finder that is in the app anyway
+  (YuNet) says where heads are. The face up to the hairline is forced in, around it is likely hair,
+  below it likely the body (`from_head`). Colors alone cannot do it: a forehead in the sun or dark
+  hair looks like the background. Positions only: nobody is recognized, nothing is stored. A box
+  too small still gets the whole head; one that ends within 4% of the photo's edge goes to the edge.
+  Looked at with seven public-domain portraits (from the PyPI packages scikit-image and
+  face_recognition), not in the repository. Known: some background of the same color right above or
+  beside a head can stay sharp.
+- **Apply to all clips**: `isEditedPhoto` knows a photo from the Photos page by its place,
+  `<project id>/photos/`. A video's look skips it (not after
+  the project went through a project file: its media then lie elsewhere). Plain photos still get all of it, fit included.
+- **A SnackBar with a button stays for good** in this Flutter unless `persist: false`. All four that
+  have a button say so now; `test/ui/build165_test.dart` checks the source for new ones.
+- **What's new** names no test build number any more (it was out of date with every build).
+
+## Photos page: nine points from the owner's test of build 167 (27 Dec 2026)
+
+1. Skin, teeth, eyes and background have a button each over the sliders
+   (`RecipeButtons`, photo_local.dart); they stay in Parts too, and the hover
+   text of Parts names them. A photo that has one already: the button (blue
+   edge) opens it (`LocalWork.startOrChoose`), it makes no second.
+2. A part made by a ready-made one is known by its name (`AreaRecipe.of`): its
+   own sliders come first and are scrolled into sight (`_InSight`), the rest is
+   under More. The choice of a new part folds into "Add another part".
+3. Slider groups are the editor's `PanelSection` (new: `side`, `action`,
+   `changedTip`), ids `photo.<group>`; only "Used most" starts open, so that all
+   four headings fit in a window 720 high. A part shares them with the whole
+   photo. `PanelScroll` keeps its scroll bar.
+4. Edit and Save… are buttons in the bar of the grid, the rest is More. In the
+   large view and in Compare Edit stays at the top; while editing Save stays
+   under the sliders.
+5. The Photos page brings its own menus (`photo_menu.dart`,
+   `AppMenuController.attachPhotos`); the video menus are gone while it is open,
+   also Ctrl+N and Ctrl+O of the project list, which still worked behind it.
+   Keys are only shown, the page answers them. On a Mac they stand in the name:
+   its menu bar would take Cmd+C or a letter away from a text box.
+6. "Show only" (funnel, boxes, blue, squares) and "Mark this photo" (line above,
+   yellow stars, round colors).
+7. "Rejected: shown / hidden / only these".
+8. The lists at the left fold (`photos.<list>`); the dot says that a folded one
+   filters. "Find faces" stands by the icon.
+9. `kAdjustGroups` is the one order; `kAreaGroups` is made from it.
+
+The tour names nothing that changed, so it is as it was.
+Told by the owner, not to be fixed yet: updating with two ClipForge windows open
+fails and blames the system; the black bars of a clip turn dark gray in the
+preview at brightness +100 (export not checked); loose curls on one test
+portrait still blur with a visible edge.
+
+## Inspect my video for Instagram: a long video in parts (1.20.0, 28 Dec 2026, 82 tools)
+
+Version 1.20.0 in `pubspec.yaml`, `CHANGELOG.md` ("## 1.20.0") and
+`docs/FEATURES.md`; not tagged and not released: that is the owner's step.
+Built on a branch from before 1.19.0 and merged onto it. Menus and the Export
+window are those of 1.19.0; the feature only adds its ways in: **File** >
+**Inspect for Instagram…** (after "Export several…"), the phone's **More** with
+nothing selected (last in "Clip"), and in the Export window the button at the
+end of what a destination adds (`_presetDetails`) for Instagram, Shorts and
+WhatsApp, or the suggestion line in its place for Instagram and a video over a
+minute. The phone's **Project** menu does not have it. Since 1.19.0 the Export
+window remembers where the last video went, so the button is there at once
+when that was one of the three. 82 tools = 76 for video and 6 for photos;
+`docs/testing/claude-control-test-7.md` still covers the 80 of 1.19.0.
 
 - What it is: one window that listens to the finished timeline, proposes cuts in
   pauses, lets each cut be played / moved / removed, exports the parts as
@@ -4606,6 +4792,18 @@ Not in a release; no version number changed. CHANGELOG has it under "Unreleased"
   with the real ffmpeg: a 130 s talk in 3 parts, and one with steady music),
   `test/mcp/tools_parts_test.dart` (real ffmpeg for listening, pretend engine
   for the export), `test/ui/instagram_parts_ui_test.dart` (phone and computer).
+  Since 1.20.0: `test/ui/inspect_ways_in_test.dart` (phone, 390 wide: each way
+  in with the labels tapped: More 2 taps; Export, a destination, the button 3
+  taps, 2 when the destination is remembered; the Project menu has none) and
+  `integration_test/instagram_parts_app_test.dart` (the real app on Linux with
+  the real ffmpeg and a 130 s talk made on the spot: on a computer File >
+  Inspect for Instagram…, the proposals, a cut played, moved and put back, the
+  three files measured; at phone size every way in, upright small parts, Next
+  part with a pretend share sheet). Run it like `real_app_test.dart`, with
+  `PARTS_OUT` and `PARTS_SHOTS` for its folder and pictures.
+- Seen in that run, not changed: "Full quality (1080p)" makes a 640 x 360 video
+  1920 x 1080; on a phone the suggestion line in the Export window is below
+  the question about the shape, so a wide video needs a scroll to see it.
 - Simplified: Play uses the timeline's player behind the window (no small
   picture in the window). Words of a transcript are not used to place cuts.
   "Small" never makes a picture larger. A part gets no fades of its own, and

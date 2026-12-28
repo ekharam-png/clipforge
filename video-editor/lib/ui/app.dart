@@ -54,9 +54,19 @@ class ClipForgeApp extends ConsumerWidget {
                   })
               : null,
           openHelp: () => withNavigator((c) {
-            openHelp(c);
+            // On the Photos page it is the help about photos.
+            openHelp(c,
+                about: appMenu.photos != null
+                    ? HelpAbout.photos
+                    : appMenu.editor != null
+                        ? HelpAbout.videos
+                        : null);
           }),
-          showTour: tour.requestStart,
+          showTour: () => tour.requestStart(appMenu.photos != null
+              ? TourKind.photos
+              : appMenu.editor != null
+                  ? TourKind.videos
+                  : null),
           showAbout: () => withNavigator((c) {
             showAboutClipForge(c);
           }),
@@ -71,6 +81,9 @@ class ClipForgeApp extends ConsumerWidget {
           }),
           showShortcuts: () => withNavigator((c) {
             showHelpArticle(c, 'keyboard-shortcuts');
+          }),
+          showPhotoShortcuts: () => withNavigator((c) {
+            showHelpArticle(c, 'photos-keys');
           }),
           openSettings: () => withNavigator((c) {
             openSettings(c);

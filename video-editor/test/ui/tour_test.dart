@@ -331,6 +331,25 @@ void main() {
       expect(fakes.store.projects.keys, ['p1']);
     });
 
+    testWidgets('a project that was only just made', (tester) async {
+      useScreen(tester, desktop);
+      final fakes = Fakes(projects: [sampleProject()]);
+      await tester.pumpWidget(fakes.app(const HomeScreen()));
+      await settle(tester);
+      await tester.tap(find.text('New video'));
+      await settle(tester);
+      expect(find.byType(EditorScreen), findsOneWidget);
+      await tester.tap(find.byTooltip('Help'));
+      await settle(tester);
+      await tester.tap(find.text('Show the tour'));
+      await settle(tester);
+      expect(find.byType(EditorScreen), findsNothing);
+      expect(tourOf(tester).active, isTrue);
+      expectStepShown(tester, tourOf(tester).step!, desktop);
+      await tester.tap(find.text('Skip tour'));
+      await settle(tester);
+    });
+
     testWidgets('from the project list', (tester) async {
       useScreen(tester, phone);
       final fakes = Fakes(projects: [sampleProject()]);

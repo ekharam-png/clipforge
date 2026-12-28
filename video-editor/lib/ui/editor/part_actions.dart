@@ -118,6 +118,9 @@ void _say(BuildContext context, String message, {VoidCallback? undo}) {
   ScaffoldMessenger.maybeOf(context)
     ?..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
+      // With a button it would stay for good, over the lower rows.
+      persist: false,
+      duration: Duration(seconds: undo == null ? 4 : 6),
       content: Text(message),
       action: undo == null ? null : SnackBarAction(label: 'Undo', onPressed: undo),
     ));
@@ -480,56 +483,81 @@ class PartBar extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Divider(height: 1),
-        SizedBox(
-          height: 40,
-          child: Row(
+        LayoutBuilder(builder: (context, room) {
+          final what = [
+            const SizedBox(width: 10),
+            const Icon(Icons.select_all, size: 16, color: AppColors.accent),
+            const SizedBox(width: 6),
+            Text(
+              '${_range(part)} · ${formatLength(part.lengthMs)}',
+              key: const ValueKey('part-length'),
+              style: const TextStyle(
+                  fontSize: 12.5, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(width: 6),
+            _rowsButton(context),
+          ];
+          final actions = SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                button(Act.partCutOut),
+                button(Act.partDelete, label: 'Cut out, leave a gap'),
+                button(Act.partSilence),
+                button(Act.partLower, label: 'Lower'),
+                button(Act.partSpeed),
+                button(Act.partClean, label: 'Clean up'),
+                _more(context),
+              ],
+            ),
+          );
+          final end = [
+            IconButton(
+              key: const ValueKey('part-help'),
+              tooltip: 'Help: select a part',
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.help_outline, size: 17),
+              onPressed: () => showHelpArticle(context, 'select-a-part'),
+            ),
+            IconButton(
+              key: const ValueKey('part-clear'),
+              tooltip: 'Clear the selected part (Esc)',
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.close, size: 18),
+              onPressed: s.clearPart,
+            ),
+            const SizedBox(width: 4),
+          ];
+          if (room.maxWidth >= 1240) {
+            return SizedBox(
+              height: 40,
+              child: Row(children: [
+                ...what,
+                const VerticalDivider(width: 12, indent: 8, endIndent: 8),
+                Expanded(child: actions),
+                ...end,
+              ]),
+            );
+          }
+          // Beside the side panel there is not room for all of it in one
+          // row: the actions get their own, so that none is out of sight.
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SizedBox(width: 10),
-              const Icon(Icons.select_all, size: 16, color: AppColors.accent),
-              const SizedBox(width: 6),
-              Text(
-                '${_range(part)} · ${formatLength(part.lengthMs)}',
-                key: const ValueKey('part-length'),
-                style: const TextStyle(
-                    fontSize: 12.5, fontWeight: FontWeight.w600),
+              SizedBox(
+                height: 36,
+                child: Row(children: [...what, const Spacer(), ...end]),
               ),
-              const SizedBox(width: 6),
-              _rowsButton(context),
-              const VerticalDivider(width: 12, indent: 8, endIndent: 8),
-              Expanded(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      button(Act.partCutOut),
-                      button(Act.partDelete, label: 'Delete, leave a gap'),
-                      button(Act.partSilence),
-                      button(Act.partLower, label: 'Lower'),
-                      button(Act.partSpeed),
-                      button(Act.partClean, label: 'Clean up'),
-                      _more(context),
-                    ],
-                  ),
+              SizedBox(
+                height: 36,
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: actions,
                 ),
               ),
-              IconButton(
-                key: const ValueKey('part-help'),
-                tooltip: 'Help: select a part',
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.help_outline, size: 17),
-                onPressed: () => showHelpArticle(context, 'select-a-part'),
-              ),
-              IconButton(
-                key: const ValueKey('part-clear'),
-                tooltip: 'Clear the selected part (Esc)',
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.close, size: 18),
-                onPressed: s.clearPart,
-              ),
-              const SizedBox(width: 4),
             ],
-          ),
-        ),
+          );
+        }),
         if (rowsNote)
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
@@ -906,6 +934,9 @@ Future<void> showSpeedDialog(BuildContext context, EditorSession s) async {
   var speed = 0.5;
   bool? muteChoice;
   bool mute() => muteChoice ?? speed < 0.5;
+  final before = s.project;
+  final now0 = part.clampTo(before.durationMs).lengthMs;
+  final rows = s.partRows.value;
   final ok = await showDialog<bool>(
     context: context,
     builder: (dialog) => StatefulBuilder(
@@ -943,8 +974,9 @@ Future<void> showSpeedDialog(BuildContext context, EditorSession s) async {
               ),
               Text(
                   '${formatSpeed(speed)}: this part will take '
-                  '${formatLength((part.clampTo(s.project.durationMs).lengthMs / speed).round())} '
-                  '(now ${formatLength(part.clampTo(s.project.durationMs).lengthMs)}).',
+                  '${formatLength(partLengthAtSpeed(before, part, speed, rows: rows))} '
+                  '(now ${formatLength(now0)}'
+                  '${_speedNow(before, part)}).',
                   key: const ValueKey('part-speed-result'),
                   style: const TextStyle(fontSize: 12.5)),
               CheckboxListTile(
@@ -992,6 +1024,18 @@ Future<void> showSpeedDialog(BuildContext context, EditorSession s) async {
               '${mute() ? ', without its own sound' : ''}. '
               'Music and other sound stayed as they were.',
       undo: r.problem == null ? s.editor.undo : null);
+}
+
+/// ", at 2x": how fast the video in [part] plays already; nothing at
+/// normal speed or where the clips differ.
+String _speedNow(Project p, TimelinePart part) {
+  final speeds = {
+    for (final x in clipsInPart(p, part))
+      if (x.clip.type == ClipType.video) x.clip.speed,
+  };
+  return speeds.length == 1 && speeds.single != 1
+      ? ', at ${formatSpeed(speeds.single)}'
+      : '';
 }
 
 /// The levels "Only when speaking" offers between a speaker's turns.

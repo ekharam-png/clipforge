@@ -51,6 +51,7 @@ import '../media/photos/photo_engine.dart';
 import '../media/photos/photo_hdr.dart';
 import '../media/photos/photo_look.dart';
 import '../media/photos/photo_save.dart';
+import '../media/photos/photo_sources.dart';
 import '../media/sound_align.dart';
 import '../media/sound_peaks_job.dart';
 import '../media/speech_map.dart';
@@ -689,7 +690,7 @@ class ClipForgeTools {
         '${info.openedAt.toLocal().toString().split('.').first}, app process '
         '${info.pid}). The app keeps its own copy and autosaves it, which '
         'would overwrite these edits. Ask the user to close the project in '
-        'the app (back to the project list), then repeat the edit. Reading '
+        'the app (back to the start page), then repeat the edit. Reading '
         '(get_project, export_video, export_srt) works while it is open.');
   }
 
@@ -2289,7 +2290,13 @@ class ClipForgeTools {
           throw ToolError('The clip this sound came from is no longer in the '
               'project.');
         }
-        return _Done('The sound is back on clip ${audio.sourceClipId}.');
+        final clip = e.project.clips
+            .where((c) => c.id == audio.sourceClipId)
+            .firstOrNull;
+        return _Done('The sound is back on clip ${audio.sourceClipId}.'
+            '${clip?.muted ?? false ? ' The clip was muted before its sound '
+                'was separated, so it is muted again (set_clip_properties '
+                'muted false to hear it).' : ''}');
       }),
     ),
     ToolDef(
@@ -2484,7 +2491,8 @@ class ClipForgeTools {
       description:
           'Like "Apply to all clips" in the app: gives every other clip this '
           'clip\'s look (brightness, contrast, saturation, filter, warmth, '
-          'zoom, fit), speed (videos only) and / or sound settings (videos '
+          'zoom, fit; a video\'s look leaves photos edited on the Photos page '
+          'as they are), speed (videos only) and / or sound settings (videos '
           'only). One step.$_editNote',
       properties: {
         'project_id': _projectId,
@@ -3213,6 +3221,11 @@ class ClipForgeTools {
       final notes = <String>[];
       void note(String text) {
         if (!notes.contains(text)) notes.add(text);
+      }
+
+      if (all && photo is String && targets.any(isEditedPhoto)) {
+        targets.removeWhere(isEditedPhoto);
+        note('photos that were edited on the Photos page keep their own look');
       }
 
       final speed = _d(a, 'speed');

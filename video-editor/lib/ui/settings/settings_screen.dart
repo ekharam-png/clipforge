@@ -10,14 +10,17 @@ import '../claude/connect_claude.dart';
 import '../feedback/feedback_screen.dart';
 import '../help/help_screen.dart';
 import '../help/whats_new.dart' show kWhatsNewId;
+import '../../media/photos/photo_save.dart' show PhotoSize;
 import '../photos/photo_cache_button.dart';
+import '../photos/photo_mark.dart' show kPhotoMarkLength;
+import '../photos/photo_save_dialog.dart' show kSaveSizes, savedPhotoSize;
 import '../photos/photo_session.dart' show photosSupportedProvider;
 import '../theme.dart';
 import '../update/update_controller.dart';
 import '../update/update_ui.dart';
 
 // The ONE Settings page (1.15). Computers: File > Settings… (Ctrl/Cmd+,),
-// a window; phones: the three dots on the project list and the editor's
+// a window; phones: the three dots on the start page and the editor's
 // project menu, a page. Every switch here is the app's setting itself
 // (AppSettings over AppPrefs, and the update controller for the automatic
 // check), so the View menu and this page can never disagree.
@@ -147,6 +150,10 @@ class _SettingsBodyState extends ConsumerState<SettingsBody> {
           padding: const EdgeInsets.only(top: 20, bottom: 2),
           child: Text(text, style: Theme.of(context).textTheme.titleSmall),
         );
+    Widget small(String text) => Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: Text(text, style: Theme.of(context).textTheme.labelLarge),
+        );
     Widget toggle(String key, String title, String subtitle, bool value,
             ValueChanged<bool> onChanged, {String? articleId}) =>
         SwitchListTile(
@@ -165,7 +172,142 @@ class _SettingsBodyState extends ConsumerState<SettingsBody> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          heading('Editing'),
+          heading('General'),
+          toggle(
+              'settings-suggestions',
+              'Show suggestions',
+              'One quiet line with a tip when ClipForge sees something it '
+                  'can help with. Never while the video plays.',
+              settings.suggestions,
+              settings.setSuggestions,
+              articleId: 'suggestions'),
+          toggle(
+              'settings-tips',
+              'Show a tip on the start page',
+              'One line about something that is easy to miss, a new one '
+                  'each day.',
+              settings.tips,
+              settings.setTips),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton(
+              key: const ValueKey('settings-show-hidden'),
+              onPressed: (_hidden ?? 0) == 0
+                  ? null
+                  : () async {
+                      final n = await settings.showHiddenHintsAgain();
+                      if (!mounted) return;
+                      setState(() => _hidden = 0);
+                      _say(n == 1
+                          ? 'One suggestion can show again.'
+                          : '$n suggestions can show again.');
+                    },
+              child: Text((_hidden ?? 0) == 0
+                  ? 'Show hidden suggestions again (none hidden)'
+                  : 'Show hidden suggestions again ($_hidden)'),
+            ),
+          ),
+          toggle(
+              'settings-auto-updates',
+              'Check for updates automatically',
+              'Once a day, quietly. Nothing is installed without asking.',
+              updates.autoCheck,
+              updates.setAutoCheck),
+          if (updates.testBuildsSupported)
+            toggle(
+                'settings-test-builds',
+                'Also offer test builds',
+                'Newer versions that are still being tried out. They can '
+                    'have faults. Off: only finished versions.',
+                updates.testBuilds,
+                updates.setTestBuilds),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton(
+              key: const ValueKey('settings-check-now'),
+              onPressed: () => checkForUpdatesNow(context),
+              child: const Text('Check now'),
+            ),
+          ),
+          const VersionLine(
+              padding: EdgeInsets.only(top: 8, bottom: 2),
+              textAlign: TextAlign.left),
+          if (claude.supported) ...[
+            small('Claude'),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Text(
+                key: const ValueKey('settings-claude-status'),
+                _claude == null
+                    ? 'Checking…'
+                    : _claude!.problem != null
+                        ? 'The helper for Claude could not be put in place: '
+                            '${_claude!.problem}'
+                        : _claude!.installed
+                            ? 'The helper for Claude is on this computer. '
+                                '"Connect…" shows whether Claude uses it.'
+                            : 'The helper for Claude is not on this computer '
+                                'yet.',
+                style: dim,
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton(
+                key: const ValueKey('settings-connect-claude'),
+                onPressed: () => openConnectClaude(context),
+                child: const Text('Connect…'),
+              ),
+            ),
+          ],
+          small('About'),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton(
+                key: const ValueKey('settings-about'),
+                onPressed: () => showAboutClipForge(context),
+                child: const Text('About ClipForge'),
+              ),
+              OutlinedButton(
+                key: const ValueKey('settings-copy-version'),
+                onPressed: () => copyVersionInfo(context),
+                child: const Text('Copy version info'),
+              ),
+              OutlinedButton(
+                key: const ValueKey('settings-whats-new'),
+                onPressed: () => openHelp(context, articleId: kWhatsNewId),
+                child: const Text("What's new"),
+              ),
+              OutlinedButton(
+                key: const ValueKey('settings-send-feedback'),
+                onPressed: () => openFeedback(context),
+                child: const Text('Send feedback'),
+              ),
+              OutlinedButton(
+                key: const ValueKey('settings-licences'),
+                onPressed: () => showLicensePage(
+                    context: context, applicationName: kAppName),
+                child: const Text('Licences'),
+              ),
+            ],
+          ),
+          if (ref.watch(photosSupportedProvider)) ...[
+            heading('Photos'),
+            const _PhotoCopies(),
+            toggle(
+                'settings-photos',
+                'Show Photos on the start page',
+                'Choose the best pictures of a shoot and edit them. Your '
+                    'original photos are never changed.',
+                settings.photos,
+                settings.setPhotos,
+                articleId: 'photos'),
+            const PhotoCacheButton(),
+          ],
+          heading('Videos'),
           toggle(
               'settings-snapping',
               'Snap to playhead and edges',
@@ -201,11 +343,10 @@ class _SettingsBodyState extends ConsumerState<SettingsBody> {
                 settings.setSmoothPreview,
                 articleId: 'phone-speed'),
           if (!phone) ...[
-            heading('Text window'),
             const SizedBox(height: 6),
             Row(
               children: [
-                const Expanded(child: Text('Where it opens')),
+                const Expanded(child: Text('Text window')),
                 SegmentedButton<bool>(
                   key: const ValueKey('settings-text-dock'),
                   showSelectedIcon: false,
@@ -219,7 +360,6 @@ class _SettingsBodyState extends ConsumerState<SettingsBody> {
               ],
             ),
           ],
-          heading('Export'),
           toggle(
               'settings-graphics-card',
               'Use graphics card (faster)',
@@ -228,141 +368,94 @@ class _SettingsBodyState extends ConsumerState<SettingsBody> {
               settings.graphicsCard,
               settings.setGraphicsCard,
               articleId: 'graphics-card'),
-          if (ref.watch(photosSupportedProvider)) ...[
-            heading('Photos'),
-            toggle(
-                'settings-photos',
-                'Photos page (being tested)',
-                'Choose the best pictures of a shoot and edit them. Puts '
-                    'Photos in the Start row. Your original photos are '
-                    'never changed.',
-                settings.photos,
-                settings.setPhotos,
-                articleId: 'photos'),
-            const PhotoCacheButton(),
-          ],
-          heading('Suggestions'),
-          toggle(
-              'settings-suggestions',
-              'Show suggestions',
-              'One quiet line with a tip when ClipForge sees something it '
-                  'can help with. Never while the video plays.',
-              settings.suggestions,
-              settings.setSuggestions,
-              articleId: 'suggestions'),
-          toggle(
-              'settings-tips',
-              'Show a tip on the project list',
-              'One line about something that is easy to miss, a new one '
-                  'each day.',
-              settings.tips,
-              settings.setTips),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton(
-              key: const ValueKey('settings-show-hidden'),
-              onPressed: (_hidden ?? 0) == 0
-                  ? null
-                  : () async {
-                      final n = await settings.showHiddenHintsAgain();
-                      if (!mounted) return;
-                      setState(() => _hidden = 0);
-                      _say(n == 1
-                          ? 'One suggestion can show again.'
-                          : '$n suggestions can show again.');
-                    },
-              child: Text((_hidden ?? 0) == 0
-                  ? 'Show hidden suggestions again (none hidden)'
-                  : 'Show hidden suggestions again ($_hidden)'),
-            ),
-          ),
-          heading('Updates'),
-          toggle(
-              'settings-auto-updates',
-              'Check for updates automatically',
-              'Once a day, quietly. Nothing is installed without asking.',
-              updates.autoCheck,
-              updates.setAutoCheck),
-          if (updates.testBuildsSupported)
-            toggle(
-                'settings-test-builds',
-                'Also offer test builds',
-                'Newer versions that are still being tried out. They can '
-                    'have faults. Off: only finished versions.',
-                updates.testBuilds,
-                updates.setTestBuilds),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton(
-              key: const ValueKey('settings-check-now'),
-              onPressed: () => checkForUpdatesNow(context),
-              child: const Text('Check now'),
-            ),
-          ),
-          const VersionLine(
-              padding: EdgeInsets.only(top: 8, bottom: 2),
-              textAlign: TextAlign.left),
-          if (claude.supported) ...[
-            heading('Claude'),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Text(
-                key: const ValueKey('settings-claude-status'),
-                _claude == null
-                    ? 'Checking…'
-                    : _claude!.problem != null
-                        ? 'The helper for Claude could not be put in place: '
-                            '${_claude!.problem}'
-                        : _claude!.installed
-                            ? 'The helper for Claude is on this computer. '
-                                '"Connect…" shows whether Claude uses it.'
-                            : 'The helper for Claude is not on this computer '
-                                'yet.',
-                style: dim,
-              ),
-            ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton(
-                key: const ValueKey('settings-connect-claude'),
-                onPressed: () => openConnectClaude(context),
-                child: const Text('Connect…'),
-              ),
-            ),
-          ],
-          heading('About'),
+        ],
+      ),
+    );
+  }
+}
+
+/// How new copies of photos are saved: their size, and the user's name in
+/// the corner. The originals never get either.
+class _PhotoCopies extends ConsumerStatefulWidget {
+  const _PhotoCopies();
+
+  @override
+  ConsumerState<_PhotoCopies> createState() => _PhotoCopiesState();
+}
+
+class _PhotoCopiesState extends ConsumerState<_PhotoCopies> {
+  late final _name =
+      TextEditingController(text: ref.read(appSettingsProvider).photoMark);
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = ref.watch(appSettingsProvider);
+    // It may have been read from the disk after this was made.
+    if (_name.text.isEmpty && settings.photoMark.isNotEmpty) {
+      _name.text = settings.photoMark;
+    }
+    const dim = TextStyle(color: AppColors.textDim, fontSize: 12);
+    return ListenableBuilder(
+      listenable: settings,
+      builder: (context, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          Row(
             children: [
-              OutlinedButton(
-                key: const ValueKey('settings-about'),
-                onPressed: () => showAboutClipForge(context),
-                child: const Text('About ClipForge'),
-              ),
-              OutlinedButton(
-                key: const ValueKey('settings-copy-version'),
-                onPressed: () => copyVersionInfo(context),
-                child: const Text('Copy version info'),
-              ),
-              OutlinedButton(
-                key: const ValueKey('settings-whats-new'),
-                onPressed: () => openHelp(context, articleId: kWhatsNewId),
-                child: const Text("What's new"),
-              ),
-              OutlinedButton(
-                key: const ValueKey('settings-send-feedback'),
-                onPressed: () => openFeedback(context),
-                child: const Text('Send feedback'),
-              ),
-              OutlinedButton(
-                key: const ValueKey('settings-licences'),
-                onPressed: () => showLicensePage(
-                    context: context, applicationName: kAppName),
-                child: const Text('Licences'),
+              const Expanded(child: Text('Save new copies in')),
+              SegmentedButton<PhotoSize>(
+                key: const ValueKey('settings-photo-size'),
+                showSelectedIcon: false,
+                segments: [
+                  for (final (size, what) in kSaveSizes)
+                    ButtonSegment(
+                        value: size, label: Text(size.label), tooltip: what),
+                ],
+                selected: {savedPhotoSize(settings)},
+                onSelectionChanged: (v) =>
+                    settings.setPhotoSize(v.single.name),
               ),
             ],
+          ),
+          const Padding(
+            padding: EdgeInsets.only(top: 2, bottom: 10),
+            child: Text(
+                'Social media: at most 2048 pixels. Full size: every pixel. '
+                'You are asked each time; this is what is ticked.',
+                style: dim),
+          ),
+          TextField(
+            key: const ValueKey('settings-photo-mark'),
+            controller: _name,
+            maxLength: kPhotoMarkLength,
+            decoration: const InputDecoration(
+              labelText: 'Your name on saved copies',
+              hintText: '© Your name',
+              counterText: '',
+              isDense: true,
+              border: OutlineInputBorder(),
+            ),
+            onChanged: settings.setPhotoMark,
+          ),
+          SwitchListTile(
+            key: const ValueKey('settings-photo-mark-on'),
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Write it in the corner'),
+            subtitle: const Text(
+                'Small and white, at the bottom right of the new JPEG. '
+                'Never on the original.',
+                style: dim),
+            value: settings.photoMarkOn,
+            onChanged: settings.photoMark.trim().isEmpty
+                ? null
+                : settings.setPhotoMarkOn,
           ),
         ],
       ),

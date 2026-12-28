@@ -20,7 +20,7 @@ const String kSuggestionsOffFlag = 'suggestionsOff';
 /// back on. Each one also has its own flag, `hint.<id>.off`.
 const String kHintsOffListText = 'hintsOff';
 
-/// [AppPrefs.flag] that turns the tips on the project list off (Settings >
+/// [AppPrefs.flag] that turns the tips on the start page off (Settings >
 /// Suggestions, and "Don't show tips" next to a tip).
 const String kTipsOffFlag = 'tipsOff';
 
@@ -61,6 +61,18 @@ const String kLastRunVersionText = 'lastRunVersion';
 /// unless it is there; Windows and Macs only.
 const String kPhotosOffFlag = 'photosOff';
 
+/// [AppPrefs.text]: see [AppSettings.recent].
+const String kRecentShownText = 'recentShown';
+
+/// [AppPrefs.text]: see [AppSettings.photoSize], [AppSettings.photoMark] and
+/// [AppSettings.exportTo].
+const String kPhotoSizeText = 'photoSize';
+const String kPhotoMarkText = 'photoMark';
+const String kExportToText = 'exportTo';
+
+/// The name for saved photos is written down, but not used now.
+const String kPhotoMarkOffFlag = 'photoMarkOff';
+
 /// `hint.<id>.off`: the suggestion [id] is never shown again.
 String hintOffFlag(String id) => 'hint.$id.off';
 
@@ -88,9 +100,12 @@ class AppSettings extends ChangeNotifier {
   bool _tips = true;
   bool _sidePanel = true;
   bool _photos = true;
+  String _recent = 'all';
+  String _photoSize = '', _photoMark = '', _exportTo = '';
+  bool _photoMarkOn = true;
   final Map<String, bool> _sections = {};
 
-  /// The Photos page is on the project list.
+  /// The Photos page is on the start page.
   bool get photos => _photos;
 
   Future<void> setPhotos(bool on) async {
@@ -106,7 +121,67 @@ class AppSettings extends ChangeNotifier {
     }
   }
 
-  /// One tip on the project list.
+  /// What the Recent list of the start page shows: all, videos, photos.
+  String get recent => _recent;
+
+  Future<void> setRecent(String shown) async {
+    if (_recent == shown) return;
+    _recent = shown;
+    notifyListeners();
+    try {
+      await prefs.setText(kRecentShownText, shown);
+    } catch (_) {}
+  }
+
+  Future<void> _keepText(String name, String value) async {
+    notifyListeners();
+    try {
+      await prefs.setText(name, value);
+    } catch (_) {
+      // Kept for this run at least.
+    }
+  }
+
+  /// The size new copies of photos are saved in: the name of a PhotoSize,
+  /// the one that was chosen last. Empty: never chosen.
+  String get photoSize => _photoSize;
+  Future<void> setPhotoSize(String size) async {
+    if (_photoSize == size) return;
+    _photoSize = size;
+    await _keepText(kPhotoSizeText, size);
+  }
+
+  /// The user's name as it is written on saved copies of photos, and
+  /// whether it is. Never on an original.
+  String get photoMark => _photoMark;
+  bool get photoMarkOn => _photoMarkOn && _photoMark.trim().isNotEmpty;
+  Future<void> setPhotoMark(String text) async {
+    if (_photoMark == text) return;
+    _photoMark = text;
+    await _keepText(kPhotoMarkText, text);
+  }
+
+  Future<void> setPhotoMarkOn(bool on) async {
+    if (_photoMarkOn == on) return;
+    _photoMarkOn = on;
+    notifyListeners();
+    try {
+      await (on
+          ? prefs.clearFlag(kPhotoMarkOffFlag)
+          : prefs.setFlag(kPhotoMarkOffFlag));
+    } catch (_) {}
+  }
+
+  /// Where the last video went, as the Export window writes it down. Empty:
+  /// nothing was exported yet.
+  String get exportTo => _exportTo;
+  Future<void> setExportTo(String choice) async {
+    if (_exportTo == choice) return;
+    _exportTo = choice;
+    await _keepText(kExportToText, choice);
+  }
+
+  /// One tip on the start page.
   bool get tips => _tips;
 
   /// The editor's side panel is shown (wide windows).
@@ -176,6 +251,11 @@ class AppSettings extends ChangeNotifier {
       _tips = !await prefs.flag(kTipsOffFlag);
       _sidePanel = !await prefs.flag(kSidePanelOffFlag);
       _photos = !await prefs.flag(kPhotosOffFlag);
+      _recent = await prefs.text(kRecentShownText) ?? 'all';
+      _photoSize = await prefs.text(kPhotoSizeText) ?? '';
+      _photoMark = await prefs.text(kPhotoMarkText) ?? '';
+      _photoMarkOn = !await prefs.flag(kPhotoMarkOffFlag);
+      _exportTo = await prefs.text(kExportToText) ?? '';
       for (final part
           in (await prefs.text(kPanelSectionsText) ?? '').split(',')) {
         final i = part.lastIndexOf('=');

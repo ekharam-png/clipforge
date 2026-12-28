@@ -41,6 +41,7 @@ Future<void> busyPump(WidgetTester tester) async {
 Future<void> startExport(WidgetTester tester) async {
   await tester.tap(find.text('Export'));
   await tester.pumpAndSettle();
+  await exportAsCustom(tester);
   await tester.tap(find.widgetWithText(FilledButton, 'Export').last);
   await tester.pump();
   await tester.pump();
@@ -262,7 +263,7 @@ void main() {
       final s = sessionOf(tester);
       var cancelled = false;
       s.jobs.start(JobKind.export, cancel: () async => cancelled = true);
-      await tester.tap(find.byTooltip('Back to projects'));
+      await tester.tap(find.byTooltip('Back to the start page'));
       await tester.pumpAndSettle();
       expect(find.text('An export is still running'), findsOneWidget);
       await tester.tap(find.text('Keep working'));
@@ -270,7 +271,7 @@ void main() {
       expect(find.byType(EditorScreen), findsOneWidget);
       expect(cancelled, isFalse);
 
-      await tester.tap(find.byTooltip('Back to projects'));
+      await tester.tap(find.byTooltip('Back to the start page'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Leave and cancel it'));
       await tester.pumpAndSettle();
@@ -431,21 +432,24 @@ void main() {
     }
 
     test('without an editor the editing items are off', () {
-      final menus = buildAppMenus(null);
+      // The start page has nothing that only a video can do.
+      expect([for (final m in buildAppMenus(null)) m.label],
+          ['ClipForge', 'File', 'View', 'Window', 'Help']);
+      final menus = buildAppMenus(const EditorMenuActions(entries: {}));
       expect([for (final m in menus) m.label],
           [
         'ClipForge', 'File', 'Edit', 'Add', 'Clip', 'Part', 'Sound', //
         'Text and speech', 'View', 'Playback', 'Window', 'Help',
       ]);
-      // Off, and each says why (1.17).
+      // Off while the editor offers nothing.
       for (final label in [
-        'Undo', 'Redo', 'Delete', 'Play/Pause', 'Back to projects', 'Export…',
+        'Undo', 'Redo', 'Delete', 'Play/Pause', 'Back to the start page', 'Export…',
       ]) {
-        expect(item(menus, '$label (open a project first)').onSelected, isNull,
+        expect(item(menus, label).onSelected, isNull,
             reason: label);
       }
-      for (final label in ['New project', 'Open project file…']) {
-        expect(item(menus, label).onSelected, isNull, reason: label);
+      for (final label in ['New video', 'Open project file…']) {
+        expect(item(menus, '$label (go back to the start page first)').onSelected, isNull, reason: label);
       }
     });
 

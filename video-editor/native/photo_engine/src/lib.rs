@@ -340,7 +340,7 @@ fn draw(p: &Photo, json: &[u8], a: &PeDraw) -> Result<lightcraft_raster::Rgba8, 
     Ok(render_cached(&p.src, &p.info, &s, &r, &p.cache).image)
 }
 
-fn save(p: &Photo, json: &[u8], side: u32, quality: u8) -> Result<Vec<u8>, String> {
+fn save(p: &Photo, json: &[u8], side: u32, quality: u8, mark: Option<Mark>) -> Result<Vec<u8>, String> {
     let s = settings(json, p.sensor)?;
     // Never larger than the photo is.
     let (w, h) = native_output_size(p.full.0 as usize, p.full.1 as usize, &s);
@@ -349,10 +349,68 @@ fn save(p: &Photo, json: &[u8], side: u32, quality: u8) -> Result<Vec<u8>, Strin
     let mut r = RenderRequest::fit(px(w), px(h));
     r.downscale = Downscale::Sharp;
     // Not through the cache: a full-size photo should not stay in memory.
-    let image = render(&p.src, &p.info, &s, &r).image;
+    let mut image = render(&p.src, &p.info, &s, &r).image;
+    if let Some(m) = mark {
+        m.put_on(&mut image.data, image.width as usize, image.height as usize);
+    }
     let srgb = icc::write_named(NamedSpace::Srgb);
     let meta = EncodeMeta { icc: Some(&srgb), exif: p.camera.as_deref(), ..EncodeMeta::default() };
     encode_jpeg(&EncodeImage::rgba8(&image), quality, ChromaSubsampling::S444, &meta).map_err(|e| e.to_string())
+}
+
+/// The user's name for the corner of a saved copy: how much of each pixel
+/// the letters cover, 0 to 255, drawn large.
+struct Mark<'a> {
+    cover: &'a [u8],
+    width: usize,
+    height: usize,
+}
+
+impl Mark<'_> {
+    /// White letters with a soft dark edge, at the bottom right: readable on
+    /// snow and at night.
+    fn put_on(&self, image: &mut [[u8; 4]], w: usize, h: usize) {
+        if self.width == 0 || self.height == 0 || self.cover.len() < self.width * self.height {
+            return;
+        }
+        let long = w.max(h) as f64;
+        // Never wider than half the picture.
+        let tall = (long * 0.032).min(w as f64 * 0.5 * self.height as f64 / self.width as f64).max(4.0);
+        let k = self.height as f64 / tall;
+        let (mw, mh) = ((self.width as f64 / k) as usize, tall as usize);
+        let edge = (long * 0.012) as usize;
+        if mw + edge >= w || mh + edge >= h {
+            return;
+        }
+        let (left, top) = (w - edge - mw, h - edge - mh);
+        // The mean of the big pixels under a small one.
+        let at = |x: f64, y: f64| -> f64 {
+            if x < 0.0 || y < 0.0 {
+                return 0.0;
+            }
+            let (x0, y0) = ((x * k) as usize, (y * k) as usize);
+            let (x1, y1) = (((x + 1.0) * k).ceil() as usize, ((y + 1.0) * k).ceil() as usize);
+            let (x1, y1) = (x1.min(self.width), y1.min(self.height));
+            if x0 >= x1 || y0 >= y1 {
+                return 0.0;
+            }
+            let sum: u64 = (y0..y1).flat_map(|y| &self.cover[y * self.width + x0..y * self.width + x1]).map(|&v| u64::from(v)).sum();
+            sum as f64 / (255 * (x1 - x0) * (y1 - y0)) as f64
+        };
+        let d = (tall / 24.0).max(1.0);
+        for y in 0..mh {
+            for x in 0..mw {
+                let (fx, fy) = (x as f64, y as f64);
+                let dark = [(d, d), (-d, d), (d, -d), (-d, -d)].iter().map(|(a, b)| at(fx - a, fy - b)).sum::<f64>() / 4.0;
+                let light = at(fx, fy);
+                let p = &mut image[(top + y) * w + left + x];
+                for c in p.iter_mut().take(3) {
+                    let v = f64::from(*c) * (1.0 - 0.45 * dark);
+                    *c = (v + (255.0 - v) * 0.85 * light).round() as u8;
+                }
+            }
+        }
+    }
 }
 
 // The C interface -------------------------------------------------------------
@@ -504,7 +562,24 @@ pub unsafe extern "C" fn pe_draw(photo: *const Photo, json: *const c_char, json_
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn pe_save(photo: *const Photo, json: *const c_char, json_len: usize, side: u32, quality: u8, out: *mut PeBytes) -> i32 {
     guarded(out, || {
-        let v = unsafe { save(&*photo, slice(json.cast(), json_len), side, quality)? };
+        let v = unsafe { save(&*photo, slice(json.cast(), json_len), side, quality, None)? };
+        PeBytes::put(out, v, 0, 0);
+        Ok(())
+    })
+}
+
+/// As `pe_save`, with the name of the user in the corner (`Mark`).
+///
+/// # Safety
+/// As `pe_save`; `cover` points to `mark_w` × `mark_h` bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pe_save_marked(photo: *const Photo, json: *const c_char, json_len: usize, side: u32, quality: u8, cover: *const u8, mark_w: u32, mark_h: u32, out: *mut PeBytes) -> i32 {
+    guarded(out, || {
+        let (width, height) = (mark_w as usize, mark_h as usize);
+        let v = unsafe {
+            let mark = Mark { cover: slice(cover, width * height), width, height };
+            save(&*photo, slice(json.cast(), json_len), side, quality, Some(mark))?
+        };
         PeBytes::put(out, v, 0, 0);
         Ok(())
     })

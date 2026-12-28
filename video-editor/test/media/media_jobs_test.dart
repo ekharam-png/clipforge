@@ -107,6 +107,29 @@ void main() {
       expect(small.typicalBytes, lessThan(small.maxBytes));
     });
 
+    test('a calm file and a photo stay small', () {
+      final p = long(10000);
+      final busy = estimateExportSize(p, const ExportOptions(), bytesOf: (_) => null);
+      expect(busy.typicalBytes, closeTo(9.6e6, .3e6));
+      // 1.6 MB for 10 seconds.
+      final calm = estimateExportSize(p, const ExportOptions(), bytesOf: (_) => 1600000);
+      expect(calm.typicalBytes, closeTo(2.64e6, .1e6));
+      expect(calm.maxBytes, busy.maxBytes);
+      // A big file does not make it larger than usual.
+      expect(
+          estimateExportSize(p, const ExportOptions(), bytesOf: (_) => 1 << 30)
+              .typicalBytes,
+          busy.typicalBytes);
+      final photo = p.copyWith(clips: [
+        for (final c in p.clips)
+          Clip(
+              id: c.id, type: ClipType.photo, path: '/p.jpg', sourceDurationMs: 0,
+              inMs: 0, outMs: 10000, width: c.width, height: c.height, hasAudio: false),
+      ]);
+      expect(estimateExportSize(photo, const ExportOptions()).typicalBytes,
+          lessThan(2e6));
+    });
+
     test('room on the disk', () {
       const e = ExportSizeEstimate(typicalBytes: 1000000000, maxBytes: 2000000000);
       expect(diskRoomFor(e, 100000000), DiskRoom.notEnough);

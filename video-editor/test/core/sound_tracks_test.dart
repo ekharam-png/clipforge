@@ -409,6 +409,21 @@ void main() {
       expect(e.reattachSound('nope'), isFalse);
     });
 
+    test('reattach leaves a clip muted that was muted before', () {
+      final e = ed(project(clips: [video('a')]));
+      e.setClipMuted('a', true);
+      final id = e.separateSound('a')!;
+      // Also after the project was closed and opened again.
+      final again = ed(Project.fromJson(e.project.toJson()));
+      expect(again.reattachSound(id), isTrue);
+      expect(again.project.clips.single.muted, isTrue);
+      expect(again.project.audio, isEmpty);
+      // Switched on by hand since: it stays on.
+      e.setClipMuted('a', false);
+      expect(e.reattachSound(id), isTrue);
+      expect(e.project.clips.single.muted, isFalse);
+    });
+
     test('uses an existing speech track, and the chosen one', () {
       final e = ed(project(clips: [video('a'), video('b')]));
       final fx = e.addSoundTrack(name: 'Effects')!;

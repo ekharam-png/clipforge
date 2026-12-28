@@ -54,7 +54,8 @@ another one, add a line to `content/shots.json`: the file name without
 build, and so does a missing description.
 
 The link-preview picture (`app/opengraph-image.jpg`) is the top 1200 × 630
-of `editor_desktop.png`; the icons in `app/` are the app's own icon.
+of `photos_in_video.png`, made 1200 wide; the pictures of photos come from
+`video-editor/integration_test/photos_pictures_test.dart`. The icons in `app/` are the app's own icon.
 
 ## Examples: adding one, and adding a real video
 

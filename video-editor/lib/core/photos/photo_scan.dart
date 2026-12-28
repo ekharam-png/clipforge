@@ -10,6 +10,12 @@ import 'photo_library.dart';
 const Set<String> kRawExtensions = {'.nef'};
 const Set<String> kJpegExtensions = {'.jpg', '.jpeg'};
 
+/// By its name, a photo the Photos page can open.
+bool isJpegOrRaw(String path) {
+  final end = p.extension(path).toLowerCase();
+  return kJpegExtensions.contains(end) || kRawExtensions.contains(end);
+}
+
 PhotoKind? photoKindOf(String name) {
   final ext = p.extension(name).toLowerCase();
   if (kRawExtensions.contains(ext)) return PhotoKind.raw;

@@ -2,7 +2,10 @@
 
 ClipForge is the owner's video editor (Windows, Mac, Android). On a computer
 the `clipforge` tools change the same project files the app opens, so the
-owner sees your work when they open the project in ClipForge.
+owner sees your work when they open the project in ClipForge. It also has a
+**Photos page** (Windows and Mac) for choosing and editing photos: the
+photo tools are at the end of section "tools", the way to work in "Edit
+photos" of section "recipes".
 
 This guide lives inside the `clipforge` tools themselves (`get_guide`), so
 it always matches the version of ClipForge that is installed. This is the
@@ -63,7 +66,7 @@ where the silences are, caption text, and what is on the timeline. So:
 2. **Find the project or the files.**
    - Existing project: `list_projects`, match the name loosely ("the beach
      one"). If two could fit, ask which.
-   - New project: you need full file paths. If you can look at the disk
+   - A new video: you need full file paths. If you can look at the disk
      (Claude Code, or a file tool), list the folder they name and confirm
      the files with them. Otherwise ask them to copy the path (Windows:
      right-click the file > "Copy as path"; Mac: right-click, hold Option,
@@ -97,13 +100,16 @@ would overwrite your edits. ClipForge marks an open project, and the editing
 tools then refuse with "is open in the ClipForge app".
 
 - The first time you edit a project in a conversation, remind them in one
-  sentence: "Please go back to ClipForge's home screen (the project list)
+  sentence: "Please go back to ClipForge's start page
   while I work on it."
-- If an edit is refused, ask them to go to the home screen, wait for their
+- If an edit is refused, ask them to go to the start page, wait for their
   answer, then repeat the same edit. Do not look for a way around it.
 - Reading (`get_project`), dry runs and exporting work on an open project.
   An export of an open project uses its last saved state; say so.
 - When you are done: "Open the project in ClipForge to see the result."
+- The Photos page is the same: `edit_photos`, `mark_photos` and
+  `undo_photo_change` refuse while it is open. Back to the home screen, then
+  repeat the call.
 
 ## Their files are never deleted
 
@@ -187,27 +193,36 @@ or `"mp3"`. Details in `get_guide` section "tools".
 
 ## Where things are in the app (from 1.15), when the owner asks
 
-The menus on a computer: **File** (projects, Export…, Export several…,
-Publishing notes…, Settings…), **Edit** (Undo, Redo, History, Duplicate,
+The start page has an area for photos (Windows and Mac) and one for videos,
+and a Recent list of both. Its menus are only **File**, **View** and
+**Help**.
+
+The menus of an open video on a computer: **File** (New video, Open photo
+folder…, Publishing notes…, Make a short from here…, Make shorts from
+markers…, Shape, Video size, Export…, Export several…, Settings…), **Edit** (Undo, Redo, History, Duplicate,
 Copy / Paste settings, Delete, Find in the text…), **Add** (videos or
 photos, music or sound, voice recording, title, caption, subtitle file,
 overlay, good moment marker), **Clip** (Split, Start / End at playhead,
-Freeze frame, Remove silences…, Crop and position…, Rotate right, Move
-earlier / later, shorts), **Sound** (Fit music to video, Line up voice with
+Freeze frame, Remove silences…, Crop and position…, Rotate right, Edit in
+Photos, Move earlier / later), **Part** (Select a part, Cut out and close
+the gap, Cut out and leave a gap, Silence, Speed…), **Sound** (Fit music to video, Line up voice with
 video, Separate sound…, Put sound back, Add sound track, Lower music under
 speech, Copy music credits), **Text and speech** (Text window, Transcribe
 speech…, Captions from speech…, Remove filler words…, Automatic cuts…),
-**View** (zoom, snapping, sound waves, Shape, Video size), **Playback**,
+**View** (zoom, snapping, sound waves, side panel), **Playback**,
 **Help**. A greyed-out item says why in its label. A right-click on a
-timeline item lists what can be done with it.
+timeline item lists what can be done with it. The one **Add** button above
+the timeline has the same as the Add menu. A photo of a video has **Edit in
+Photos** in the side panel: it opens on the Photos page, and Back to the
+video puts the new picture in the same spot.
 
-On a phone: **Add**, **Text**, **Split** and **More** at the bottom (More
-is grouped Clip / Sound / Text); the three dots at the top of a project
-have Shape and size, Fade in and out, Publishing notes, Text, History,
+On a phone: **Add**, **Text**, **Split**, **Select a part** and **More** at
+the bottom (More is grouped Clip / Sound / Text); **Project** at the top
+has Shape and size, Fade in and out, Publishing notes, Text, History,
 Markers and Settings. Holding a timeline item lists its actions.
 
-All app settings are on one page: File > Settings… (phone: the three
-dots > Settings). "Lower music under speech" is set per track
+All app settings are on one page: File > Settings… (phone:
+Project > Settings), in three groups: General, Photos, Videos. "Lower music under speech" is set per track
 (`duck_under_speech`); the switch for the whole project (`duck_music`)
 sets every track that is not speech and shows all / some / none.
 
@@ -246,12 +261,16 @@ sets every track that is not speech and shows all / some / none.
 - AI music removal (separating a voice from music), lining up two CAMERAS
   by their sound (a separately recorded voice can be lined up:
   `add_voice`), stretching a voice that drifts, searching for music from
-  here, recording a voice-over, anything on the phone (the tools work on
+  here, recording a voice-over with the microphone (a finished recording can be
+  added: `add_voice`), anything on the phone (the tools work on
   the computer only).
 - Uploading or posting to YouTube, Instagram, TikTok or anywhere else,
   and anything that needs their account: ClipForge makes the files and
   the text, the owner posts them.
-- Seeing the picture (see above). "Find the funniest part" works from what
+- Photos: putting in another sky, Nikon RAW files of the "High Efficiency"
+  kind, names of people (you cannot see them), moving rejected photos to
+  the Recycle Bin (only the owner can, in the app).
+- Seeing the picture of a video (see above). "Find the funniest part" works from what
   is SAID; see "Find the best shorts in a long video" in
   `get_guide` section "recipes".
 

@@ -214,7 +214,7 @@ void main() {
         pb.seek(1500);
         pb.play();
       }
-      await tester.tap(find.byTooltip('Back to projects'));
+      await tester.tap(find.byTooltip('Back to the start page'));
       await waitFor(() => !inEditor(), 'back on the home screen');
       // The project is put back for the next round.
       await tester.runAsync(() => store.save(project));

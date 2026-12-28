@@ -120,6 +120,7 @@ export default function Install() {
                 </li>
               </ol>
               <p className="hint">New versions install over the old one and keep your projects.</p>
+              <p className="hint">On Android ClipForge is for videos. Photos are edited on Windows and Mac.</p>
             </div>
           </div>
         </section>
@@ -179,7 +180,7 @@ export default function Install() {
             <div className="card" style={css("photo")}>
               <h3>Updates come by themselves</h3>
               <p>
-                When a new version is out, the project list shows &quot;Version … is available&quot; with an{" "}
+                When a new version is out, the start page shows &quot;Version … is available&quot; with an{" "}
                 <b>Update</b> button. You only need this page for the first install, or as the other way if an update
                 does not work. Your projects are kept. <Link href="/help/updates">More about updates</Link>
               </p>
@@ -192,10 +193,10 @@ export default function Install() {
               </p>
             </div>
             <div className="card" style={css("video")}>
-              <h3>Your first video</h3>
+              <h3>Your first video or photo</h3>
               <p>
-                The app offers a quick tour the first time it opens. For the longer version, with pictures, follow the{" "}
-                <Link href="/walkthrough">walk-through</Link>.
+                The app offers a quick tour the first time it opens: of videos, or of photos. For the longer version,
+                with pictures, follow the <Link href="/walkthrough">walk-through</Link>.
               </p>
             </div>
           </div>

@@ -8,6 +8,7 @@
 import 'package:clipforge/core/model/project.dart';
 import 'package:clipforge/core/text/text_document.dart';
 import 'package:clipforge/ui/app_prefs.dart';
+import 'package:clipforge/ui/editor/editor_actions.dart';
 import 'package:clipforge/ui/editor/editor_screen.dart';
 import 'package:clipforge/ui/editor/preview_view.dart';
 import 'package:clipforge/ui/editor/session.dart';
@@ -181,7 +182,7 @@ void main() {
   });
 
   testWidgets('desktop: the measured heights are the real ones', (tester) async {
-    await open(tester, const Size(1280, 800));
+    await open(tester, const Size(1280, 1000));
     await openText(tester);
     final tops = panel(tester).debugTops;
     final doc = panel(tester).document;
@@ -199,7 +200,7 @@ void main() {
   testWidgets('desktop: click a sentence, the playhead goes there and the '
       'caption is selected; a caption picked on the timeline is shown',
       (tester) async {
-    await open(tester, const Size(1280, 800));
+    await open(tester, const Size(1280, 1000));
     await openText(tester);
     final s = session(tester);
     await tapInTextWindow(tester, 'They said it needed salt.');
@@ -230,7 +231,7 @@ void main() {
 
   testWidgets('desktop: the line being spoken is followed; scrolling by hand '
       'stops that; Now comes back', (tester) async {
-    await open(tester, const Size(1280, 800));
+    await open(tester, const Size(1280, 1000));
     await openText(tester);
     final s = session(tester);
     expect(panel(tester).follow, isTrue);
@@ -271,7 +272,7 @@ void main() {
 
   testWidgets('desktop: search with a count, next and previous; Ctrl+F',
       (tester) async {
-    await open(tester, const Size(1280, 800));
+    await open(tester, const Size(1280, 1000));
     final s = session(tester);
     // Ctrl+F opens the window and puts the cursor in the search box.
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
@@ -314,7 +315,7 @@ void main() {
 
   testWidgets('desktop: double-click fixes a caption in place: one undo step '
       'named in the History', (tester) async {
-    await open(tester, const Size(1280, 800));
+    await open(tester, const Size(1280, 1000));
     await openText(tester);
     final s = session(tester);
     await tapInTextWindow(tester, 'So you added salt.');
@@ -371,7 +372,7 @@ void main() {
 
   testWidgets('desktop: Shift-click selects several; Delete captions is one '
       'undo step', (tester) async {
-    await open(tester, const Size(1280, 800));
+    await open(tester, const Size(1280, 1000));
     await openText(tester);
     final s = session(tester);
     await tapInTextWindow(tester, 'And what did they say?');
@@ -415,7 +416,7 @@ void main() {
   testWidgets('desktop: "Cut this part out of the video" says what goes, '
       'asks, cuts in one step and logs it', (tester) async {
     final speech = FakeSpeech(backend: FakeSpeech.whisperCpp, packs: {'base'});
-    await open(tester, const Size(1280, 800), speech: speech);
+    await open(tester, const Size(1280, 1000), speech: speech);
     await openText(tester);
     final s = session(tester);
     final length = s.project.durationMs;
@@ -461,7 +462,7 @@ void main() {
 
   testWidgets('desktop: copy all text, with or without times and names; save '
       'as a text file and as subtitles', (tester) async {
-    final fakes = await open(tester, const Size(1280, 800),
+    final fakes = await open(tester, const Size(1280, 1000),
         project: podcast(count: 6));
     final copied = catchClipboard(tester);
     await openText(tester);
@@ -495,8 +496,8 @@ void main() {
     await openText(tester);
     final s = session(tester);
     expect(tester.getSize(key('text-panel')).width, kTextDefaultWidth);
-    // At the right edge of the window, the timeline under everything.
-    expect(tester.getTopRight(key('text-panel')).dx, 1600);
+    // Next to the side panel, which keeps the full height at the right.
+    expect(tester.getTopRight(key('text-panel')).dx, 1600 - 341);
     // Drag the edge to the left: wider. To the right: never under 420.
     await tester.drag(key('text-size-handle'), const Offset(-200, 0));
     await tester.pumpAndSettle();
@@ -537,22 +538,36 @@ void main() {
     expect(tester.getSize(key('text-panel')).height, 340);
   });
 
-  testWidgets('desktop, a 1000 px window: the window still fits (420 wide)',
+  testWidgets('desktop, a 1000 px window: the text OR the side panel',
       (tester) async {
     final fakes = await open(tester, const Size(1000, 700));
     await openText(tester);
-    expect(tester.getSize(key('text-panel')).width, kTextMinWidth);
+    expect(tester.getSize(key('text-panel')).width,
+        greaterThanOrEqualTo(kTextMinWidth));
+    expect(key('panel-heading'), findsNothing);
+    expect(tester.getSize(find.byType(PreviewView)).width, greaterThan(300));
     expect(textWindowBody("it's okay to have"), findsWidgets);
     await tapInTextWindow(tester, 'That is what the first year taught me.');
     await tester.pumpAndSettle();
     await fakes.screenshot(tester, 'text_window_desktop_narrow');
+    // Closed: the side panel is back. Asking for it closes the text.
+    await openText(tester);
+    expect(key('text-panel'), findsNothing);
+    expect(key('panel-heading'), findsOneWidget);
+    await openText(tester);
+    expect(key('panel-heading'), findsNothing);
+    EditorActions(session(tester))
+        .run(tester.element(find.byType(PreviewView)), Act.sidePanel);
+    await tester.pumpAndSettle();
+    expect(key('panel-heading'), findsOneWidget);
+    expect(key('text-panel'), findsNothing);
   });
 
   testWidgets('desktop: the menus have Text window and Find in the text',
       (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     try {
-      await open(tester, const Size(1280, 800), menuBar: true);
+      await open(tester, const Size(1280, 1000), menuBar: true);
       await tester.tap(find.widgetWithText(SubmenuButton, 'Edit'));
       await tester.pumpAndSettle();
       expect(find.text('Find in the text…'), findsOneWidget);
@@ -580,7 +595,7 @@ void main() {
   testWidgets('desktop: nothing to read yet: how to get text, with buttons',
       (tester) async {
     final speech = FakeSpeech(backend: FakeSpeech.whisperCpp, packs: {'base'});
-    await open(tester, const Size(1280, 800),
+    await open(tester, const Size(1280, 1000),
         speech: speech, project: podcast(count: 0, title: false));
     await openText(tester);
     expect(key('text-empty'), findsOneWidget);
@@ -595,7 +610,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'Sam: hello');
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Add').last);
     await tester.pumpAndSettle();
     expect(textWindowBody('hello'), findsOneWidget);
     expect(key('text-empty'), findsNothing);
@@ -606,7 +621,7 @@ void main() {
     const english = 'Welcome back to the show. So today we talk about bread.';
     final speech = FakeSpeech(backend: FakeSpeech.whisperCpp, packs: {'base'})
       ..stored['$talkPath|0'] = spokenTranscript(talkPath, english);
-    await open(tester, const Size(1280, 800), speech: speech);
+    await open(tester, const Size(1280, 1000), speech: speech);
     await openText(tester);
     // Captions first (the project has them).
     expect(panel(tester).source, TextSource.captions);
@@ -641,7 +656,7 @@ void main() {
     expect(textDirectionOf('דנה: שלום'), TextDirection.rtl);
     expect(textDirectionOf('12: hello'), TextDirection.ltr);
     expect(textDirectionOf('123 ...'), TextDirection.ltr);
-    final fakes = await open(tester, const Size(1280, 800),
+    final fakes = await open(tester, const Size(1280, 1000),
         project: podcast(count: 6, hebrew: true));
     await openText(tester);
     final body = tester.widget<RichText>(textWindowBody('היום נדבר על לחם.').first);
@@ -700,7 +715,7 @@ void main() {
       'jumping to the end is immediate', (tester) async {
     final big = podcast(count: 1500);
     expect(big.durationMs, greaterThan(40 * 60 * 1000));
-    await open(tester, const Size(1280, 800), project: big);
+    await open(tester, const Size(1280, 1000), project: big);
     final watch = Stopwatch()..start();
     final before = TextPanel.debugParagraphBuilds;
     await openText(tester);

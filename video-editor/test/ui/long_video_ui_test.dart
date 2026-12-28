@@ -257,6 +257,7 @@ void main() {
     final fakes = await openLong(tester, desktop, longProject(pieces: 300));
     await tester.tap(find.text('Export'));
     await tester.pumpAndSettle();
+    await exportAsCustom(tester);
     expect(find.byKey(const ValueKey('export-size')), findsOneWidget);
     expect(find.textContaining('File size: about'), findsOneWidget);
 

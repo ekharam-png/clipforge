@@ -5,9 +5,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 
 import '../../core/install_place.dart';
 import '../../core/perf_log.dart';
+import '../../core/photos/photo_library.dart';
+import '../../core/photos/photo_scan.dart' show photoKindOf;
+import '../../core/photos/photo_store.dart' show PhotoStore;
 import '../../core/storage/project_store.dart';
 import '../about.dart';
 import '../app_menu.dart';
@@ -22,10 +26,13 @@ import '../help/tour.dart';
 import '../help/whats_new.dart' show kChangelogAsset, kWhatsNewId;
 import '../help/what_moved.dart';
 import '../app_settings.dart';
-import '../photos/photo_session.dart' show photosSupportedProvider;
+import '../photos/photo_bars.dart' show folderName, photoCount;
+import '../photos/photo_session.dart' show photoDataDirProvider, photosSupportedProvider;
 import '../photos/photo_to_video.dart';
 import '../photos/photos_screen.dart';
+import '../publish_service.dart' show publishServiceProvider;
 import '../settings/settings_screen.dart';
+import '../help/tour_photos.dart';
 import '../help/tour_sample.dart';
 import '../services.dart';
 import '../theme.dart';
@@ -52,7 +59,7 @@ final installAdviceProvider = Provider<InstallAdvice? Function()>((ref) => () {
       );
     });
 
-/// The list of saved projects.
+/// The start page: photos, videos, and what was used last.
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
@@ -69,20 +76,43 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   late final TourController _tour = ref.read(tourControllerProvider);
   late final TourHomeHooks _tourHooks = TourHomeHooks(
     makeSample: _makeTourSample,
-    openSample: (id) => _open(id, tour: true),
+    openSample: (kind, id) => kind == TourKind.photos
+        ? _showPhotos(PhotosScreen(tourDir: id))
+        : _open(id, tour: true),
     closeSample: _closeTourSample,
   );
 
-  /// File > New project / Open project file in the menu bar, while no
-  /// editor is open (and nothing covers the list).
-  late final HomeMenuActions _menu = HomeMenuActions(
-    newProject: () {
-      if (_inFront) _create();
-    },
-    openProjectFile: () {
-      if (_inFront) _openFile();
-    },
-  );
+  /// The menus while the start page is there (and nothing covers it).
+  void _tellMenus() => appMenu.attachHome(
+      this,
+      HomeMenuActions(
+        newProject: () {
+          if (_inFront) _create();
+        },
+        openProjectFile: () {
+          if (_inFront) _openFile();
+        },
+        openPhotoFolder: !_hasPhotos
+            ? null
+            : () {
+                if (_inFront) _openPhotoFolder();
+              },
+        recent: _shown,
+        showRecent: (r) => _settings.setRecent(r.name),
+        tips: _settings.tips,
+        showTips: _settings.setTips,
+      ));
+
+  /// The Photos page is part of the app on Windows and Macs, unless it is
+  /// turned off in Settings.
+  bool get _hasPhotos => _settings.photos && ref.read(photosSupportedProvider);
+
+  RecentShown get _shown => !_hasPhotos
+      ? RecentShown.all
+      : RecentShown.values.asNameMap()[_settings.recent] ?? RecentShown.all;
+
+  /// Photo folders that were opened, the last one first.
+  List<PhotoFolder> _folders = const [];
 
   bool get _inFront =>
       mounted && !_busy && (ModalRoute.of(context)?.isCurrent ?? true);
@@ -90,11 +120,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    appMenu.attachHome(this, _menu);
     _tour.attachHome(_tourHooks);
     _tour.addListener(_onTour);
     // The app's media folder is tidied once per run of the app.
     _settings = ref.read(appSettingsProvider)..addListener(_onSettings);
+    _tellMenus();
     _checkInstallPlace();
     _reload().then((_) {
       if (!mounted) return;
@@ -141,7 +171,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   late final AppSettings _settings;
   void _onSettings() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    _tellMenus();
+    setState(() {});
   }
 
   @override
@@ -170,13 +202,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
     await _versionNotes(existingUser: answered);
     if (answered || !mounted || _tour.active) return;
-    final yes = await showFirstLaunchOffer(context);
+    final kind = await showFirstLaunchOffer(context, photos: _hasPhotos);
     try {
       await prefs.setTourAnswered();
     } catch (_) {}
     if (!mounted) return;
-    if (yes) {
-      _startTour();
+    if (kind != null) {
+      _startTour(kind);
     } else {
       _say('You can take the tour any time: tap ? (Help) at the top, then '
           '"Show the tour".');
@@ -279,8 +311,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         .catchError((Object _) {});
   }
 
-  void _startTour() {
+  void _startTour(TourKind kind) {
     _tour.start(
+      kind: kind,
       wide: MediaQuery.sizeOf(context).width >= kWideLayoutWidth,
       canDrop: ref.read(fileDropServiceProvider).supported,
     );
@@ -288,24 +321,31 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   /// Help or the menu bar asked for the tour: start it once this screen is
   /// in front.
-  void _onTour() {
+  Future<void> _onTour() async {
     if (!mounted || !_tour.startRequested || _busy) return;
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
-    if (_tour.takeStartRequest()) _startTour();
+    if (!_tour.takeStartRequest()) return;
+    final kind = !_hasPhotos
+        ? TourKind.videos
+        : _tour.requested ?? await askTourKind(context);
+    if (kind != null && mounted) _startTour(kind);
   }
 
-  Future<String?> _makeTourSample() async {
+  Future<String?> _makeTourSample(TourKind kind) async {
     try {
+      if (kind == TourKind.photos) return await ref.read(tourPhotosProvider)();
       final project = await ref.read(tourSampleProvider)(
           await _store, ref.read(documentServiceProvider));
       return project.id;
     } catch (e) {
-      _say('The sample project could not be made ($e).');
+      _say('The sample could not be made ($e).');
       return null;
     }
   }
 
-  Future<void> _closeTourSample(String id, {required bool keep}) async {
+  Future<void> _closeTourSample(TourKind kind, String id,
+      {required bool keep}) async {
+    if (kind == TourKind.photos) return deleteTourPhotos(id);
     if (!keep) {
       try {
         await (await _store).delete(id);
@@ -333,8 +373,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Future<void> _reload() async {
     try {
       final store = await _store;
-      final list =
+      var list =
           await PerfLog.instance.track('project list', () => store.list());
+      list = await _withoutOldEmpty(store, list);
+      final folders = await _photoFolders();
       var damaged = const <DamagedProject>[];
       try {
         damaged = await ref
@@ -345,12 +387,49 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       if (!mounted) return;
       setState(() {
         _projects = list;
+        _folders = folders;
         _damaged = damaged;
         _error = null;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = e);
+    }
+  }
+
+  /// Videos nothing was ever put in are not kept. One of today can be open
+  /// in another window of ClipForge or be waiting for Claude, so only older
+  /// ones go, once per run of the app; see also [_open].
+  Future<List<ProjectInfo>> _withoutOldEmpty(
+      ProjectStore store, List<ProjectInfo> list) async {
+    final once = ref.read(oncePerRunProvider);
+    if (once.emptyRemoved) return list;
+    once.emptyRemoved = true;
+    final day = DateTime.now().subtract(const Duration(days: 1));
+    final gone = <String>{};
+    for (final p in list) {
+      if (!p.empty || !p.updatedAt.isBefore(day)) continue;
+      if (await _deleteIfEmpty(store, p.id)) gone.add(p.id);
+    }
+    return [for (final p in list) if (!gone.contains(p.id)) p];
+  }
+
+  Future<bool> _deleteIfEmpty(ProjectStore store, String id) async {
+    try {
+      if (!(await store.load(id)).hasNothing) return false;
+      await store.delete(id);
+      return true;
+    } catch (_) {
+      return false; // Then it stays.
+    }
+  }
+
+  Future<List<PhotoFolder>> _photoFolders() async {
+    if (!_hasPhotos) return const [];
+    try {
+      return await PhotoStore(await ref.read(photoDataDirProvider)()).folders();
+    } catch (_) {
+      return const [];
     }
   }
 
@@ -366,17 +445,29 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       if (mounted) setState(() => _busy = false);
     }
     await _reload();
+    // A project that was just made is open for as long as [action] runs: a
+    // tour asked for in it could not start before now.
+    _onTour();
   }
 
   Future<void> _open(String id,
       {FileDrop? drop,
       bool tour = false,
+      bool created = false,
       EditorStart start = EditorStart.none}) async {
+    final empty =
+        created || (_projects?.any((p) => p.id == id && p.empty) ?? false);
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
           builder: (_) => EditorScreen(
               projectId: id, initialDrop: drop, tour: tour, start: start)),
     );
+    // Nothing was put in it: it is not kept.
+    if (empty && !tour) {
+      try {
+        await _deleteIfEmpty(await _store, id);
+      } catch (_) {}
+    }
     await _reload();
     // A tour asked for while the editor was open starts now.
     _onTour();
@@ -393,17 +484,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         final name = await freeProjectName(
             store, '$kind ${formatDate(now).split(',').first}');
         final project = await store.create(name);
-        if (mounted) await _open(project.id, drop: drop, start: start);
+        if (mounted) await _open(project.id, drop: drop, created: true, start: start);
       });
 
   /// Comes back with a video when photos were put in one.
-  Future<void> _openPhotos() async {
-    final video = await Navigator.of(context).push(
-        MaterialPageRoute<PhotosForVideo>(builder: (_) => const PhotosScreen()));
-    if (video != null && mounted) await _open(video.projectId, drop: video.drop);
+  Future<void> _showPhotos(PhotosScreen page) async {
+    final back = await Navigator.of(context)
+        .push(MaterialPageRoute<Object>(builder: (_) => page));
+    if (!mounted) return;
+    if (back is PhotosForVideo) {
+      await _open(back.projectId, drop: back.drop);
+    } else {
+      await _reload();
+      _onTour();
+    }
   }
 
-  /// "Make a short" on the Start row: which video is it from? Then that
+  Future<void> _openPhotoFolder() async {
+    final path = await ref
+        .read(publishServiceProvider)
+        .chooseFolder(title: kChoosePhotoFolder);
+    if (path != null && mounted) await _showPhotos(PhotosScreen(folder: path));
+  }
+
+  /// "Make a short": which video is it from? Then that
   /// project opens with "Make a short from here".
   Future<void> _startShort() async {
     final projects = _projects ?? const <ProjectInfo>[];
@@ -418,26 +522,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
     final chosen = withVideo.length == 1
         ? withVideo.single
-        : await showDialog<ProjectInfo>(
-            context: context,
-            builder: (context) => SimpleDialog(
-              key: const ValueKey('short-choose-project'),
-              title: const Text('Make a short from which video?'),
-              children: [
-                for (final p in withVideo.take(12))
-                  SimpleDialogOption(
-                    key: ValueKey('short-from-${p.id}'),
-                    onPressed: () => Navigator.of(context).pop(p),
-                    child: Text('${p.name}  ·  ${formatDuration(p.durationMs)}'),
-                  ),
-              ],
-            ),
-          );
+        : await chooseVideoForShort(
+            context, withVideo, ref.read(thumbnailsProvider));
     if (chosen == null || !mounted) return;
     await _open(chosen.id, start: EditorStart.short);
   }
 
-  /// Files dragged onto the project list from the desktop: project files
+  /// Files dragged onto the start page from the desktop: project files
   /// (.clipforge.zip) are opened as projects; videos, photos, music and
   /// subtitles start a new project that is opened with them in it, in the
   /// order they were dropped. Files that cannot be used are listed in the
@@ -700,7 +791,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       body = const Center(child: CircularProgressIndicator());
     } else {
       final thumbnails = ref.watch(thumbnailsProvider);
-      final empty = projects.isEmpty && _damaged.isEmpty;
+      final recent = _recent(projects);
+      final damaged =
+          _shown == RecentShown.photos ? const <DamagedProject>[] : _damaged;
+      final empty = projects.isEmpty && _damaged.isEmpty && _folders.isEmpty;
       body = LayoutBuilder(builder: (context, box) {
         // One column on a phone, cards with a big picture on a computer.
         final narrow = box.maxWidth < 600;
@@ -717,8 +811,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 child: _Message(
                   icon: Icons.movie_creation_outlined,
                   title: 'Welcome to ClipForge',
-                  detail: 'Your videos will be listed here. Start with one '
-                      'of the buttons above'
+                  detail: '${_hasPhotos ? 'Your videos and photo folders' : 'Your videos'} '
+                      'will be listed here. Start with one of the cards above'
                       '${ref.read(fileDropServiceProvider).supported ? ', or drop a video file on this window' : ''}.',
                   action: TourAnchor(
                     id: TourIds.openProjectFile,
@@ -734,9 +828,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                 sliver: SliverToBoxAdapter(
-                  child: Text('Your videos',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          color: AppColors.textDim)),
+                  child: Row(children: [
+                    _heading('Recent'),
+                    const Spacer(),
+                    if (_hasPhotos && _folders.isNotEmpty)
+                      for (final r in RecentShown.values)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 6),
+                          child: ChoiceChip(
+                            key: ValueKey('recent-${r.name}'),
+                            visualDensity: VisualDensity.compact,
+                            showCheckmark: false,
+                            label: Text(switch (r) {
+                              RecentShown.all => 'All',
+                              RecentShown.videos => 'Videos',
+                              RecentShown.photos => 'Photos',
+                            }),
+                            selected: _shown == r,
+                            onSelected: (_) => _settings.setRecent(r.name),
+                          ),
+                        ),
+                  ]),
                 ),
               ),
               SliverPadding(
@@ -754,13 +866,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           crossAxisSpacing: 14,
                           mainAxisSpacing: 14,
                         ),
-                  itemCount: projects.length + _damaged.length,
+                  itemCount: recent.length + damaged.length,
                   itemBuilder: (context, i) {
-                    if (i >= projects.length) {
-                      return _DamagedCard(
-                          project: _damaged[i - projects.length]);
+                    if (i >= recent.length) {
+                      return _DamagedCard(project: damaged[i - recent.length]);
                     }
-                    final info = projects[i];
+                    final info = recent[i];
+                    if (info is PhotoFolder) {
+                      return _FolderCard(
+                        folder: info,
+                        tall: !narrow,
+                        onOpen: () =>
+                            _showPhotos(PhotosScreen(folder: info.path)),
+                      );
+                    }
+                    info as ProjectInfo;
                     return _ProjectCard(
                       info: info,
                       tall: !narrow,
@@ -789,8 +909,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  /// Above the projects: the Start row, "What's new" after an update,
-  /// and one tip.
+  Widget _heading(String text) => Text(text,
+      style: Theme.of(context)
+          .textTheme
+          .titleSmall
+          ?.copyWith(color: AppColors.textDim));
+
+  /// Videos and photo folders ([ProjectInfo], [PhotoFolder]), what was used
+  /// last first.
+  List<Object> _recent(List<ProjectInfo> projects) {
+    final all = <(int, Object)>[
+      if (_shown != RecentShown.photos)
+        for (final p in projects) (p.updatedAt.millisecondsSinceEpoch, p),
+      if (_shown != RecentShown.videos)
+        for (final f in _folders) (f.openedMs, f),
+    ];
+    mergeSort(all, compare: (a, b) => b.$1.compareTo(a.$1));
+    return [for (final e in all) e.$2];
+  }
+
+  /// Above the Recent list: the areas "Photos" and "Videos", "What's new"
+  /// after an update, and one tip.
   Widget _header(bool empty) {
     final version = _updatedTo;
     final advice = _advice;
@@ -817,14 +956,34 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
           const SizedBox(height: 12),
         ],
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Text('Start',
-              style: Theme.of(context)
-                  .textTheme
-                  .titleSmall
-                  ?.copyWith(color: AppColors.textDim)),
-        ),
+        if (_hasPhotos) ...[
+          _heading('Photos'),
+          const SizedBox(height: 8),
+          StartRow(
+            wrapFirst: (child) =>
+                TourAnchor(id: TourIds.photosStart, child: child),
+            choices: [
+              StartChoice(
+                id: 'photos',
+                icon: Icons.photo_library_outlined,
+                title: 'Open photo folder',
+                detail: 'Choose the best pictures of a shoot and edit them',
+                onTap: _busy ? null : _openPhotoFolder,
+              ),
+              if (_folders.firstOrNull case final last?)
+                StartChoice(
+                  id: 'photos-last',
+                  icon: Icons.history,
+                  title: 'Go on with "${folderName(last.path)}"',
+                  detail: 'The photo folder you opened last',
+                  onTap: _busy ? null : () => _showPhotos(const PhotosScreen()),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+        ],
+        _heading('Videos'),
+        const SizedBox(height: 8),
         StartRow(
           wrapFirst: (child) =>
               TourAnchor(id: TourIds.newProject, child: child),
@@ -853,16 +1012,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               detail: 'An upright piece of a video you have here',
               onTap: _busy ? null : _startShort,
             ),
-            if (_settings.photos && ref.read(photosSupportedProvider))
-              StartChoice(
-                id: 'photos',
-                icon: Icons.photo_library_outlined,
-                title: 'Photos',
-                detail: 'Choose and edit the pictures of a shoot',
-                onTap: _busy ? null : _openPhotos,
-              ),
           ],
         ),
+        if (!ref.read(photosSupportedProvider)) ...[
+          const SizedBox(height: 10),
+          Text(
+            'Choosing and editing photos of a shoot is only in ClipForge for '
+            'Windows and Mac.',
+            key: const ValueKey('photos-elsewhere'),
+            style: Theme.of(context)
+                .textTheme
+                .bodySmall
+                ?.copyWith(color: AppColors.textDim),
+          ),
+        ],
         if (_settings.tips) ...[
           const SizedBox(height: 12),
           TipLine(
@@ -1067,6 +1230,137 @@ class _DamagedCard extends StatelessWidget {
 
 enum _CardAction { rename, duplicate, share, delete }
 
+/// "Video", or "Video from 12 photos".
+String projectKind(ProjectInfo p) => p.empty
+    ? 'Empty video'
+    : p.videos == 0 && p.photos > 0
+        ? 'Video from ${photoCount(p.photos)}'
+        : 'Video';
+
+/// What a card is, with a sign: not only by its picture.
+class _Kind extends StatelessWidget {
+  const _Kind(this.icon, this.text);
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        Icon(icon, size: 14, color: AppColors.textDim),
+        const SizedBox(width: 5),
+        Expanded(
+          child: Text(text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: AppColors.textDim)),
+        ),
+      ]);
+}
+
+/// A photo folder on the Recent list, with one of its pictures.
+class _FolderCard extends StatefulWidget {
+  const _FolderCard(
+      {required this.folder, required this.onOpen, required this.tall});
+  final PhotoFolder folder;
+  final VoidCallback onOpen;
+  final bool tall;
+
+  @override
+  State<_FolderCard> createState() => _FolderCardState();
+}
+
+class _FolderCardState extends State<_FolderCard> {
+  String? _photo;
+
+  @override
+  void initState() {
+    super.initState();
+    _find();
+  }
+
+  /// Any JPEG of the folder; it is only read.
+  Future<void> _find() async {
+    try {
+      await for (final f in Directory(widget.folder.path)
+          .list(followLinks: false)
+          .timeout(const Duration(seconds: 3))) {
+        if (!mounted) return;
+        if (f is File && photoKindOf(p.basename(f.path)) == PhotoKind.jpeg) {
+          setState(() => _photo = f.path);
+          return;
+        }
+      }
+    } catch (_) {
+      // Not there now, or slow: the sign stays.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final folder = widget.folder;
+    final picture = Stack(fit: StackFit.expand, children: [
+      const ColoredBox(
+        color: AppColors.panelHigh,
+        child: Icon(Icons.photo_library_outlined,
+            color: AppColors.textDim, size: 28),
+      ),
+      if (_photo case final path?)
+        Image.file(File(path),
+            fit: BoxFit.cover,
+            cacheWidth: 480,
+            errorBuilder: (_, _, _) => const SizedBox.shrink()),
+    ]);
+    final words = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(folderName(folder.path),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: text.titleMedium),
+          const SizedBox(height: 4),
+          _Kind(
+              Icons.photo_library_outlined,
+              folder.openedMs == 0
+                  ? 'Photo folder'
+                  : 'Photo folder · ${formatDate(DateTime.fromMillisecondsSinceEpoch(folder.openedMs))}'),
+        ],
+      ),
+    );
+    return Material(
+      color: AppColors.panel,
+      borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: ValueKey('recent-folder ${folder.path}'),
+        onTap: widget.onOpen,
+        child: Tooltip(
+          message: folder.path,
+          waitDuration: const Duration(milliseconds: 600),
+          child: widget.tall
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: picture),
+                    SizedBox(height: 60, child: words),
+                  ],
+                )
+              : Row(children: [
+                  SizedBox(
+                      width: 150, height: double.infinity, child: picture),
+                  Expanded(child: words),
+                ]),
+        ),
+      ),
+    );
+  }
+}
+
 class _ProjectCard extends StatelessWidget {
   const _ProjectCard({
     required this.info,
@@ -1139,13 +1433,9 @@ class _ProjectCard extends StatelessWidget {
           style: text.titleMedium,
         ),
         const SizedBox(height: 4),
-        Text(
-          // The length is on the picture.
-          'Edited ${formatDate(info.updatedAt)}',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: text.bodySmall?.copyWith(color: AppColors.textDim),
-        ),
+        // The length is on the picture.
+        _Kind(Icons.movie_outlined,
+            '${projectKind(info)} · ${formatDate(info.updatedAt)}'),
       ],
     );
     if (tall) {
@@ -1199,9 +1489,43 @@ class _ProjectCard extends StatelessWidget {
   }
 }
 
-/// The first-launch question. True for "Show me around".
-Future<bool> showFirstLaunchOffer(BuildContext context) async {
-  final yes = await showDialog<bool>(
+/// "Photos or videos?": which tour. Null: neither.
+Future<TourKind?> askTourKind(BuildContext context) => showDialog<TourKind>(
+      context: context,
+      builder: (context) => AlertDialog(
+        key: const ValueKey('tour-kind'),
+        title: const Text('Which tour would you like?'),
+        content: const Text('Each takes about a minute and uses samples.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          ..._kindButtons(context),
+        ],
+      ),
+    );
+
+List<Widget> _kindButtons(BuildContext context) => [
+      FilledButton.tonalIcon(
+        key: const ValueKey('tour-photos'),
+        onPressed: () => Navigator.of(context).pop(TourKind.photos),
+        icon: const Icon(Icons.photo_library_outlined, size: 18),
+        label: const Text('Photos'),
+      ),
+      FilledButton.tonalIcon(
+        key: const ValueKey('tour-videos'),
+        onPressed: () => Navigator.of(context).pop(TourKind.videos),
+        icon: const Icon(Icons.movie_outlined, size: 18),
+        label: const Text('Videos'),
+      ),
+    ];
+
+/// The first-launch question: the tour to show, null for "Not now".
+/// [photos]: there are two.
+Future<TourKind?> showFirstLaunchOffer(BuildContext context,
+    {bool photos = false}) {
+  return showDialog<TourKind>(
     context: context,
     barrierDismissible: false,
     builder: (context) => AlertDialog(
@@ -1209,24 +1533,27 @@ Future<bool> showFirstLaunchOffer(BuildContext context) async {
       title: const Text('Welcome to ClipForge!'),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 400),
-        child: const Text(
+        child: Text(
           'Would you like a quick tour? It takes about a minute and shows '
-          'you the main buttons, using a sample project.\n\n'
+          'you the main buttons, using a sample'
+          '${photos ? '. What do you want to do first: photos or videos?' : ' project.'}\n\n'
           'You can also take it later: it is in Help (the ? at the top) any '
           'time.',
         ),
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
+          onPressed: () => Navigator.of(context).pop(),
           child: const Text('Not now'),
         ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('Show me around'),
-        ),
+        if (photos)
+          ..._kindButtons(context)
+        else
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(TourKind.videos),
+            child: const Text('Show me around'),
+          ),
       ],
     ),
   );
-  return yes ?? false;
 }

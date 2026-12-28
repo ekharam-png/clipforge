@@ -16,6 +16,9 @@ import 'theme.dart';
 //   File · Edit · Add · Clip · Part · Sound · Text and speech · View ·
 //   Playback · Help
 //
+// The Photos page has File · Edit · Photo · Mark · View · Help instead
+// (photos/photo_menu.dart).
+//
 // An item that cannot be used now stays in its place, greyed out, and its
 // label says why: "Fit music to video (select a music clip)". The reason
 // comes from EditorActions (editor/editor_actions.dart), the same source
@@ -83,13 +86,37 @@ String menuVideoSizeLabel(VideoSize v) => switch (v) {
       VideoSize.p2160 => '4K',
     };
 
-/// What the File menu can do on the project list.
+/// What the Recent list of the start page shows.
+enum RecentShown {
+  all('Videos and photos'),
+  videos('Only videos'),
+  photos('Only photos');
+
+  const RecentShown(this.label);
+  final String label;
+}
+
+/// What the menus can do on the start page.
 @immutable
 class HomeMenuActions {
-  const HomeMenuActions(
-      {required this.newProject, required this.openProjectFile});
+  const HomeMenuActions({
+    required this.newProject,
+    required this.openProjectFile,
+    this.openPhotoFolder,
+    this.recent = RecentShown.all,
+    this.showRecent,
+    this.tips = true,
+    this.showTips,
+  });
   final VoidCallback newProject;
   final VoidCallback openProjectFile;
+
+  /// Null: no Photos page here.
+  final VoidCallback? openPhotoFolder;
+  final RecentShown recent;
+  final ValueChanged<RecentShown>? showRecent;
+  final bool tips;
+  final ValueChanged<bool>? showTips;
 }
 
 /// Connects the open editor to the app's menu bar.
@@ -118,21 +145,53 @@ class AppMenuController extends ChangeNotifier {
   Object? _homeOwner;
   HomeMenuActions? _home;
 
-  /// The actions of the open editor; null on the project list.
+  /// The actions of the open editor; null on the start page.
   EditorMenuActions? get editor => _editor;
 
-  /// The actions of the project list (New project, Open project file);
+  /// The actions of the start page (New video, Open project file);
   /// they are offered only while no editor is open.
   HomeMenuActions? get home => _home;
 
-  /// Called by the project list when it is shown.
+  Object? _photosOwner;
+  List<MenuNode>? _photos;
+
+  /// The menus of the Photos page while it is open (photos/photo_menu.dart).
+  /// It can be open over a video, which then waits behind it.
+  List<MenuNode>? get photos => _photos;
+
+  /// Called by the Photos page whenever what it can do changes.
+  void attachPhotos(Object owner, List<MenuNode> menus) {
+    List<String> shown(List<MenuNode> all) => [
+          for (final m in all)
+            for (final n in m.children ?? const <MenuNode>[])
+              '${n.label}|${n.onSelected != null}|${n.checked}|'
+                  '${n.shortcut == null ? '' : describeShortcut(n.shortcut!)}',
+        ];
+    final before = _photos;
+    final same = identical(_photosOwner, owner) &&
+        before != null &&
+        listEquals(shown(before), shown(menus));
+    _photosOwner = owner;
+    _photos = menus;
+    if (!same) _changed();
+  }
+
+  /// Called by the Photos page when it goes away.
+  void detachPhotos(Object owner) {
+    if (!identical(_photosOwner, owner)) return;
+    _photosOwner = null;
+    _photos = null;
+    _changed();
+  }
+
+  /// Called by the start page when it is shown, and when a tick changes.
   void attachHome(Object owner, HomeMenuActions actions) {
     _homeOwner = owner;
     _home = actions;
     _changed();
   }
 
-  /// Called by the project list when it goes away.
+  /// Called by the start page when it goes away.
   void detachHome(Object owner) {
     if (!identical(_homeOwner, owner)) return;
     _homeOwner = null;
@@ -176,6 +235,7 @@ class HelpMenuActions {
     this.sendFeedback,
     this.showWhatsNew,
     this.showShortcuts,
+    this.showPhotoShortcuts,
     this.openSettings,
   });
   final VoidCallback openHelp;
@@ -201,6 +261,9 @@ class HelpMenuActions {
 
   /// Opens the "Keyboard shortcuts" help article.
   final VoidCallback? showShortcuts;
+
+  /// The keys of the Photos page.
+  final VoidCallback? showPhotoShortcuts;
 
   /// Opens the Settings page (File > Settings…, Ctrl/Cmd+,).
   final VoidCallback? openSettings;
@@ -322,7 +385,7 @@ List<String> describeMenuTree(List<MenuNode> menus) {
   return out;
 }
 
-const String _toProjects = 'go back to the projects first';
+const String _toStart = 'go back to the start page first';
 
 /// THE menu tree: File, Edit, Add, Clip, Part, Sound, Text and speech,
 /// View, Playback, Help. [platform] decides the modifier key (Cmd on macOS, Ctrl
@@ -336,6 +399,7 @@ List<MenuNode> buildMenuTree(
   EditorMenuActions? editor, {
   HelpMenuActions? help,
   HomeMenuActions? home,
+  List<MenuNode>? photos,
   TargetPlatform? platform,
 }) {
   final os = platform ?? defaultTargetPlatform;
@@ -351,10 +415,7 @@ List<MenuNode> buildMenuTree(
       {SingleActivator? shortcut, String? label, String? also}) {
     final entry = e?.entries[a];
     final base = label ?? entry?.label ?? actLabel(a);
-    // On the project list every editing item is greyed out for the same
-    // reason; it is said on each (1.17: a greyed item without a word
-    // looked broken).
-    final reason = e == null ? 'open a project first' : entry?.reason;
+    final reason = entry?.reason;
     return MenuNode.item(
       reason == null ? base : '$base ($reason)',
       id: id,
@@ -367,47 +428,139 @@ List<MenuNode> buildMenuTree(
   }
 
   const divider = MenuNode.divider();
-  final settings = e?.entries[Act.settings]?.onTap ?? help?.openSettings;
-  final shortcuts = e?.entries[Act.shortcuts]?.onTap ?? help?.showShortcuts;
+  final settings = (photos == null ? e?.entries[Act.settings]?.onTap : null) ??
+      help?.openSettings;
+  final shortcuts = photos != null
+      ? help?.showPhotoShortcuts
+      : e?.entries[Act.shortcuts]?.onTap ?? help?.showShortcuts;
+  // At the end of the File menu, on every page.
+  final fileEnd = [
+    divider,
+    MenuNode.item('Settings…',
+        id: 'settings',
+        shortcut: key(LogicalKeyboardKey.comma),
+        onSelected: settings),
+    // macOS has Quit in the app's own menu, as every Mac app does.
+    if (!mac) ...[
+      divider,
+      MenuNode.item(windows ? 'Exit' : 'Quit',
+          id: 'quit',
+          shortcut: windows
+              ? const SingleActivator(LogicalKeyboardKey.f4, alt: true)
+              : const SingleActivator(LogicalKeyboardKey.keyQ,
+                  control: true),
+          onSelected: requestAppQuit),
+    ],
+  ];
+  final helpMenu = MenuNode.submenu('Help', [
+    MenuNode.item('ClipForge Help',
+        id: 'help',
+        shortcut: mac
+            ? const SingleActivator(LogicalKeyboardKey.slash,
+                meta: true, shift: true)
+            : const SingleActivator(LogicalKeyboardKey.f1),
+        onSelected: help?.openHelp),
+    MenuNode.item('Keyboard shortcuts',
+        id: 'shortcuts', onSelected: shortcuts),
+    MenuNode.item('Show the tour', id: 'tour', onSelected: help?.showTour),
+    MenuNode.item("What's new",
+        id: 'whats-new', onSelected: help?.showWhatsNew),
+    divider,
+    MenuNode.item('Connect to Claude…',
+        id: 'connect-claude', onSelected: help?.connectClaude),
+    MenuNode.item('Check for updates…',
+        id: 'check-updates', onSelected: help?.checkForUpdates),
+    divider,
+    MenuNode.item('Send feedback…',
+        id: 'send-feedback', onSelected: help?.sendFeedback),
+    MenuNode.item('Copy version info',
+        id: 'copy-version', onSelected: help?.copyVersionInfo),
+    MenuNode.item('About ClipForge',
+        id: 'about', onSelected: help?.showAbout),
+  ]);
+  // The Photos page has its own: nothing of a video can be done there.
+  if (photos != null) {
+    return [
+      MenuNode.submenu('File', [...photos.first.children!, ...fileEnd]),
+      ...photos.skip(1),
+      helpMenu,
+    ];
+  }
+  final folder = key(LogicalKeyboardKey.keyO, shift: true);
+  final open = [
+    MenuNode.item(e == null ? 'New video' : 'New video ($_toStart)',
+        id: 'new-project',
+        shortcut: key(LogicalKeyboardKey.keyN),
+        onSelected: h?.newProject),
+    MenuNode.item(
+        e == null ? 'Open project file…' : 'Open project file… ($_toStart)',
+        id: 'open-project-file',
+        shortcut: key(LogicalKeyboardKey.keyO),
+        onSelected: h?.openProjectFile),
+    if (e != null)
+      act(Act.openPhotoFolder, 'open-photo-folder', shortcut: folder)
+    else if (h?.openPhotoFolder != null)
+      MenuNode.item(actLabel(Act.openPhotoFolder),
+          id: 'open-photo-folder',
+          shortcut: folder,
+          onSelected: h!.openPhotoFolder),
+  ];
+  // The start page: only what can be done there. The menus of a video come
+  // when one is open.
+  if (e == null) {
+    return [
+      MenuNode.submenu('File', [...open, ...fileEnd]),
+      MenuNode.submenu('View', [
+        if (h?.openPhotoFolder != null) ...[
+          for (final r in RecentShown.values)
+            MenuNode.item(r == RecentShown.all ? 'Recent: ${r.label}' : r.label,
+                id: 'recent-${r.name}',
+                checked: h!.recent == r,
+                onSelected:
+                    h.showRecent == null ? null : () => h.showRecent!(r)),
+          divider,
+        ],
+        MenuNode.item('Show a tip',
+            id: 'show-tips',
+            checked: h?.tips ?? true,
+            onSelected:
+                h?.showTips == null ? null : () => h!.showTips!(!h.tips)),
+      ]),
+      helpMenu,
+    ];
+  }
   return [
     MenuNode.submenu('File', [
-      MenuNode.item(
-          e == null ? 'New project' : 'New project ($_toProjects)',
-          id: 'new-project',
-          shortcut: key(LogicalKeyboardKey.keyN),
-          onSelected: h?.newProject),
-      MenuNode.item(
-          e == null
-              ? 'Open project file…'
-              : 'Open project file… ($_toProjects)',
-          id: 'open-project-file',
-          shortcut: key(LogicalKeyboardKey.keyO),
-          onSelected: h?.openProjectFile),
+      ...open,
       divider,
       act(Act.renameProject, 'rename-project'),
       act(Act.publishingNotes, 'publishing-notes'),
       act(Act.backToProjects, 'back-to-projects'),
       divider,
+      act(Act.shortFromHere, 'short-from-here'),
+      act(Act.shortsFromMarkers, 'shorts-from-markers'),
+      divider,
+      // Shape and size are chosen for where the video goes: with Export.
+      MenuNode.submenu('Shape', id: 'shape', [
+        for (final a in CanvasAspect.values)
+          MenuNode.item(menuShapeLabel(a),
+              id: 'shape-${a.name}',
+              checked: e.currentShape == a,
+              onSelected: e.shape == null ? null : () => e.shape!(a)),
+      ]),
+      MenuNode.submenu('Video size', id: 'video-size', [
+        for (final v in VideoSize.values)
+          MenuNode.item(menuVideoSizeLabel(v),
+              id: 'video-size-${v.name}',
+              checked: e.currentVideoSize == v,
+              onSelected:
+                  e.videoSize == null ? null : () => e.videoSize!(v)),
+      ]),
       act(Act.export, 'export', shortcut: key(LogicalKeyboardKey.keyE)),
       act(Act.exportSeveral, 'export-several'),
       act(Act.inspectInstagram, 'inspect-instagram'),
       act(Act.exportSubtitles, 'export-subtitles'),
-      divider,
-      MenuNode.item('Settings…',
-          id: 'settings',
-          shortcut: key(LogicalKeyboardKey.comma),
-          onSelected: settings),
-      // macOS has Quit in the app's own menu, as every Mac app does.
-      if (!mac) ...[
-        divider,
-        MenuNode.item(windows ? 'Exit' : 'Quit',
-            id: 'quit',
-            shortcut: windows
-                ? const SingleActivator(LogicalKeyboardKey.f4, alt: true)
-                : const SingleActivator(LogicalKeyboardKey.keyQ,
-                    control: true),
-            onSelected: requestAppQuit),
-      ],
+      ...fileEnd,
     ]),
     MenuNode.submenu('Edit', [
       act(Act.undo, 'undo', shortcut: key(LogicalKeyboardKey.keyZ)),
@@ -456,11 +609,10 @@ List<MenuNode> buildMenuTree(
       act(Act.removeSilences, 'remove-silences'),
       act(Act.crop, 'crop'),
       act(Act.rotateRight, 'rotate'),
+      act(Act.editInPhotos, 'edit-in-photos'),
       act(Act.moveEarlier, 'move-earlier'),
       act(Act.moveLater, 'move-later'),
       divider,
-      act(Act.shortFromHere, 'short-from-here'),
-      act(Act.shortsFromMarkers, 'shorts-from-markers'),
       act(Act.goodMoments, 'good-moments'),
     ]),
     // 1.17: select a part of the timeline, then act on it.
@@ -504,10 +656,8 @@ List<MenuNode> buildMenuTree(
     MenuNode.submenu('Text and speech', [
       act(Act.textWindow, 'text',
           shortcut: key(LogicalKeyboardKey.keyT, shift: true)),
-      // Speech-to-text: computers only. On the project list the items are
-      // listed (greyed out), so the menu looks the same before and after
-      // a project is opened.
-      if (e == null || e.speech) ...[
+      // Speech-to-text: computers only.
+      if (e.speech) ...[
         act(Act.transcribe, 'transcribe'),
         act(Act.captionsFromSpeech, 'speech-captions'),
         act(Act.removeFillers, 'fillers'),
@@ -521,22 +671,6 @@ List<MenuNode> buildMenuTree(
       act(Act.soundWaves, 'waves'),
       act(Act.sidePanel, 'side-panel',
           shortcut: key(LogicalKeyboardKey.keyP, shift: true)),
-      divider,
-      MenuNode.submenu('Shape', id: 'shape', [
-        for (final a in CanvasAspect.values)
-          MenuNode.item(menuShapeLabel(a),
-              id: 'shape-${a.name}',
-              checked: e?.currentShape == a,
-              onSelected: e?.shape == null ? null : () => e!.shape!(a)),
-      ]),
-      MenuNode.submenu('Video size', id: 'video-size', [
-        for (final v in VideoSize.values)
-          MenuNode.item(menuVideoSizeLabel(v),
-              id: 'video-size-${v.name}',
-              checked: e?.currentVideoSize == v,
-              onSelected:
-                  e?.videoSize == null ? null : () => e!.videoSize!(v)),
-      ]),
     ]),
     MenuNode.submenu('Playback', [
       act(Act.playPause, 'play-pause',
@@ -563,41 +697,19 @@ List<MenuNode> buildMenuTree(
       act(Act.nextSpeech, 'next-speech',
           shortcut: mac ? null : key(LogicalKeyboardKey.arrowRight)),
     ]),
-    MenuNode.submenu('Help', [
-      MenuNode.item('ClipForge Help',
-          id: 'help',
-          shortcut: mac
-              ? const SingleActivator(LogicalKeyboardKey.slash,
-                  meta: true, shift: true)
-              : const SingleActivator(LogicalKeyboardKey.f1),
-          onSelected: help?.openHelp),
-      MenuNode.item('Keyboard shortcuts',
-          id: 'shortcuts', onSelected: shortcuts),
-      MenuNode.item('Show the tour', id: 'tour', onSelected: help?.showTour),
-      MenuNode.item("What's new",
-          id: 'whats-new', onSelected: help?.showWhatsNew),
-      divider,
-      MenuNode.item('Connect to Claude…',
-          id: 'connect-claude', onSelected: help?.connectClaude),
-      MenuNode.item('Check for updates…',
-          id: 'check-updates', onSelected: help?.checkForUpdates),
-      divider,
-      MenuNode.item('Send feedback…',
-          id: 'send-feedback', onSelected: help?.sendFeedback),
-      MenuNode.item('Copy version info',
-          id: 'copy-version', onSelected: help?.copyVersionInfo),
-      MenuNode.item('About ClipForge',
-          id: 'about', onSelected: help?.showAbout),
-    ]),
+    helpMenu,
   ];
 }
 
 /// The menus of the macOS menu bar: the app's own menu, [buildMenuTree]
 /// and Window. Disabled items have no [PlatformMenuItem.onSelected].
 List<PlatformMenuItem> buildAppMenus(EditorMenuActions? editor,
-    {HelpMenuActions? help, HomeMenuActions? home}) {
+    {HelpMenuActions? help, HomeMenuActions? home, List<MenuNode>? photos}) {
   final tree = buildMenuTree(editor,
-      help: help, home: home, platform: TargetPlatform.macOS);
+      help: help,
+      home: home,
+      photos: photos,
+      platform: TargetPlatform.macOS);
   return [
     PlatformMenu(
       label: 'ClipForge',
@@ -702,7 +814,8 @@ class AppMenuBar extends StatelessWidget {
       child: ListenableBuilder(
         listenable: c,
         builder: (context, child) => PlatformMenuBar(
-            menus: buildAppMenus(c.editor, help: help, home: c.home),
+            menus: buildAppMenus(c.editor,
+                help: help, home: c.home, photos: c.photos),
             child: child!),
         child: child,
       ),
@@ -732,8 +845,10 @@ Future<void> requestAppQuit() async {
 /// first), so they never run twice.
 Map<ShortcutActivator, VoidCallback> windowMenuShortcuts(
     AppMenuController c, HelpMenuActions? help) {
-  final e = c.editor;
-  final h = e == null ? c.home : null;
+  // A video behind the Photos page waits: its keys do nothing.
+  final e = c.photos == null ? c.editor : null;
+  final h = c.editor == null && c.photos == null ? c.home : null;
+  final folder = e == null ? h?.openPhotoFolder : e.run(Act.openPhotoFolder);
   final export = e?.run(Act.export);
   final history = e?.run(Act.history);
   final text = e?.run(Act.textWindow);
@@ -741,6 +856,8 @@ Map<ShortcutActivator, VoidCallback> windowMenuShortcuts(
   return {
     const SingleActivator(LogicalKeyboardKey.keyP,
         control: true, shift: true): ?panel,
+    const SingleActivator(LogicalKeyboardKey.keyO,
+        control: true, shift: true): ?folder,
     if (h != null) ...{
       const SingleActivator(LogicalKeyboardKey.keyN, control: true):
           h.newProject,
@@ -837,7 +954,8 @@ class _MacAppKeysState extends State<MacAppKeys> {
     if (isMacHelpShortcut(event)) {
       open = widget.help?.openHelp;
     } else if (isSettingsShortcut(event, mac: true)) {
-      open = widget.controller.editor?.run(Act.settings) ??
+      final c = widget.controller;
+      open = (c.photos == null ? c.editor?.run(Act.settings) : null) ??
           widget.help?.openSettings;
     }
     if (open == null) return false;
@@ -923,7 +1041,7 @@ class _WindowMenuBarState extends State<WindowMenuBar> {
   }
 
   /// The menu bar's own shortcuts (Ctrl+E, Ctrl+Shift+H, Ctrl+Shift+T, F1,
-  /// Ctrl+N / O on the project list) are answered BEFORE the focus tree
+  /// Ctrl+N / O on the start page) are answered BEFORE the focus tree
   /// is asked (1.17): wherever the keyboard focus is - a slider of the
   /// side panel, the Text window, the timeline - and whatever that widget
   /// does with keys itself. The [CallbackShortcuts] below stay as the
@@ -942,11 +1060,14 @@ class _WindowMenuBarState extends State<WindowMenuBar> {
   }
 
   /// Ctrl+, opens Settings from anywhere in the app: also when nothing has
-  /// the keyboard focus (the project list right after start), where the
+  /// the keyboard focus (the start page right after start), where the
   /// shortcuts of the widget tree are never asked.
   bool _onAppKey(KeyEvent event) {
     if (!mounted || !isSettingsShortcut(event)) return false;
-    final open = controller.editor?.run(Act.settings) ?? help?.openSettings;
+    final open = (controller.photos == null
+            ? controller.editor?.run(Act.settings)
+            : null) ??
+        help?.openSettings;
     if (open == null) return false;
     open();
     return true;
@@ -1053,7 +1174,7 @@ class _WindowMenuBarState extends State<WindowMenuBar> {
     }
 
     final tree = buildMenuTree(controller.editor,
-        help: help, home: controller.home);
+        help: help, home: controller.home, photos: controller.photos);
     return DecoratedBox(
       decoration: const BoxDecoration(
         color: AppColors.panel,

@@ -1306,6 +1306,7 @@ extension _SpeechTools on ClipForgeTools {
           words: [
             for (final s in spoken.items) (startMs: s.startMs, endMs: s.endMs),
           ],
+          cuts: fileChanges(source.project),
           totalMs: total);
       if (snapped.movedStart || snapped.movedEnd) {
         notes.add('Moved outward to the pauses '

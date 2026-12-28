@@ -5,8 +5,8 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
-  title: { default: "ClipForge: a free, simple video editor", template: "%s · ClipForge" },
-  description: `${TAGLINE} For Windows, Mac and Android. No subscription, no watermark, works offline.`,
+  title: { default: "ClipForge: edit your photos and videos", template: "%s · ClipForge" },
+  description: `${TAGLINE} Videos on Windows, Mac and Android, photos on Windows and Mac. No subscription, works offline.`,
   applicationName: "ClipForge",
   openGraph: { type: "website", siteName: "ClipForge", locale: "en" },
   twitter: { card: "summary_large_image" },

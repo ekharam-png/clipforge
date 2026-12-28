@@ -408,7 +408,7 @@ void main() {
       PickedFile(zoom, zoomName),
       PickedFile('/in/video1406335665.mp4', 'video1406335665.mp4'),
     ];
-    await tester.tap(find.text('Add media').first);
+    await tapAdd(tester, 'Add media');
     await tester.pumpAndSettle();
     expect(find.text('What is this sound?'), findsOneWidget);
     expect(selectedRole(tester, 'voice'), isTrue);

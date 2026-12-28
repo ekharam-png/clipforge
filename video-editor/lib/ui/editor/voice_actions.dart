@@ -1,7 +1,7 @@
 // Sound files and "Voice recorded separately" (1.10):
 //
 //  * "What is this sound?" - asked whenever sound files are added (dropped,
-//    Music > My files, Add media): Voice for the video / Music / Sound
+//    Music > My files, Add videos or photos): Voice for the video / Music / Sound
 //    effect. A sheet on phones, a dialog on computers.
 //  * Voice for the video: lined up with the picture by sound
 //    (media/sound_align.dart), linked to its clip so it follows every cut

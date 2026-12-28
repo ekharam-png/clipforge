@@ -675,7 +675,8 @@ extension _PublishTools on ClipForgeTools {
     for (final m in project.markers) {
       final range = markerRange(m.ms, project.durationMs);
       final snapped = snapShortRange(range.startMs, range.endMs,
-          pauses: pauses.pauses, words: words, totalMs: project.durationMs);
+          pauses: pauses.pauses, words: words,
+          cuts: fileChanges(project), totalMs: project.durationMs);
       final said = [
         for (final s in spoken.items)
           if (s.endMs > m.ms - 2500 && s.startMs < m.ms + 4000) s.text.trim(),

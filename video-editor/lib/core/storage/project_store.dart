@@ -17,7 +17,28 @@ class ProjectInfo {
     required this.updatedAt,
     required this.durationMs,
     this.thumbnailSourcePath,
+    this.photos = 0,
+    this.videos = 0,
+    this.empty = false,
   });
+
+  /// What the start page shows of [project], kept under [id].
+  factory ProjectInfo.of(Project project, {String? id}) {
+    final photos =
+        project.clips.where((c) => c.type == ClipType.photo).length;
+    return ProjectInfo(
+      id: id ?? project.id,
+      name: project.name,
+      updatedAt: project.updatedAt,
+      durationMs: project.durationMs,
+      thumbnailSourcePath:
+          project.clips.isEmpty ? null : project.clips.first.path,
+      photos: photos,
+      videos: project.clips.length - photos,
+      empty: project.hasNothing,
+    );
+  }
+
   final String id;
   final String name;
   final DateTime updatedAt;
@@ -25,6 +46,13 @@ class ProjectInfo {
 
   /// Path of the first clip's media file, for a thumbnail. May be null.
   final String? thumbnailSourcePath;
+
+  /// Photos and videos on the main track.
+  final int photos;
+  final int videos;
+
+  /// Nothing was ever put in it (or everything was taken out again).
+  final bool empty;
 }
 
 /// Saves projects as `<root>/<id>/project.json`. CONTRACT for the UI.
