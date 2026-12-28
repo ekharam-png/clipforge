@@ -47,8 +47,7 @@ media_kit (mpv) and exports use FFmpeg.
   another sound track of the file. Shown only for files where it applies.
 - **Remove silences** cuts the quiet gaps out of a clip; **freeze frame**
   holds the picture at the playhead.
-- **Photos** (Windows and Mac; in the test builds, not in an official
-  release yet): a page of its own for the pictures of a shoot, JPEG and
+- **Photos** (Windows and Mac): a page of its own for the pictures of a shoot, JPEG and
   Nikon RAW. Choose the best (stars, colors, labels, albums, compare, move
   rejects to the Recycle Bin after a question), edit them (light, color,
   crop, parts such as the sky, a person, grass or snow, removing and
@@ -612,7 +611,7 @@ either the extension or this entry, not both.
 | Publishing and shorts (1.14) | candidate passages for shorts (whole sentences with times and signals, for Claude to judge), shorts with the Short caption look and a title, publishing notes and chapters, a publishing kit for several destinations as one background job, good-moment markers |
 | Music | add, move, trim, volume, fades, remove |
 | Voice | add a separately recorded voice lined up with the video; line up, nudge or unlink a sound that is already there |
-| Photos (test builds) | list the photos of folders opened on the Photos page, look at small copies, edit (light, color, crop, parts, spots, duplicating), mark, undo, save new JPEGs or HDR, put photos into a video; a photo's look on a clip |
+| Photos (Windows and Mac) | list the photos of folders opened on the Photos page, look at small copies, edit (light, color, crop, parts, spots, duplicating), mark, undo, save new JPEGs or HDR, put photos into a video; a photo's look on a clip |
 | Output | export an MP4 in full or small (720p) quality, with progress; the export keeps running when Claude is closed (1.12: also on Windows) |
 | Help for Claude (1.12) | `get_guide` (the guide inside the helper), `self_test` (checks the installation), `get_status` (which helper runs, and where) |
 

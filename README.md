@@ -26,7 +26,7 @@ videos, podcast clips and sport clips.
 | Music | Your own files, free music search with credits, fit or loop music to the video |
 | Text | Titles and captions with fonts for Latin, Cyrillic and Hebrew, outline, shadow, animations, subtitle files (.srt) |
 | Voice to text (computer) | Captions from speech, a searchable transcript, gentle removal of "um" and "uh" with a review list |
-| Photos (Windows and Mac, in the test builds) | Choose the best pictures of a shoot, edit JPEG and Nikon RAW, change only the sky or a person, remove or duplicate things, HDR, save new JPEGs, put photos into a video. The originals are never changed |
+| Photos (Windows and Mac) | Choose the best pictures of a shoot, edit JPEG and Nikon RAW, change only the sky or a person, remove or duplicate things, HDR, save new JPEGs, put photos into a video. The originals are never changed |
 | Export | Full quality, small files for messaging, sound only, 720p to 4K, uses the graphics chip |
 
 The full list, with the version each feature arrived in, is in
@@ -46,7 +46,7 @@ On Windows and Mac, ClipForge comes with a small helper that lets Claude
 4. You open the project in ClipForge and watch the result.
 
 Claude cannot see the picture of a video; it works from times, pauses and,
-with voice to text, the words that are said. In the test builds it can also
+with voice to text, the words that are said. On Windows and Mac it can also
 look at, edit and mark photos in the folders you opened on the Photos page; it
 gets small copies of the photos you ask about. You connect it once, from the
 app's **Help > Connect to Claude…** page; after that ClipForge keeps the

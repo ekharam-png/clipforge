@@ -43,6 +43,7 @@ void main() {
     final text = File('CHANGELOG.md').readAsStringSync();
     final next = text.substring(0, text.indexOf('\n## 1.18.0'));
     expect(RegExp(r'build \d+').allMatches(next), isEmpty);
-    expect(next, contains(nextVersion(text)!.title));
+    // On a release the section has its number instead of "Next version".
+    if (nextVersion(text) case final n?) expect(next, contains(n.title));
   });
 }

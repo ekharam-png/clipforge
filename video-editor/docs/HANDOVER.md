@@ -4,10 +4,9 @@ Read this first in a new session. It records what was built, why, how it fits
 together, how to build and test it, and what is still open. Last updated
 28 December 2026 (one app for photos and videos: start page, Edit in Photos,
 menus, side panel, Export, Settings, icon, website; see "Photos and videos in
-one app"; on the branch only). Before that
+one app") and the release 1.19.0 with all of it. Before that
 25 December 2026 (the Photos page, merged from `photos-phase-2` into main on the
-owner's word and offered as test build 162; no official release yet: that
-needs the owner's yes. Before the merge main was the tag v1.18.0;
+owner's word and offered as test build 162. Before the merge main was the tag v1.18.0;
 see "Photos, phase 1" and "Photos, phase 2"). Before that
 21 November 2026 (1.18.0: fixes from a real test of 1.17.0 on a Mac - a
 probe that cannot wait for ever, the preview player asked from a helper
@@ -2319,7 +2318,7 @@ so neither class could show.
   remove list with non-ASCII paths in the cmd script (CI uses ASCII
   there); the 15 s wait on a slow PC with a scanner.
 
-## Photos, phase 1 (branch `photos-phase-1`, 24 Dec 2026; in main since 25 Dec, no official release)
+## Photos, phase 1 (branch `photos-phase-1`, 24 Dec 2026; released in 1.19.0)
 
 The owner photographs people, comes home with about 400 pictures (JPEG,
 sometimes NEF of the same picture) and wants to stop paying for Lightroom.
@@ -2432,7 +2431,7 @@ again. Nobody has looked at the screenshots made on Windows and the Mac;
 those looked at came from Linux, also at both window
 sizes (`PHOTOS_SIZE=1028x749`, `1024x642`).
 
-## Photos, phase 2 (branch `photos-phase-2`, 24 Dec 2026; in main since 25 Dec, no official release)
+## Photos, phase 2 (branch `photos-phase-2`, 24 Dec 2026; released in 1.19.0)
 
 Editing the JPEGs: light, color, crop, the same edits on many photos, saving
 new JPEGs in two sizes. The owner rules of phase 1 hold. Not built, on
@@ -2506,11 +2505,13 @@ with the new files. The speed test now also times plain reading.
 A push of `photos-phase-2` followed by a new run cancels the run before it:
 wait for the Mac jobs first, they are often short of machines.
 
-## Photos and videos in one app (after build 169, 28 Dec 2026; branch only, not published)
+## Photos and videos in one app (1.19.0, 28 Dec 2026)
 
 The owner's 28 points: 14 for the app, 6 for Android, 8 for the website.
-Nothing of it is on main, the test page or the live website. Release day has
-an order, see the end of this section.
+Tried by hand on Windows as test build 173 (all 14 app points work); not
+tried by hand on a Mac or an Android phone, and released on the owner's word
+with that known. 1.19.0 is the code of build 173 with a new number and texts.
+Release day has an order, see the end of this section.
 
 ### Where the code is
 
@@ -4193,7 +4194,7 @@ tester, and must say exactly which build they ran).
    `ClipForge-<version>-claude-skill.zip`; the owner's guide is
    `docs/claude-setup.html`.
 
-History so far: 1.16 Send feedback (page, what-is-sent box, draft, local limit, update-log tick box), one source for outside addresses (links.json, in latest.json, remembered by the app), the website and the Pages signpost, RENAMING.md; 1.15 menus by task, one Settings page, suggestions, the phone layout, context menu, three downloads; 1.14.1 "Read me first.html" in the Windows and Mac downloads (instead of Release notes.txt), Windows update by replacing the folder's contents (the rename never happened on a real PC), helper must report in, cmd fallback, update-log.txt, tidy-up, Inno Setup installer; 1.14 publishing kit (destinations, export several, publishing notes, chapters, share / upload pages), shorts in the app, good-moment markers, suggest_shorts / export_kit for Claude, Connect to Claude buttons, update leftovers and apply-at-start; 1.13 Text window, sound waves, who is speaking; 1.12 self-update (banner, Windows / Mac swap, Android installer), Claude helper installed by the app + hand-over, Connect to Claude page, get_guide, self_test, Windows jobs survive Claude Code, old -> new answers, media table; 1.11 speech to text on computers (transcribe, captions from speech, gentle filler removal with put back, Transcript column, shorts for Claude, right-to-left text), unique project names, app lock fix; 1.10 voice recorded separately (asked on add, lined up by sound, linked, nudge, add_voice / align_audio); 1.9 Claude control from the owner's test (export jobs, short answers, open-in-app lock, dry runs, warnings); 1.8 Android media copies (missing-file fix), gallery search, fixed signing key, phone speed, fit/loop music, free music search, feature log; 1.7 fades, filters, text styles, snapping, duplicate / copy settings, sound-only export, frame rate, menus and keyboard; 1.6 crop and position, overlay track (picture-in-picture); 1.5 sound tracks, separate sound, adaptive silences, video size; 1.0 basic editor; 1.1 round-2 features; 1.2 review fixes +
+History so far: 1.19 the Photos page, photos and videos in one app, test builds; 1.16 Send feedback (page, what-is-sent box, draft, local limit, update-log tick box), one source for outside addresses (links.json, in latest.json, remembered by the app), the website and the Pages signpost, RENAMING.md; 1.15 menus by task, one Settings page, suggestions, the phone layout, context menu, three downloads; 1.14.1 "Read me first.html" in the Windows and Mac downloads (instead of Release notes.txt), Windows update by replacing the folder's contents (the rename never happened on a real PC), helper must report in, cmd fallback, update-log.txt, tidy-up, Inno Setup installer; 1.14 publishing kit (destinations, export several, publishing notes, chapters, share / upload pages), shorts in the app, good-moment markers, suggest_shorts / export_kit for Claude, Connect to Claude buttons, update leftovers and apply-at-start; 1.13 Text window, sound waves, who is speaking; 1.12 self-update (banner, Windows / Mac swap, Android installer), Claude helper installed by the app + hand-over, Connect to Claude page, get_guide, self_test, Windows jobs survive Claude Code, old -> new answers, media table; 1.11 speech to text on computers (transcribe, captions from speech, gentle filler removal with put back, Transcript column, shorts for Claude, right-to-left text), unique project names, app lock fix; 1.10 voice recorded separately (asked on add, lined up by sound, linked, nudge, add_voice / align_audio); 1.9 Claude control from the owner's test (export jobs, short answers, open-in-app lock, dry runs, warnings); 1.8 Android media copies (missing-file fix), gallery search, fixed signing key, phone speed, fit/loop music, free music search, feature log; 1.7 fades, filters, text styles, snapping, duplicate / copy settings, sound-only export, frame rate, menus and keyboard; 1.6 crop and position, overlay track (picture-in-picture); 1.5 sound tracks, separate sound, adaptive silences, video size; 1.0 basic editor; 1.1 round-2 features; 1.2 review fixes +
 Claude control; 1.3 Voice focus, quit crash fix, drag and drop, graphics
 card; 1.4 help and tour, Windows menu bar, instant sound, History, long
 videos, version numbers.

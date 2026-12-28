@@ -33,11 +33,9 @@ Versions so far: 1.0.0, 1.1.0, 1.2.0, 1.3.0, 1.4.0, 1.5.0, 1.6.0, 1.7.0,
 | Clean-up never deletes what is in use | 1.8.0 | Files the open project or its undo history still needs are always kept. |
 | "Open in the app" mark | 1.9.0 | An open project is marked, so Claude does not change it at the same time; leftovers of a crash are ignored and cleaned up. |
 
-## Photos (in the test builds, no official release yet; Windows and Mac)
+## Photos (1.19.0; Windows and Mac)
 
-Test build 162 has it (25 December 2026). That build still calls itself 1.18.0; the page gets its
-version number with the next release. "Since" is the test build a row came with ("test" = up to
-158). On by default; Settings > Show Photos on the start page turns it off.
+On by default; Settings > Show Photos on the start page turns it off.
 
 Built in seven phases, all done:
 
@@ -51,51 +49,51 @@ Built in seven phases, all done:
 
 | Feature | Since | What it does |
 |---|---|---|
-| Photos page | test | Open a folder: small pictures, then one large picture; arrow keys go on and back. The photos are never changed or copied. |
-| RAW and JPEG as one photo | test | Same name, same folder: one set of marks. Side by side with one zoom; pick which one is edited. |
-| RAW shown at once | test | Shows the camera's own picture inside a Nikon NEF; says so when it is small or missing. |
-| Compare two photos | test | Side by side, zoom and move together or apart. |
-| Marks | test | 0 to 5 stars, five colors, reject, labels, albums, keywords; by key, on many photos at once, with undo and redo. |
-| Show only some | test | By stars, color, label, album, keyword, rejected, RAW or JPEG. |
-| Rejects to the Recycle Bin | test | After a question with the number of photos and files; both files, only RAW or only JPEG. Refused where there is no Recycle Bin. |
-| Light and color | test | Shadows, saturation, clarity; exposure, contrast, highlights, whites, blacks; temperature, tint, vibrance. Live while dragging, with before and after. |
-| Editing Nikon RAW | test | The same tools on NEF files, starting from the camera's own look, with the lens straightened as the camera says. High Efficiency NEFs are refused with the reason. |
-| Crop and straighten | test | Free or fixed shapes, portrait or landscape, a grid, an angle slider, automatic level, quarter turns. |
-| Parts of a photo | test (grass and snow: 162) | Sky, grass, snow, subject in a box, brush, gradient, circle; each with 14 sliders of its own, shown in red, turned around, switched off, corrected with the brush. No trained model, nothing is downloaded. |
-| Ready-made parts | test | Softer skin, Whiter teeth, Brighter eyes, Blur the background: a button each over the sliders; its own sliders first, the rest under More. |
-| Folding groups on the Photos page | test | The sliders (Used most, Light, Color, Detail) and the lists at the left, with a blue dot where something is set; the scroll bar stays. |
-| Menus for photos | test | File, Edit, Photo, Mark, View and Help while the Photos page is open; Undo is that of photos. |
-| Spots | test | A click covers a spot from a place nearby; a painted stroke rebuilds larger things. |
-| Duplicate a thing | test 162 | Paint over it, drag the copy to its place; as it is or blended in, soft edge, more copies. With removing the first one: a thing is moved. |
-| Texture and Dehaze | test | For the whole photo and for a part. |
-| Edits on many photos | test | Copy from one, paste on all selected, with or without the crop; one undo step. |
-| Save as new JPEG | test | Social media (2048 pixels) or full size, one or many, into a folder you choose; no file is ever written over. |
-| Photos in a video | test | More > Put in a video…: copies with the edits go into a new or existing video project, which opens. |
-| The look of a photo on a video clip | test | Copy the edits of a photo, then Look > Like photo …: exposure, contrast, saturation and temperature are set as close to it as they come. |
-| Edit in Photos | test | A photo in a video opens on the Photos page with the edits it had; Back to the video puts the new copy in the same spot, one undo step. |
-| Your name on saved copies | test | Settings > Photos: a name, small and white in the corner of new JPEGs. Never on an original. |
-| Tour of the Photos page | test | Five steps on four drawn landscapes that come with the app and are deleted afterwards. |
-| Undo after the Recycle Bin | test 162 | Says that the files are restored from the Recycle Bin or Trash; the next Undo takes the reject back. |
-| True brush size | test 162 | The circle of the brush and of a spot is as large as what it changes. |
-| Claude: photos | test | list_photos, look_at_photos (small copies), edit_photos, mark_photos, undo_photo_change, save_photos (also HDR, also into a video). Parts, spots, and since 162 grass, snow and duplicating. Only folders opened on the Photos page; changes only while that page is closed. set_clip_properties has look_from_photo. |
-| HDR | test | More > HDR: 2 to 9 photos of one scene, darker and brighter, become one new JPEG; from the RAW files when all have one. Lined up; what moves comes from one of them. |
-| People: faces and names | test | Finds faces in a folder, only when asked; a person is named once, then other faces are offered to confirm. Filter by person, rename, delete, forget all. All on the computer. Needs the SFace file, which the user downloads once: it does not come with the app. |
-| Files that change while the folder is open | test 162 | New, deleted and replaced photos are noticed within seconds and before anything is marked, edited or saved. Marks and edits never go to another photo under the same name; edits of a RAW that is gone are not put on the JPEG by themselves. |
-| Stop and close while saving | test 162 | Stop ends at once, without a half file. Closing the app asks first. |
-| A folder that moved | test | Show where it is now: the marks come back by the content of the photos. |
+| Photos page | 1.19.0 | Open a folder: small pictures, then one large picture; arrow keys go on and back. The photos are never changed or copied. |
+| RAW and JPEG as one photo | 1.19.0 | Same name, same folder: one set of marks. Side by side with one zoom; pick which one is edited. |
+| RAW shown at once | 1.19.0 | Shows the camera's own picture inside a Nikon NEF; says so when it is small or missing. |
+| Compare two photos | 1.19.0 | Side by side, zoom and move together or apart. |
+| Marks | 1.19.0 | 0 to 5 stars, five colors, reject, labels, albums, keywords; by key, on many photos at once, with undo and redo. |
+| Show only some | 1.19.0 | By stars, color, label, album, keyword, rejected, RAW or JPEG. |
+| Rejects to the Recycle Bin | 1.19.0 | After a question with the number of photos and files; both files, only RAW or only JPEG. Refused where there is no Recycle Bin. |
+| Light and color | 1.19.0 | Shadows, saturation, clarity; exposure, contrast, highlights, whites, blacks; temperature, tint, vibrance. Live while dragging, with before and after. |
+| Editing Nikon RAW | 1.19.0 | The same tools on NEF files, starting from the camera's own look, with the lens straightened as the camera says. High Efficiency NEFs are refused with the reason. |
+| Crop and straighten | 1.19.0 | Free or fixed shapes, portrait or landscape, a grid, an angle slider, automatic level, quarter turns. |
+| Parts of a photo | 1.19.0 | Sky, grass, snow, subject in a box, brush, gradient, circle; each with 14 sliders of its own, shown in red, turned around, switched off, corrected with the brush. No trained model, nothing is downloaded. |
+| Ready-made parts | 1.19.0 | Softer skin, Whiter teeth, Brighter eyes, Blur the background: a button each over the sliders; its own sliders first, the rest under More. |
+| Folding groups on the Photos page | 1.19.0 | The sliders (Used most, Light, Color, Detail) and the lists at the left, with a blue dot where something is set; the scroll bar stays. |
+| Menus for photos | 1.19.0 | File, Edit, Photo, Mark, View and Help while the Photos page is open; Undo is that of photos. |
+| Spots | 1.19.0 | A click covers a spot from a place nearby; a painted stroke rebuilds larger things. |
+| Duplicate a thing | 1.19.0 | Paint over it, drag the copy to its place; as it is or blended in, soft edge, more copies. With removing the first one: a thing is moved. |
+| Texture and Dehaze | 1.19.0 | For the whole photo and for a part. |
+| Edits on many photos | 1.19.0 | Copy from one, paste on all selected, with or without the crop; one undo step. |
+| Save as new JPEG | 1.19.0 | Social media (2048 pixels) or full size, one or many, into a folder you choose; no file is ever written over. |
+| Photos in a video | 1.19.0 | More > Put in a video…: copies with the edits go into a new or existing video project, which opens. |
+| The look of a photo on a video clip | 1.19.0 | Copy the edits of a photo, then Look > Like photo …: exposure, contrast, saturation and temperature are set as close to it as they come. |
+| Edit in Photos | 1.19.0 | A photo in a video opens on the Photos page with the edits it had; Back to the video puts the new copy in the same spot, one undo step. |
+| Your name on saved copies | 1.19.0 | Settings > Photos: a name, small and white in the corner of new JPEGs. Never on an original. |
+| Tour of the Photos page | 1.19.0 | Five steps on four drawn landscapes that come with the app and are deleted afterwards. |
+| Undo after the Recycle Bin | 1.19.0 | Says that the files are restored from the Recycle Bin or Trash; the next Undo takes the reject back. |
+| True brush size | 1.19.0 | The circle of the brush and of a spot is as large as what it changes. |
+| Claude: photos | 1.19.0 | list_photos, look_at_photos (small copies), edit_photos, mark_photos, undo_photo_change, save_photos (also HDR, also into a video). Parts, spots, grass, snow and duplicating. Only folders opened on the Photos page; changes only while that page is closed. set_clip_properties has look_from_photo. |
+| HDR | 1.19.0 | More > HDR: 2 to 9 photos of one scene, darker and brighter, become one new JPEG; from the RAW files when all have one. Lined up; what moves comes from one of them. |
+| People: faces and names | 1.19.0 | Finds faces in a folder, only when asked; a person is named once, then other faces are offered to confirm. Filter by person, rename, delete, forget all. All on the computer. Needs the SFace file, which the user downloads once: it does not come with the app. |
+| Files that change while the folder is open | 1.19.0 | New, deleted and replaced photos are noticed within seconds and before anything is marked, edited or saved. Marks and edits never go to another photo under the same name; edits of a RAW that is gone are not put on the JPEG by themselves. |
+| Stop and close while saving | 1.19.0 | Stop ends at once, without a half file. Closing the app asks first. |
+| A folder that moved | 1.19.0 | Show where it is now: the marks come back by the content of the photos. |
 
-## Photos and videos in one app (in the test builds)
+## Photos and videos in one app (1.19.0)
 
 | Feature | Since | What it does |
 |---|---|---|
-| Start page with Photos and Videos | test | A place for each; one Recent list that marks each thing (Video, Video from 12 photos, Photos), with All, Videos and Photos to choose from. |
-| No empty videos | test | A new video that nothing was put into is not kept. |
-| Help for photos or videos | test | Help asks what it is about; a tour for each. |
-| Full-height side panel | test | Fixed heading, small buttons, the settings first; a photo starts with its seconds. One Add button above the timeline. |
-| Light and Color in the video editor | test | Exposure, Contrast, Temperature and Saturation, named and ordered as for photos; empty at 0, filled from the middle, numbers can be typed. |
-| Export asks one thing | test | Where is it going? The rest follows; Custom has everything technical. Facebook is new. The choice is remembered. |
-| Settings in three parts | test | General, Photos, Videos. |
-| Phone: everything within reach | test | Undo and redo next to Play, Select part in the bottom bar, Project at the top, panels of half the screen at most. |
+| Start page with Photos and Videos | 1.19.0 | A place for each; one Recent list that marks each thing (Video, Video from 12 photos, Photos), with All, Videos and Photos to choose from. |
+| No empty videos | 1.19.0 | A new video that nothing was put into is not kept. |
+| Help for photos or videos | 1.19.0 | Help asks what it is about; a tour for each. |
+| Full-height side panel | 1.19.0 | Fixed heading, small buttons, the settings first; a photo starts with its seconds. One Add button above the timeline. |
+| Light and Color in the video editor | 1.19.0 | Exposure, Contrast, Temperature and Saturation, named and ordered as for photos; empty at 0, filled from the middle, numbers can be typed. |
+| Export asks one thing | 1.19.0 | Where is it going? The rest follows; Custom has everything technical. Facebook is new. The choice is remembered. |
+| Settings in three parts | 1.19.0 | General, Photos, Videos. |
+| Phone: everything within reach | 1.19.0 | Undo and redo next to Play, Select part in the bottom bar, Project at the top, panels of half the screen at most. |
 
 ## Folding side panel, Start row, fixes from a Mac test (1.18.0)
 
@@ -239,7 +237,7 @@ ClipForge uploads nothing and has no logins: it makes the files and the text, th
 |---|---|---|---|
 | "Version X is available" | 1.12.0 | Both | A quiet line on the project list when a newer version is out: What's new, Update, Later, Skip this version. |
 | Check for updates (automatic, once a day; or by hand) | 1.12.0 | Both | Reads one small file (latest.json) from the release page; nothing else is sent or read. Can be switched off. |
-| Also offer test builds | test (after 1.18.0) | Computer (Windows, Mac) | Settings > Updates. Off in a finished version, on in a test build: then the Update button also reads the latest.json of the pre-release `test-builds` and offers the newer of the two, as "1.18.0 (test build 152)". |
+| Also offer test builds | 1.19.0 | Computer (Windows, Mac) | Settings > Updates. Off in a finished version, on in a test build: then the Update button also reads the latest.json of the pre-release `test-builds` and offers the newer of the two, as "1.18.0 (test build 152)". |
 | Update on Windows | 1.12.0 | Windows | Downloads the zip, checks size and SHA-256, unpacks next to the app, swaps the folders after the app closed and restarts; rolls back on failure; opens the download page when the folder cannot be written. |
 | Update on Mac | 1.12.0 | Mac | The same with ClipForge.app; shows the new app in Finder instead when the app's place cannot be changed. |
 | Update on Android | 1.12.0 | Android | Downloads the APK, checks it, hands it to the system installer (Android asks to confirm). |

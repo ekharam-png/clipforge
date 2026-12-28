@@ -84,7 +84,7 @@
 # latest.json for the app's update check (Help > Check for updates).
 #
 # Test builds: a manual run on another branch with "publish_test" ticked puts
-# its Windows and Mac zips, a latest.json and the Android file into the ONE pre-release
+# its Windows and Mac zips and a latest.json into the ONE pre-release
 # "test-builds" (the files are replaced each time). Only apps with Settings >
 # Updates > Also offer test builds read it; a pre-release is never GitHub's
 # "latest", so the site and everyone else's Update button do not see it.
@@ -1126,17 +1126,9 @@ jobs:
           python3 tool/ci/make_latest_json.py --test --allow-missing \
             --dir "$out" --version "$CF_VERSION" --build "$CF_BUILD" \
             --base-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --tag "$TAG" --out "$out/latest.json"
-          # For a phone, by hand: the update check offers test builds on Windows
-          # and Mac only, so latest.json does not name it.
-          apk="$(find "$RUNNER_TEMP/artifacts" -type f -name "$CF_NAME-android.apk" | head -1)"
-          if [ -n "$apk" ]; then cp "$apk" "$out/ClipForge-android.apk"; else echo "::warning::no Android file in this run"; fi
           {
             echo "For trying out, not a finished version. ClipForge offers it only where **Settings > Updates > Also offer test builds** is on."
             echo
-            if [ -n "$apk" ]; then
-              echo "Android: download ClipForge-android.apk on the phone and open it. Newer test builds are not offered there by themselves."
-              echo
-            fi
             echo "ClipForge $CF_VERSION, build $CF_BUILD. Source: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$SOURCE_SHA ($GITHUB_REF_NAME)"
           } > "$RUNNER_TEMP/notes.md"
       - name: Put them into the pre-release
@@ -1153,18 +1145,12 @@ jobs:
             # the size and SHA-256 in it keep them from using a wrong file.
             gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber ClipForge-windows.zip ClipForge-macos.zip
             gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber latest.json
-            if [ -f ClipForge-android.apk ]; then
-              gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber ClipForge-android.apk
-            else
-              # Never one of an older build next to the new files.
-              gh release delete-asset "$TAG" ClipForge-android.apk -R "$GITHUB_REPOSITORY" --yes 2>/dev/null || true
-            fi
             gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --prerelease --title "$title" --notes-file "$RUNNER_TEMP/notes.md"
           else
             create() {
               gh release create "$TAG" -R "$GITHUB_REPOSITORY" --target "$1" --prerelease --latest=false \
                 --title "$title" --notes-file "$RUNNER_TEMP/notes.md" \
-                ClipForge-*.zip $(ls ClipForge-android.apk 2>/dev/null) latest.json
+                ClipForge-windows.zip ClipForge-macos.zip latest.json
             }
             create "$SOURCE_SHA" || {
               echo "::warning::the tag $TAG is made on main; the notes name the source of this build"
