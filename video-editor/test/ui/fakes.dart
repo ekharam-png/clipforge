@@ -589,12 +589,13 @@ class Fakes {
     return project;
   }
 
+  /// The Photos page is part of the app (Windows and Mac). The same on
+  /// every machine that runs the tests.
+  bool photos = false;
+
   /// [home] inside the app theme with every service replaced by a fake.
   /// [menuBar]: with the app's menu bar around it, as in the real app
   /// (shown on macOS, Windows and Linux only).
-  /// The Photos page is part of the app (Windows and Mac).
-  bool photos = false;
-
   Widget app(Widget home, {bool menuBar = false, HelpMenuActions? help}) {
     // The pretend build counts as the one that ran last (no "Updated to"
     // line), unless the test set these itself.
@@ -611,7 +612,7 @@ class Fakes {
       ProviderScope(
         overrides: [
           projectStoreProvider.overrideWith((ref) => store),
-          if (photos) photosSupportedProvider.overrideWithValue(true),
+          photosSupportedProvider.overrideWithValue(photos),
           mediaEngineProvider.overrideWithValue(engine),
           playerBackendProvider.overrideWithValue(backend),
           fileServiceProvider.overrideWithValue(files),
