@@ -227,7 +227,7 @@ Future<void> addDroppedFiles(
   final problems = <String>[
     ...sorted.unsupportedLines,
     for (final f in sorted.projects)
-      '${f.name} — a project file: open it from the project list '
+      '${f.name} — a project file: open it from the start page '
           '(drop it there)',
   ];
   PickedFile picked(DroppedFile f) => PickedFile(f.path, f.name);

@@ -128,16 +128,19 @@ void main() {
       final f = await open(tester, size, talk());
       await openExport(tester);
       expect(find.text('Where is it going?'), findsOneWidget);
-      for (final id in ['youtube', 'shorts', 'instagram', 'whatsapp', 'podcast', 'custom']) {
+      for (final id in ['youtube', 'shorts', 'instagram', 'facebook', 'whatsapp', 'podcast', 'custom']) {
         expect(key('export-dest-$id'), findsOneWidget);
       }
-      // Custom is where it starts: the controls of before.
+      // The first time only the question is there; Custom has the rest.
+      expect(find.text('Full quality'), findsNothing);
+      await exportAsCustom(tester);
       expect(find.text('Full quality'), findsOneWidget);
       // YouTube: the same shape, no question.
       await tapKey(tester, 'export-dest-youtube');
       expect(find.text('Full quality'), findsNothing);
       expect(key('export-shape-differs'), findsNothing);
-      expect(tester.widget<Text>(key('export-dest-size')).data, '1920 × 1080');
+      // (The size is said only when it is smaller than the video.)
+      expect(key('export-dest-size'), findsNothing);
       expect(key('export-dest-warning'), findsNothing);
       // Shorts: another shape, and this video is longer than is safe.
       await tapKey(tester, 'export-dest-shorts');
@@ -147,19 +150,16 @@ void main() {
       expect(find.text('Make a copy in this shape'), findsOneWidget);
       expect(find.text('Export as it is'), findsOneWidget);
       expect(find.textContaining('Crop and position'), findsOneWidget);
-      expect(tester.widget<Text>(key('export-dest-size')).data, '1080 × 1920');
       final warning = tester.widget<Text>(key('export-dest-warning')).data!;
       expect(warning, startsWith('This video is 1:35 long.'));
       expect(warning, contains('Check the site'));
       await f.screenshot(tester, 'export_${label}_destination');
       await tapKey(tester, 'export-shape-as-is');
-      expect(tester.widget<Text>(key('export-dest-size')).data, '1920 × 1080');
       // Instagram: tall or square.
       await tapKey(tester, 'export-dest-instagram');
-      expect(tester.widget<Text>(key('export-dest-size')).data, '1080 × 1350');
       await tester.tap(find.text('Square 1:1'));
       await tester.pumpAndSettle();
-      expect(tester.widget<Text>(key('export-dest-size')).data, '1080 × 1080');
+      expect(key('export-dest-size'), findsNothing);
       // WhatsApp: small; a podcast: sound only.
       await tapKey(tester, 'export-dest-whatsapp');
       expect(tester.widget<Text>(key('export-dest-size')).data,
@@ -194,7 +194,7 @@ void main() {
       expect(session(tester).editor.canUndo, isFalse);
       await finishExport(tester, f);
       expect(tester.widget<Text>(key('export-copy-made')).data,
-          contains('"Bread talk - 9x16" is in your project list'));
+          contains('"Bread talk - 9x16" is on the start page'));
     });
 
     testWidgets('$label: Export as it is makes no copy', (tester) async {
@@ -418,6 +418,7 @@ void main() {
         await tapInTextWindow(tester, 'And what did they say?');
         await tester.pumpAndSettle();
       } else {
+        useScreen(tester, const Size(1280, 1000));
         await tester.tap(key('text-button'));
         await tester.pumpAndSettle();
         await tapInTextWindow(tester, 'And what did they say?');
@@ -569,7 +570,7 @@ void main() {
     expect(find.text('Export several'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add'));
+    await tester.tap(find.widgetWithText(SubmenuButton, 'Add'));
     await tester.pumpAndSettle();
     expect(key('menu-mark-moment'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -577,6 +578,10 @@ void main() {
     await tester.tap(find.text('Clip'));
     await tester.pumpAndSettle();
     expect(key('menu-good-moments'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(SubmenuButton, 'File'));
+    await tester.pumpAndSettle();
     expect(key('menu-shorts-from-markers'), findsOneWidget);
     await tester.tap(key('menu-short-from-here'));
     await tester.pumpAndSettle();

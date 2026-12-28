@@ -398,6 +398,34 @@ void main() {
       expect(isAmongOriginals(p.join(tmp.path, 'other'), [big]), isFalse);
     });
 
+    test('a name in the corner of the copy, and only there', () async {
+      final mark = PhotoMark(
+          Uint8List(300 * 60)..fillRange(0, 300 * 60, 255), 300, 60);
+      final to = Directory(p.join(tmp.path, 'marked'))..createSync();
+      final seal = sealOf(p.dirname(big.path));
+      Future<DrawnPhoto> saved(PhotoMark? m) async {
+        final r = await savePhotos(
+            engine, [PhotoToSave(big, PhotoEdit.none)], to.path, PhotoSize.social,
+            mark: m);
+        expect(r.failed, isEmpty);
+        return shown(await File(r.saved.single).readAsBytes(), 600);
+      }
+
+      final plain = await saved(null), marked = await saved(mark);
+      expect((marked.width, marked.height), (plain.width, plain.height));
+      var inside = 0, outside = 0;
+      for (var y = 0; y < plain.height; y++) {
+        for (var x = 0; x < plain.width; x++) {
+          final i = (y * plain.width + x) * 4;
+          if ((plain.pixels[i] - marked.pixels[i]).abs() < 24) continue;
+          x > plain.width * .6 && y > plain.height * .85 ? inside++ : outside++;
+        }
+      }
+      expect(inside, greaterThan(100));
+      expect(outside, 0);
+      expect(sealOf(p.dirname(big.path)), seal);
+    });
+
     test('a broken photo or a missing folder is told, the rest is saved',
         () async {
       final to = p.join(tmp.path, 'new');

@@ -38,13 +38,13 @@ void main() {
       }
     }
 
-    await until(() => find.byKey(const ValueKey('start-photos')).evaluate().isNotEmpty);
-    await t.tap(find.byKey(const ValueKey('start-photos')));
+    final start = ValueKey(again ? 'start-photos-last' : 'start-photos');
+    await until(() => find.byKey(start).evaluate().isNotEmpty);
+    await t.tap(find.byKey(start));
     PhotosScreenState page() => t.state<PhotosScreenState>(find.byType(PhotosScreen));
     await until(() => find.byType(PhotosScreen).evaluate().isNotEmpty &&
         page().session != null);
     final s = page().session!;
-    if (!again) await s.openFolder(shoot);
     await until(() => s.photos.length == 12 && !s.scanning);
 
     // Every photo has the keyword "round <n>" of the last whole round.

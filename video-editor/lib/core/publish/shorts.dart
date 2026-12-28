@@ -231,7 +231,10 @@ ShortBuilt buildShort(
   bool Function(TimelineWord word)? skipWord,
   required String Function() newId,
 }) {
-  if (!keepTimelineRange(e, fromMs, toMs)) return const ShortBuilt(ok: false);
+  final range = withoutSlivers(e.project, fromMs, toMs);
+  if (!keepTimelineRange(e, range.startMs, range.endMs)) {
+    return const ShortBuilt(ok: false);
+  }
   var blurred = 0;
   e.setAspect(shape);
   e.setVideoSize(VideoSize.p1080);
@@ -301,6 +304,33 @@ ShortBuilt buildShort(
 /// A stretch of the timeline.
 typedef Span = ({int startMs, int endMs});
 
+/// Less than this of a neighbouring clip at the edge of a short is a flash
+/// nobody asked for.
+const int kSliverMs = 400;
+
+/// Where the timeline changes from one file to another. (A cut inside one
+/// file is often only a pause taken out: talk goes on across it.)
+List<int> fileChanges(Project p) => [
+      for (var i = 1; i < p.clips.length; i++)
+        if (p.clips[i].path != p.clips[i - 1].path) p.clipStartMs(i),
+    ];
+
+/// [fromMs]..[toMs] without a sliver (under [kSliverMs]) of another clip at
+/// either end.
+Span withoutSlivers(Project p, int fromMs, int toMs) {
+  var from = fromMs, to = toMs;
+  for (final cut in fileChanges(p)) {
+    if (cut > fromMs && cut - fromMs < kSliverMs) from = cut;
+  }
+  for (final cut in fileChanges(p).reversed) {
+    if (cut < toMs && toMs - cut < kSliverMs) to = cut;
+  }
+  // (a very short range is what was asked for)
+  return to - from < kSliverMs
+      ? (startMs: fromMs, endMs: toMs)
+      : (startMs: from, endMs: to);
+}
+
 /// The pauses of at least [minMs] between the stretches of [talk]
 /// (anybody's, in any order), from 0 to [totalMs].
 List<Span> pausesBetween(Iterable<Span> talk, int totalMs, {int minMs = 300}) {
@@ -322,12 +352,14 @@ List<Span> pausesBetween(Iterable<Span> talk, int totalMs, {int minMs = 300}) {
 ///    away; [padMs] of the quiet is kept;
 ///  * then never inside one of [words] (transcript words, or captions): a
 ///    start inside a word moves to its beginning, an end to its end.
+///  * but never past one of [cuts] ([fileChanges]) into another clip.
 /// Kept inside 0..[totalMs]. A start or end already in a pause stays.
 ({int fromMs, int toMs, bool movedStart, bool movedEnd}) snapShortRange(
   int fromMs,
   int toMs, {
   List<Span> pauses = const [],
   List<Span> words = const [],
+  List<int> cuts = const [],
   required int totalMs,
   int maxMoveMs = 4000,
   int padMs = 150,
@@ -359,6 +391,12 @@ List<Span> pausesBetween(Iterable<Span> talk, int totalMs, {int minMs = 300}) {
   for (final w in words) {
     if (from > w.startMs && from < w.endMs) from = w.startMs;
     if (to > w.startMs && to < w.endMs) to = w.endMs;
+  }
+  for (final cut in cuts) {
+    if (cut > from && cut <= fromMs) from = cut;
+  }
+  for (final cut in cuts.reversed) {
+    if (cut < to && cut >= toMs) to = cut;
   }
   from = from.clamp(0, totalMs);
   to = to.clamp(0, totalMs);

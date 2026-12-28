@@ -62,6 +62,7 @@ Span snapToPauses(EditorSession s, int fromMs, int toMs) {
   final r = snapShortRange(fromMs, toMs,
       pauses: pausesIn(s, spoken),
       words: [for (final x in spoken) (startMs: x.startMs, endMs: x.endMs)],
+      cuts: fileChanges(s.project),
       totalMs: s.project.durationMs);
   return (startMs: r.fromMs, endMs: r.toMs);
 }
@@ -83,11 +84,11 @@ class ShortRequest {
 }
 
 /// Makes the short [r] of the project open in [s] as a new project and
-/// returns it. Throws when there is no project list to add it to, or the
+/// returns it. Throws when there is no start page to add it to, or the
 /// part holds no video.
 Future<Project> createShort(EditorSession s, ShortRequest r) async {
   final store = s.store;
-  if (store == null) throw StateError('No project list');
+  if (store == null) throw StateError('No start page');
   // The copy is made from what is on disk.
   await s.saveNow?.call();
   final name = await freeProjectName(store, r.name);
@@ -112,7 +113,7 @@ Future<Project> createShort(EditorSession s, ShortRequest r) async {
     await store.save(e.project);
     return e.project;
   } catch (_) {
-    // Never leave the full-length copy in the project list under the
+    // Never leave the full-length copy on the start page under the
     // short's name.
     try {
       await store.delete(copy.id);
@@ -186,11 +187,11 @@ Future<void> _offerToOpen(
         constraints: const BoxConstraints(maxWidth: 420),
         child: Text((one
                 ? '"${made.single.name}" (${formatLength(made.single.durationMs)}) '
-                    'is a new project in your project list. This video was not '
+                    'is a new project on the start page. This video was not '
                     'changed.\n\nOpen it to check the picture (Crop and position '
                     'keeps the person in shot) and export it for Shorts / Reels '
                     '/ TikTok.'
-                : 'They are new projects in your project list:\n'
+                : 'They are new projects on the start page:\n'
                     '${made.map((p) => '• ${p.name} (${formatLength(p.durationMs)})').join('\n')}\n\n'
                     'This video was not changed. Open each one to check the '
                     'picture and export it.') +
@@ -777,7 +778,7 @@ Future<void> makeShortsFromMarkers(BuildContext context, EditorSession s) async 
     try {
       made.add(await createShort(s, request));
     } catch (first) {
-      // Once more: the project list may have been busy with the short
+      // Once more: the start page may have been busy with the short
       // before this one.
       try {
         made.add(await createShort(s, request));

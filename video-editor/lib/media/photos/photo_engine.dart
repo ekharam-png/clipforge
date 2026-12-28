@@ -36,6 +36,14 @@ class PhotoEngineError implements Exception {
   String toString() => message;
 }
 
+/// The user's name for the corner of a saved copy: how much of each pixel
+/// the letters cover (0 to 255), row by row.
+class PhotoMark {
+  const PhotoMark(this.cover, this.width, this.height);
+  final Uint8List cover;
+  final int width, height;
+}
+
 class PhotoEngine {
   /// The newest way of drawing (PhotoEdit.look); 0: this build has no
   /// engine, so nothing can be edited.
@@ -88,11 +96,12 @@ class PhotoEngine {
   }
 
   /// [file] with [edit] as a new JPEG, its long side at most [side] (0:
-  /// every pixel).
+  /// every pixel), with [mark] in the corner.
   Future<Uint8List> jpeg(PhotoFile file, PhotoEdit edit,
-      {required int side, required int quality}) async {
-    final TransferableTypedData data = await _ask(
-        (file: file.path, edit: edit, side: side, quality: quality));
+      {required int side, required int quality, PhotoMark? mark}) async {
+    final TransferableTypedData data = await _ask((
+      file: file.path, edit: edit, side: side, quality: quality, mark: mark, //
+    ));
     return data.materialize().asUint8List();
   }
 
@@ -301,7 +310,7 @@ class _OpenPhotos {
           return (out.ref.width, out.ref.height,
               TransferableTypedData.fromList([data]));
         });
-      case (file: String path, edit: PhotoEdit edit, side: int side, quality: int quality):
+      case (file: String path, edit: PhotoEdit edit, side: int side, quality: int quality, mark: PhotoMark? mark):
         // A saved photo is used once, and may need all the memory.
         clear();
         final p = _Open.read(path, _sideToRead(edit, side));
@@ -309,7 +318,15 @@ class _OpenPhotos {
           return using((a) {
             final (json, n) = _json(a, edit, p);
             final out = a<_Bytes>();
-            final ok = _lib.save(p.photo, json, n, side, quality, out);
+            final int ok;
+            if (mark == null) {
+              ok = _lib.save(p.photo, json, n, side, quality, out);
+            } else {
+              final cover = a<Uint8>(mark.cover.length)
+                ..asTypedList(mark.cover.length).setAll(0, mark.cover);
+              ok = _lib.saveMarked(p.photo, json, n, side, quality, cover,
+                  mark.width, mark.height, out);
+            }
             final data = _take(out);
             if (ok == 0) throw PhotoEngineError(utf8.decode(data, allowMalformed: true));
             return TransferableTypedData.fromList([data]);
@@ -464,11 +481,11 @@ Uint8List _take(Pointer<_Bytes> b) {
 
 /// The functions of the engine; every isolate has its own.
 _Functions _lib = const _Functions(_look, _rawSize, _openPhoto, _hdr, _close, _draw,
-    _save, _level, _select, _cover, _openFaces, _closeFaces, _faces, _free);
+    _save, _saveMarked, _level, _select, _cover, _openFaces, _closeFaces, _faces, _free);
 
 class _Functions {
   const _Functions(this.look, this.rawSize, this.openPhoto, this.hdr, this.close,
-      this.draw, this.save, this.level, this.select, this.cover, this.openFaces, this.closeFaces, this.faces, this.free);
+      this.draw, this.save, this.saveMarked, this.level, this.select, this.cover, this.openFaces, this.closeFaces, this.faces, this.free);
 
   _Functions.of(DynamicLibrary l)
       : look = l.lookupFunction<Uint32 Function(), int Function()>('pe_look'),
@@ -488,6 +505,9 @@ class _Functions {
         save = l.lookupFunction<
             Int32 Function(Pointer<Void>, Pointer<Uint8>, Size, Uint32, Uint8, Pointer<_Bytes>),
             int Function(Pointer<Void>, Pointer<Uint8>, int, int, int, Pointer<_Bytes>)>('pe_save'),
+        saveMarked = l.lookupFunction<
+            Int32 Function(Pointer<Void>, Pointer<Uint8>, Size, Uint32, Uint8, Pointer<Uint8>, Uint32, Uint32, Pointer<_Bytes>),
+            int Function(Pointer<Void>, Pointer<Uint8>, int, int, int, Pointer<Uint8>, int, int, Pointer<_Bytes>)>('pe_save_marked'),
         level = l.lookupFunction<Double Function(Pointer<Void>, Pointer<Uint8>, Size),
             double Function(Pointer<Void>, Pointer<Uint8>, int)>('pe_level'),
         select = l.lookupFunction<
@@ -512,6 +532,7 @@ class _Functions {
   final void Function(Pointer<Void>) close;
   final int Function(Pointer<Void>, Pointer<Uint8>, int, Pointer<_Draw>, Pointer<_Bytes>) draw;
   final int Function(Pointer<Void>, Pointer<Uint8>, int, int, int, Pointer<_Bytes>) save;
+  final int Function(Pointer<Void>, Pointer<Uint8>, int, int, int, Pointer<Uint8>, int, int, Pointer<_Bytes>) saveMarked;
   final double Function(Pointer<Void>, Pointer<Uint8>, int) level;
   final int Function(Pointer<Void>, int, Pointer<Double>, Pointer<_Bytes>) select;
   final int Function(Pointer<Void>, Pointer<Uint8>, int, int, Pointer<Double>) cover;
@@ -582,6 +603,12 @@ external int _draw(Pointer<Void> photo, Pointer<Uint8> json, int length,
     symbol: 'pe_save', assetId: _asset)
 external int _save(Pointer<Void> photo, Pointer<Uint8> json, int length,
     int side, int quality, Pointer<_Bytes> out);
+
+@Native<Int32 Function(Pointer<Void>, Pointer<Uint8>, Size, Uint32, Uint8, Pointer<Uint8>, Uint32, Uint32, Pointer<_Bytes>)>(
+    symbol: 'pe_save_marked', assetId: _asset)
+external int _saveMarked(Pointer<Void> photo, Pointer<Uint8> json, int length,
+    int side, int quality, Pointer<Uint8> cover, int markWidth, int markHeight,
+    Pointer<_Bytes> out);
 
 @Native<Double Function(Pointer<Void>, Pointer<Uint8>, Size)>(symbol: 'pe_level', assetId: _asset)
 external double _level(Pointer<Void> photo, Pointer<Uint8> json, int length);

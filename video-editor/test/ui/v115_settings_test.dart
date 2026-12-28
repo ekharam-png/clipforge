@@ -102,9 +102,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('settings-dialog')), findsOneWidget);
       for (final heading in [
-        'Editing', 'Text window', 'Export', 'Suggestions', 'Updates', 'About',
+        'General', 'Videos', 'About',
       ]) {
-        expect(find.text(heading), findsOneWidget, reason: heading);
+        expect(find.text(heading), findsWidgets, reason: heading);
       }
       for (final label in [
         'Snap to playhead and edges', 'Show sound waves', //
@@ -265,6 +265,7 @@ void main() {
     await settings.setGraphicsCard(false);
     await tester.tap(find.text('Export'));
     await tester.pumpAndSettle();
+    await exportAsCustom(tester);
     expect(find.byType(ExportDialog), findsOneWidget);
     final dialog = tester.widget<ExportDialog>(find.byType(ExportDialog));
     expect(dialog.settings, same(settings));

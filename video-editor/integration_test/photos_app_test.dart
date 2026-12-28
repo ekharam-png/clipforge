@@ -213,11 +213,8 @@ void main() {
       await wait(t, 400);
     }
     await shot(t, '02 start page');
+    // It asks for the folder at once.
     await tap(t, key('start-photos'));
-    await until(t, () => screen(t).session != null, 'the Photos page');
-    await shot(t, '03 no folder yet');
-
-    await tap(t, key('photos-open-folder'));
     await until(t, () => gridFilled(t), 'the small pictures');
     var s = session(t);
     expect(s.photos, hasLength(12 + samples));
@@ -389,7 +386,7 @@ void main() {
     await tap(t, key('photos-back'));
     await start(t, const SizedBox());
     await start(t, app('second'));
-    await tap(t, key('start-photos'));
+    await tap(t, key('start-photos-last'));
     await until(t, () => find.byType(PhotosScreen).evaluate().isNotEmpty &&
         screen(t).session != null && gridFilled(t), 'the folder of last time');
     s = session(t);
@@ -436,8 +433,6 @@ void main() {
         bin: FolderBin(p.join(tmp.path, 'bin')), folders: folders);
     await start(t, app('first'));
     await tap(t, key('start-photos'));
-    await until(t, () => key('photos-open-folder').evaluate().isNotEmpty, 'the Photos page');
-    await tap(t, key('photos-open-folder'));
     await until(t, () => gridFilled(t), 'the small pictures');
     var s = session(t);
     Photo named(String title) => s.photos.singleWhere((f) => f.title == title);
@@ -503,8 +498,11 @@ void main() {
     expect(edit(first), e);
 
     // Typing a number: the digits are no stars.
+    await t.ensureVisible(key('section-photo.Light'));
+    await tap(t, key('section-photo.Light'));
     final number = find.descendant(
         of: key('adjust-highlights'), matching: find.byType(TextField));
+    await t.ensureVisible(number);
     await tap(t, number);
     await t.enterText(number, '-19');
     await t.sendKeyEvent(LogicalKeyboardKey.digit5);
@@ -592,9 +590,10 @@ void main() {
     s.showGrid();
     await ctrl(LogicalKeyboardKey.keyA);
     folders.next = shoot;
-    await tap(t, key('mark-edits'));
-    await shot(t, '41 the menu of edits');
-    await tap(t, key('edits-save'));
+    await tap(t, key('mark-more'));
+    await shot(t, '41 the menu More');
+    await tap(t, key('mark-more'));
+    await tap(t, key('mark-save'));
     await shot(t, '42 save');
     await tap(t, key('save-social'));
     await tap(t, key('save-choose'));
@@ -634,7 +633,7 @@ void main() {
     await tap(t, key('photos-back'));
     await start(t, const SizedBox());
     await start(t, app('second'));
-    await tap(t, key('start-photos'));
+    await tap(t, key('start-photos-last'));
     await until(t, () => find.byType(PhotosScreen).evaluate().isNotEmpty &&
         screen(t).session != null && gridFilled(t), 'the folder of last time');
     s = session(t);
@@ -691,8 +690,6 @@ void main() {
         key: const ValueKey('raw'), root: tmp.path, prefs: prefs(),
         bin: FolderBin(p.join(tmp.path, 'bin')), folders: folders));
     await tap(t, key('start-photos'));
-    await until(t, () => key('photos-open-folder').evaluate().isNotEmpty, 'the Photos page');
-    await tap(t, key('photos-open-folder'));
     await until(t, () => gridFilled(t), 'the small pictures');
     final s = session(t);
     PhotoEdit edit() => s.marksOf(s.current!).edit;
@@ -741,8 +738,6 @@ void main() {
         key: const ValueKey('changes'), root: tmp.path, prefs: prefs(),
         bin: FolderBin(p.join(tmp.path, 'bin')), folders: folders));
     await tap(t, key('start-photos'));
-    await until(t, () => key('photos-open-folder').evaluate().isNotEmpty, 'the Photos page');
-    await tap(t, key('photos-open-folder'));
     await until(t, () => gridFilled(t), 'the small pictures');
     final s = session(t);
     await s.allDone;
@@ -842,8 +837,6 @@ void main() {
         key: const ValueKey('video'), root: tmp.path, prefs: prefs(),
         bin: FolderBin(p.join(tmp.path, 'bin')), folders: folders));
     await tap(t, key('start-photos'));
-    await until(t, () => key('photos-open-folder').evaluate().isNotEmpty, 'the Photos page');
-    await tap(t, key('photos-open-folder'));
     await until(t, () => gridFilled(t), 'the small pictures');
     final s = session(t);
     await s.edit([s.photos.first], 'Light', (e) => e
@@ -852,7 +845,7 @@ void main() {
     expect(await s.copyEdits(), isTrue);
     s.selectAll();
     await wait(t, 300);
-    await tap(t, key('mark-edits'));
+    await tap(t, key('mark-more'));
     await tap(t, key('edits-video'));
     await until(t, () => key('video-question').evaluate().isNotEmpty, 'the question');
     await shot(t, '60-into-a-video');
@@ -893,6 +886,39 @@ void main() {
     await tap(t, find.text('DSC_0002-video.jpg'));
     await shot(t, '62-a-photo-clip');
     expect(copiedLook.value, isNotNull);
+
+    // Edit in Photos: the original opens, the video gets the new copy, and
+    // the playhead stays. Undo puts the old copy back.
+    Clip second(List<Clip> all) =>
+        all.singleWhere((c) => p.basename(c.path).startsWith('DSC_0002'));
+    final before = second(await clips()).path;
+    final dir = Directory(p.dirname(before));
+    final copies = dir.listSync().length;
+    await tap(t, key('edit-in-photos'));
+    await until(t, () => find.byType(PhotosScreen).evaluate().isNotEmpty &&
+        screen(t).session?.current != null, 'the photo on the Photos page');
+    await wait(t, 1500);
+    final page = session(t);
+    expect(page.current!.title, 'DSC_0002');
+    await page.edit([page.current!], 'Light', (e) => e
+        .withValue(PhotoAdjust.exposure, -60));
+    await wait(t, 1500);
+    await shot(t, '63-edit-in-photos');
+    await tap(t, key('photos-to-video'));
+    await until(t, () => find.byType(PhotosScreen).evaluate().isEmpty,
+        'the video again', seconds: 60);
+    await wait(t, 3000);
+    final after = second(await clips()).path;
+    expect(after, isNot(before));
+    expect(p.dirname(after), dir.path);
+    expect(File(after).existsSync(), isTrue);
+    expect(File(before).existsSync(), isTrue);
+    expect(dir.listSync().length, copies + 1);
+    await shot(t, '64-the-new-copy-in-the-video');
+    time('Edit in Photos: there and back');
+    await tap(t, find.byIcon(Icons.undo));
+    await wait(t, 2500);
+    expect(second(await clips()).path, before);
     expect(sealOf(shoot), seal);
     expect(t.takeException(), isNull);
   }, tags: 'video', timeout: const Timeout(Duration(minutes: 5)));
@@ -916,12 +942,10 @@ void main() {
         key: const ValueKey('hdr app'), root: tmp.path, prefs: prefs(),
         bin: FolderBin(p.join(tmp.path, 'bin')), folders: folders));
     await tap(t, key('start-photos'));
-    await until(t, () => key('photos-open-folder').evaluate().isNotEmpty, 'the Photos page');
-    await tap(t, key('photos-open-folder'));
     await until(t, () => gridFilled(t), 'the small pictures');
     session(t).selectAll();
     await wait(t, 300);
-    await tap(t, key('mark-edits'));
+    await tap(t, key('mark-more'));
     final watch = Stopwatch()..start();
     await tap(t, key('edits-hdr'));
     await until(t, () => key('hdr-picture').evaluate().isNotEmpty, 'the HDR photo', seconds: 90);
@@ -962,8 +986,6 @@ void main() {
         bin: FolderBin(p.join(tmp.path, 'bin')),
         folders: NextFolder()..next = shoot, documents: documents));
     await tap(t, key('start-photos'));
-    await until(t, () => key('photos-open-folder').evaluate().isNotEmpty, 'the Photos page');
-    await tap(t, key('photos-open-folder'));
     await until(t, () => gridFilled(t), 'the small pictures');
     await tap(t, key('photos-people'));
     await until(t, () => key('people-model').evaluate().isNotEmpty, 'the question for the file');
@@ -1018,8 +1040,6 @@ void main() {
         key: const ValueKey('parts'), root: tmp.path, prefs: prefs(),
         bin: FolderBin(p.join(tmp.path, 'bin')), folders: folders));
     await tap(t, key('start-photos'));
-    await until(t, () => key('photos-open-folder').evaluate().isNotEmpty, 'the Photos page');
-    await tap(t, key('photos-open-folder'));
     await until(t, () => gridFilled(t), 'the small pictures');
     final s = session(t);
     PhotoEdit edit() => s.marksOf(s.current!).edit;
@@ -1041,11 +1061,18 @@ void main() {
     }
 
     Future<void> see(String k) async {
+      // With a part chosen the choice of another one is folded.
+      if (key(k).evaluate().isEmpty) await see('section-photo.part.add');
       await t.ensureVisible(key(k));
       await tap(t, key(k));
     }
 
     Future<void> set(String title, String slider, String to) async {
+      for (final group in ['Light', 'Detail']) {
+        if (key('$title-$slider').evaluate().isEmpty) {
+          await see('section-photo.$group');
+        }
+      }
       await t.ensureVisible(key('$title-$slider'));
       await t.enterText(
           find.descendant(of: key('$title-$slider'), matching: find.byType(TextField)), to);

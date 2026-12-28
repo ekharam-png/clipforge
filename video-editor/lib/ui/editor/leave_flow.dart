@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../theme.dart';
 import 'session.dart';
 
-/// Why the editor is being left: back to the project list, or the whole app
+/// Why the editor is being left: back to the start page, or the whole app
 /// is quitting (window closed, Cmd+Q, Alt+F4). Only the wording differs.
 enum LeaveReason { backToProjects, quitApp }
 

@@ -60,6 +60,9 @@ class SavedPhotos {
   /// The new files.
   final List<String> saved = [];
 
+  /// New file -> what it was made of.
+  final Map<String, PhotoToSave> of = {};
+
   /// File name and why, for what could not be saved.
   final List<(String, String)> failed = [];
   bool stopped = false;
@@ -70,7 +73,8 @@ class SavedPhotos {
 bool isAmongOriginals(String dir, Iterable<PhotoFile> photos) =>
     photos.any((f) => isInFolder(dir, p.dirname(f.path)));
 
-/// Saves [photos] one after the other into [dir]. [onProgress] gets how many
+/// Saves [photos] one after the other into [dir], each with [mark] in the
+/// corner. [onProgress] gets how many
 /// are done and the name of the next; [stop] is asked before each. To stop
 /// in the middle of one also close [engine]: nothing of it is written then.
 /// A file that is not the one of the list any more is not saved: the edits
@@ -82,6 +86,7 @@ Future<SavedPhotos> savePhotos(
   PhotoSize size, {
   void Function(int done, String name)? onProgress,
   bool Function()? stop,
+  PhotoMark? mark,
 }) async {
   final result = SavedPhotos();
   for (final (i, photo) in photos.indexed) {
@@ -94,14 +99,16 @@ Future<SavedPhotos> savePhotos(
     try {
       if (gone() case final why?) throw PhotoEngineError(why);
       final bytes = await engine.jpeg(photo.file, photo.edit,
-          side: size.side, quality: size.quality);
+          side: size.side, quality: size.quality, mark: mark);
       if (stop?.call() ?? false) {
         result.stopped = true;
         break;
       }
       // Read while it was being replaced?
       if (gone() case final why?) throw PhotoEngineError(why);
-      result.saved.add(await writeNewFile(dir, photo.fileName(size), bytes));
+      final file = await writeNewFile(dir, photo.fileName(size), bytes);
+      result.saved.add(file);
+      result.of[file] = photo;
     } on PhotoEngineError catch (e) {
       if (stop?.call() ?? false) {
         result.stopped = true;

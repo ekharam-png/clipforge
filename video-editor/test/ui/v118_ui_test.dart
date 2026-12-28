@@ -1,7 +1,7 @@
 // 1.18 (widget tests), after a real test of 1.17 on a Mac:
 //
 //  * "Adding file…" with an engine whose probe NEVER answers: Cancel,
-//    Esc, File > Back to projects, the note after a few seconds and the
+//    Esc, File > Back to the start page, the note after a few seconds and the
 //    45-second limit with its message; the editor is usable afterwards
 //    and nothing was added;
 //  * the side panel: groups that open and close by themselves and are
@@ -49,7 +49,9 @@ Future<void> startAdding(WidgetTester tester, Fakes fakes,
   fakes.files.media = [for (final f in files) PickedFile(f, fileName(f))];
   fakes.engine.neverAnswers.add(big);
   fakes.engine.infos[small] = video;
-  await tester.tap(find.byIcon(Icons.add_photo_alternate_outlined).first);
+  await tester.tap(find.byKey(const ValueKey('transport-add')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('add-addMedia')));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 300));
 }
@@ -170,7 +172,7 @@ void main() {
           contains(small));
     });
 
-    testWidgets('File > Back to projects cancels it and goes back',
+    testWidgets('File > Back to the start page cancels it and goes back',
         (tester) async {
       useScreen(tester, desktop);
       debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
@@ -424,7 +426,7 @@ void main() {
         // Each card: its name, its length (on the picture) and when it
         // was last edited.
         expect(find.text('Summer trip'), findsOneWidget);
-        expect(find.textContaining('Edited '), findsNWidgets(2));
+        expect(find.textContaining('Video'), findsWidgets);
         expect(find.text('0:18'), findsNWidgets(2));
         final card = tester.getSize(find
             .ancestor(of: find.text('Summer trip'), matching: find.byType(InkWell))

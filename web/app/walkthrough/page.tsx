@@ -7,7 +7,7 @@ import { ShotPair } from "@/components/Shot";
 export const metadata: Metadata = {
   title: "Your first video in 10 minutes",
   description:
-    "A step-by-step walk-through of ClipForge with real screenshots: new project, add videos, cut, titles and captions, music, export. Then recipes for family videos, podcasts, sport highlights and vertical shorts.",
+    "A step-by-step walk-through of ClipForge with real screenshots: new video, add videos and photos, cut, titles and captions, music, export. Then photos, and recipes for family videos, podcasts, sport highlights and vertical shorts.",
 };
 
 const css = (c: string) => ({ "--c": `var(--c-${c})` }) as React.CSSProperties;
@@ -51,16 +51,17 @@ export default function Walkthrough() {
     <>
       <PageHead eyebrow="Walk-through" title="Your first video in 10 minutes">
         <p className="lede">
-          Six steps from an empty project to a finished video. The buttons are named exactly as the app shows them.
+          Six steps from an empty video to a finished one, and five for the photos of a shoot. The buttons are named exactly as the app shows them.
           Where the phone and the computer differ, both ways are given.
         </p>
         <ul className="toc" aria-label="On this page">
-          <li><a href="#new-project">1. New project</a></li>
+          <li><a href="#new-project">1. New video</a></li>
           <li><a href="#add">2. Add videos</a></li>
           <li><a href="#cut">3. Cut</a></li>
           <li><a href="#text">4. Titles and captions</a></li>
           <li><a href="#music">5. Music</a></li>
           <li><a href="#export">6. Export</a></li>
+          <li><a href="#photos">Photos</a></li>
           <li><a href="#recipes">Recipes</a></li>
         </ul>
       </PageHead>
@@ -75,34 +76,36 @@ export default function Walkthrough() {
             your video. Not installed yet? <Link href="/install">Install ClipForge</Link> first.
           </p>
           <ol className="steps">
-            <Step id="new-project" time="0:00" color="video" kicker="Step 1" title="Start a new project">
+            <Step id="new-project" time="0:00" color="video" kicker="Step 1" title="Start a new video">
               <p>
-                ClipForge opens on the project list. Tap <b>New project</b>. A project is one video you are making: it
+                ClipForge opens on the start page. Tap <b>New video</b>. ClipForge calls it a project while you make it: it
                 remembers your clips, cuts, text and music. Everything is saved by itself as you go, so there is no
-                Save button to remember.
+                Save button to remember. Under <b>Recent</b> is what you worked on before.
               </p>
-              <ShotPair computer="home_desktop" phone="home_phone" />
+              <ShotPair computer="start_photos_and_videos" phone="home_phone" />
               <p className="tip">
-                <b>First time?</b> ClipForge offers a quick tour of the real buttons. You can take it again later from
-                Help (the <b>?</b> at the top), with <b>Show the tour</b>.
+                <b>First time?</b> ClipForge offers a quick tour of the real buttons: one of videos and, on a computer,
+                one of photos. You can take them again later from Help (the <b>?</b> at the top), with{" "}
+                <b>Show the tour</b>.
               </p>
             </Step>
 
             <Step id="add" time="1:00" color="photo" kicker="Step 2" title="Add your videos and photos">
               <p>
-                Tap <b>Add media</b> and choose one or more videos or photos. They appear as clips on the timeline at
+                Tap <b>Add videos or photos</b> and choose one or more videos or photos. They appear as clips on the timeline at
                 the bottom, in the order you picked them. Later additions go in after the selected clip, or at the end.
               </p>
               <Variants
                 computer={
                   <>
-                    You can also drag videos, photos and music straight from a folder onto the ClipForge window. Drop a
+                    Later, the <b>Add</b> button above the timeline adds everything: videos, photos, music, titles. You
+                    can also drag videos, photos and music straight from a folder onto the ClipForge window. Drop a
                     whole folder to add everything in it, in name order.
                   </>
                 }
                 phone={
                   <>
-                    You can also tap the <b>+</b> next to the play button and choose <b>Videos or photos</b>. The
+                    Later, tap <b>Add</b> at the bottom left and choose <b>Videos or photos</b>. The
                     phone&rsquo;s own picker opens: choose from your gallery or your files.
                   </>
                 }
@@ -136,27 +139,29 @@ export default function Walkthrough() {
                 }
                 phone={
                   <>
-                    The tools for the selected clip are in the bar at the bottom. <b>More</b> holds the rest:{" "}
-                    <b>Move earlier</b>, <b>Move later</b>, Crop, History.
+                    The tools for the selected clip are in the bar at the bottom; <b>More</b> holds the rest of them.
+                    What belongs to the whole video, such as its shape, is under <b>Project</b> at the top.
                   </>
                 }
               />
               <ShotPair computer="editor_desktop_clip_selected" phone="tour_phone_5_split" />
               <p className="tip">
-                <b>Made a mistake?</b> <b>Undo</b> (the curved arrow at the top) takes back any change, and{" "}
+                <b>Made a mistake?</b> <b>Undo</b> (the curved arrow: at the top on a computer, next to play on a phone) takes back
+                any change, and{" "}
                 <Link href="/help/history">History</Link> goes back several steps at once.
               </p>
             </Step>
 
             <Step id="text" time="4:30" color="title" kicker="Step 4" title="Add a title and captions">
               <p>
-                Tap <b>Title</b> to put text on the picture at the playhead, for 3 seconds. Type your words in{" "}
+                Tap <b>Add</b>, then <b>Title</b>, to put text on the picture at the playhead, for 3 seconds. Type your words in{" "}
                 <b>Text</b>, pick a <b>Style</b> and a <b>Font</b>, and drag the text on the picture to place it. Drag
                 the title on the timeline to change when it shows.
               </p>
               <ShotPair computer="editor_desktop_text_styles" phone="editor_phone_title" />
               <p>
-                Captions are the lines of subtitles at the bottom. Tap <b>Captions</b>, type what is being said and tap{" "}
+                Captions are the lines of subtitles at the bottom. Tap <b>Add</b>, then{" "}
+                <b>Caption</b>, type what is being said and tap{" "}
                 <b>Add</b>. The caption appears at the playhead; stretch it on the timeline to fit the sentence.
               </p>
               <Variants
@@ -168,7 +173,7 @@ export default function Walkthrough() {
                 }
                 phone={
                   <>
-                    Captions are typed by hand, or brought in with <b>Import subtitles (.srt)</b>. Captions made on a
+                    Captions are typed by hand, or brought in with <b>Subtitle file (.srt)</b>. Captions made on a
                     computer travel with the project file and show on the phone too.
                   </>
                 }
@@ -178,7 +183,7 @@ export default function Walkthrough() {
 
             <Step id="music" time="6:30" color="music" kicker="Step 5" title="Add music, and fit it to the video">
               <p>
-                Tap <b>Music</b>. <b>My files</b> picks a song on your device; <b>Find free music</b> searches music
+                Tap <b>Add</b>, then <b>Music or sound</b>. <b>My files</b> picks a song on your device; <b>Find free music</b> searches music
                 you may use for free. The music starts at the playhead, on its own green track.
               </p>
               <p>
@@ -203,11 +208,13 @@ export default function Walkthrough() {
                 <li>YouTube: wide 16:9, 1080p, full quality.</li>
                 <li>Shorts / Reels / TikTok: upright 9:16, 1080p.</li>
                 <li>Instagram post: tall 4:5 or square 1:1.</li>
+                <li>Facebook: keeps the shape your video has.</li>
                 <li>WhatsApp / Telegram: a small file that is quick to send.</li>
                 <li>Podcast audio: the sound only, as MP3 or M4A.</li>
               </ul>
               <p>
-                <b>Export several…</b> makes more than one in a single go. Keep the app open until it finishes.
+                <b>Export several…</b> makes more than one in a single go. <b>Custom</b> has the technical choices, if you need them.
+                ClipForge remembers what you chose last. Keep the app open until it finishes.
                 ClipForge does not upload anything and never asks you to sign in: it makes the files, you post them.
               </p>
               <Variants
@@ -234,12 +241,66 @@ export default function Walkthrough() {
 
             <Step id="done" time="10:00" color="video" kicker="Done" title="That is a finished video">
               <p>
-                The project stays on the project list, so you can come back, change a title and export again. Next:
+                Your video stays under <b>Recent</b> on the start page, so you can come back, change a title and export again. Next:
                 try a recipe below, look at the <Link href="/examples">examples</Link>, or search the{" "}
                 <Link href="/help">help</Link> for the button you are wondering about.
               </p>
             </Step>
           </ol>
+        </section>
+
+        <section className="band" id="photos" aria-labelledby="photos-h">
+          <h2 id="photos-h">Photos, from the folder to the finished picture</h2>
+          <p className="h2-note">
+            <Mark where="computer" /> Windows and Mac. Your original photos are only read, never changed.
+          </p>
+          <ol className="steps">
+            <Step id="photos-open" time="1" color="photo" kicker="Photos, step 1" title="Open the folder">
+              <p>
+                On the start page, press <b>Open photo folder</b> and choose the folder with your photos. Nothing is
+                imported or copied. A RAW file and a JPEG with the same name are one photo.
+              </p>
+            </Step>
+            <Step id="photos-choose" time="2" color="title" kicker="Photos, step 2" title="Choose the best">
+              <p>
+                Go through them with the arrow keys; Enter shows one large. Press 1 to 5 for stars and X for the ones
+                you do not want. The row <b>Show only</b> at the top then shows just the best. X only marks: nothing is
+                deleted.
+              </p>
+              <ShotPair computer="photos_grid" />
+            </Step>
+            <Step id="photos-edit" time="3" color="music" kicker="Photos, step 3" title="Edit one">
+              <p>
+                Press <b>Edit (E)</b>. Move <b>Shadows</b>, <b>Saturation</b> and <b>Clarity</b> first; the groups{" "}
+                <b>Light</b>, <b>Color</b> and <b>Detail</b> have the rest. <b>Before (B)</b> shows the photo without
+                your edits, and Ctrl+Z (Cmd+Z on a Mac) takes back each step. <b>Crop and straighten (R)</b> is above
+                the sliders.
+              </p>
+              <ShotPair computer="photos_edit" />
+              <p>
+                Only the sky is too bright? Press <b>Parts (M)</b>, then <b>Sky</b>, and move its own sliders.
+              </p>
+              <ShotPair computer="photos_sky" />
+            </Step>
+            <Step id="photos-many" time="4" color="caption" kicker="Photos, step 4" title="The same edits on many">
+              <p>
+                Press Ctrl+C on the edited photo, go back with Esc, select the others and press Ctrl+V. It is one step
+                for Undo, however many photos there are.
+              </p>
+            </Step>
+            <Step id="photos-save" time="5" color="video" kicker="Photos, step 5" title="Save, or make a video of them">
+              <p>
+                Select the photos and press <b>Save…</b>: <b>Social media</b> for a post, <b>Full size</b> for a print.
+                ClipForge makes new JPEGs in the folder you choose. Or choose <b>More</b>, then{" "}
+                <b>Put in a video…</b>; in the video, <b>Edit in Photos</b> opens a photo again.
+              </p>
+              <ShotPair computer="photos_in_video" />
+            </Step>
+          </ol>
+          <p>
+            More about it: <Link href="/photos">the Photos page</Link> and the{" "}
+            <Link href="/help/photos">help on photos</Link>.
+          </p>
         </section>
 
         <section className="band" id="recipes" aria-labelledby="recipes-h">
@@ -258,7 +319,7 @@ export default function Walkthrough() {
             <p className="tagline">A trip, a birthday, a school play: several clips and photos, one title, one song.</p>
             <ol>
               <li>
-                <b>New project</b>, then <b>Add media</b>: pick all the clips and photos at once. Photos become clips
+                <b>New video</b>, then <b>Add videos or photos</b>: pick all the clips and photos at once. Photos become clips
                 you can stretch.
               </li>
               <li>Trim the slow starts and ends of each clip, and drag the clips into the order of the day.</li>
@@ -267,10 +328,10 @@ export default function Walkthrough() {
                 Crossfade.
               </li>
               <li>
-                <b>Title</b> at the start: the place and the year is enough. The <b>Handwritten</b> font suits it.
+                <b>Add</b>, then <b>Title</b>, at the start: the place and the year is enough. The <b>Handwritten</b> font suits it.
               </li>
               <li>
-                <b>Music</b> &gt; <b>Find free music</b>: type something like &quot;happy ukulele&quot; or &quot;calm
+                <b>Add</b>, <b>Music or sound</b>, <b>Find free music</b>: type something like &quot;happy ukulele&quot; or &quot;calm
                 piano&quot;, listen, and tap <b>Use</b>. Then <b>Fit music to video</b>.
               </li>
               <li>
@@ -293,8 +354,8 @@ export default function Walkthrough() {
             </p>
             <ol>
               <li>
-                Add the video first, then each sound file: drop it on the window, or tap <b>Music</b> and{" "}
-                <b>My files</b>.
+                Add the video first, then each sound file: drop it on the window, or tap <b>Add</b> and{" "}
+                <b>Voice recording</b>.
               </li>
               <li>
                 ClipForge asks what the sound is. Choose <b>Voice for the video</b>, type who speaks, and tap{" "}
@@ -336,7 +397,8 @@ export default function Walkthrough() {
             <ol>
               <li>
                 Add the recording and watch it. Each time something good happens, mark it: press <b>M</b> on a
-                computer; on a phone tap <b>More</b>, then <b>Mark a good moment</b>. A small flag appears on the time
+                computer; on a phone tap <b>Add</b>, then{" "}
+                <b>Good moment marker</b>. A small flag appears on the time
                 ruler.
               </li>
               <li>
@@ -366,8 +428,7 @@ export default function Walkthrough() {
             <ol>
               <li>
                 <b>From a long video:</b> put the playhead where the good part starts and choose{" "}
-                <b>Make a short from here…</b> (computer: the Edit menu, under Shorts; phone: <b>More</b>, then{" "}
-                <b>Shorts and good moments</b>). Pick 30, 45 or 60 seconds. With captions in the project you can also
+                <b>Make a short from here…</b> (computer: the File menu; phone: <b>More</b>, then <b>Good moments…</b>). Pick 30, 45 or 60 seconds. With captions in the project you can also
                 select sentences in the Text window and choose <b>Make a short from this…</b>.
               </li>
               <li>
@@ -375,7 +436,8 @@ export default function Walkthrough() {
                 <b>Title at the top</b>: a few words that make people stop.
               </li>
               <li>
-                <b>From scratch:</b> in any project, tap <b>Shape</b> (next to Export) and choose <b>9:16 upright</b>.
+                <b>From scratch:</b> in any video, tap <b>Shape</b> (computer: next to Export; phone: under{" "}
+                <b>Project</b>) and choose <b>9:16 upright</b>.
                 Wide clips are fitted in; under <b>Look</b> choose <b>Fill</b> or <b>Blur</b> instead of black bars.
               </li>
               <li>

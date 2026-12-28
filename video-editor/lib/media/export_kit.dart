@@ -5,7 +5,7 @@
 //
 // The shape copies a destination needs (9:16 for Shorts, 4:5 for an
 // Instagram post) are made in memory ([destinationVariant]) and never
-// saved: the project list is not littered. Pure Dart.
+// saved: the start page is not littered. Pure Dart.
 
 import 'dart:async';
 import 'dart:io';

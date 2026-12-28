@@ -1,8 +1,54 @@
 # What's new in ClipForge
 
 Newest first. The version you have is in Help > About ClipForge (and at the
-bottom of the project list). This file is also the "What's new" page in the
+bottom of the start page). This file is also the "What's new" page in the
 app's Help.
+
+## 1.19.0 – 28 December 2026
+
+A page for photos: find the best pictures of a shoot, edit them, and put them in a video. Photos is for Windows and Mac. The video editor is tidied up too, on phones as well.
+
+- Photos and videos in one app. The start page has a place for **Photos** and one for **Videos**, and **Recent** says on each thing what it is, for example "Video from 12 photos". An empty new video is not kept. Help asks whether it is about photos or videos, and each has its own tour. ClipForge has an icon of its own.
+- **Open photo folder** opens a folder with your pictures (JPEG and Nikon RAW). Your photos stay where they are and are never changed. Nothing is uploaded. **Settings** > **Show Photos on the start page** turns it off. Photos is for Windows and Mac; on a phone the start page says so.
+- **Edit in Photos**: a photo that is in a video opens on the Photos page, and **Back to the video** puts the edited picture in its place, in the same spot.
+- Choosing: small pictures, one large picture, two side by side with **Compare (C)**, and a RAW and JPEG of the same name as one photo. Stars, colors, reject, labels, albums and keywords, with a key or a button, on many photos at once. **Show only** lists only the ones you want. Undo works also after ClipForge was closed.
+- Rejected photos stay until you say so. One button moves them to the Recycle Bin (the Trash on a Mac), after a question that shows how many photos and files. Where there is no Recycle Bin, nothing is moved.
+- Editing: shadows, saturation, clarity, exposure, contrast, highlights, whites, blacks, temperature, tint, vibrance, texture and dehaze; crop, straighten, turn. On the JPEG or on the Nikon RAW file. Copy the edits of one photo and paste them on many.
+- Parts of a photo with **Parts (M)**: the sky, grass, snow, a person or a thing, or what you paint, a gradient or a circle, each with its own sliders. Ready-made: **Softer skin**, **Whiter teeth**, **Brighter eyes** and **Blur the background**, each with a button of its own and its slider first.
+- **Spots (H)** takes spots and things away. **Duplicate** puts a thing in twice; together they move a thing.
+- **Save as new JPEG…** makes new files for social media (2048 pixels) or in full size, in a folder you choose. No file is ever written over. If you like, with **Your name on saved copies** in the corner (**Settings**).
+- HDR: 2 to 9 photos of one scene, darker and brighter, become one new photo.
+- People: **Find faces** looks for faces in a folder, only when you ask. You name a person once, then ClipForge shows the faces that look alike and you say yes or no. It all stays on your computer. It needs one more file (37 MB) that you download yourself; the page says how.
+- Photos and video together: **Put in a video…** puts the photos with their edits into a new video or one you have. In a video, **Look** > **Like photo** gives a clip the light and color of a photo, as close as it comes.
+- Claude has six new tools for photos: it can list, look at, edit, mark and save them, and take its last change back. Only in folders you opened on the Photos page, and it changes nothing while that page is open. When it looks at a photo, a small copy goes to Claude, like a picture you put into a chat. Claude cannot change, move or delete your photo files.
+- **Settings** > **Also offer test builds** (Windows and Mac): offers newer versions that are still being tried out, with the **Update** button. It is off unless you turn it on.
+- Easier to find your way on the Photos page:
+  - The menu bar shows menus for photos while the page is open, and its **Undo** takes back what you did to photos.
+  - **Edit (E)** and **Save…** are buttons under the small pictures; **More** has the video, HDR and copying.
+  - The sliders are in groups that fold, with a blue dot where something was changed, and in the same order for a part as for the whole photo. The scroll bar is always there when there is more.
+  - The row that filters is called **Show only**, the row that marks **Mark this photo**, and they look different. Rejected photos are shown, hidden, or the only ones.
+  - **Folders**, **Albums**, **People** and **Labels** at the left fold.
+- The video editor, tidied up:
+  - The side panel is as high as the window. What is selected and a small row of buttons stay at the top while the settings scroll. A photo starts with **Seconds on the screen**. To add something there is one **Add** button, above the timeline.
+  - **Look** has the names and the order of the Photos page: **Light** and **Color**, with sliders that are empty at 0 in the middle.
+  - A click on something on the timeline moves the playhead only when it is not on it already.
+  - **Export** first asks only **Where is it going?**, now also Facebook, and remembers your choice. Everything technical is under **Custom**. **Esc** closes the window.
+  - **Make a short** from the start page shows the videos with their pictures, and has **Cancel**.
+  - **History** and **Text** at the top have their words. In a small window the Text window and the side panel take turns.
+  - The menus of the start page have only what works there. **Edit in Photos**, **Open photo folder…**, Shape, Video size and the shorts are where you look for them, and a cut says what it does: **Cut out and close the gap** or **Cut out and leave a gap**.
+  - **Settings** has three parts: General, Photos and Videos.
+  - On a phone: **Undo** and **Redo** next to Play, **Select part** in the bar at the bottom, the menu at the top is called **Project**, and the panels for color and crop leave at least half of the screen for the picture.
+- Put right:
+  - **Speed…** for a part of a video that already plays faster or slower promises the length the part really gets.
+  - **Put sound back** leaves the camera sound off when you had switched it off, so voices are not heard twice.
+  - **Show the tour** on the Help page works inside a new project too.
+  - The headings in the side panel are whole on a small screen.
+  - A freeze frame is called "Freeze frame" instead of the name of its file.
+  - The guess of the file size before an export is closer when the picture is quiet.
+  - **Make a short from here…** no longer keeps a sliver of the clip before or after.
+  - "1 chapter" instead of "1 chapters", and a Hebrew title in the timeline has its exclamation mark on the right side.
+- Safe while you work: a photo that is deleted, replaced or added while its folder is open is noticed within seconds, and marks and edits never go to another photo with the same name. **Stop** ends saving at once and leaves no half file. Closing ClipForge while it saves photos asks first.
+- Not possible yet: Nikon RAW files saved as "High Efficiency", another sky from a different photo, and photos on phones.
 
 ## 1.18.0 – 21 November 2026
 

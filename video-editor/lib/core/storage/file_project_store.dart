@@ -54,16 +54,9 @@ class FileProjectStore implements ProjectStore {
       final id = p.basename(entry.path);
       try {
         final project = await load(id);
-        infos.add(ProjectInfo(
-          // The folder name is what load() needs, so it wins over the id
-          // stored inside the file.
-          id: id,
-          name: project.name,
-          updatedAt: project.updatedAt,
-          durationMs: project.durationMs,
-          thumbnailSourcePath:
-              project.clips.isEmpty ? null : project.clips.first.path,
-        ));
+        // The folder name is what load() needs, so it wins over the id
+        // stored inside the file.
+        infos.add(ProjectInfo.of(project, id: id));
       } catch (_) {
         // Unreadable or corrupt project: leave it out of the list.
       }

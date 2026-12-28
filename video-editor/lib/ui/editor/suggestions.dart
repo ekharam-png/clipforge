@@ -267,7 +267,7 @@ void _select(EditorSession s, ItemKind kind, String id) {
 /// Every suggestion the bar can show. (Three more "suggestions" are lines
 /// in their own place and not in this list: the note about a long upright
 /// video and the first-export line in the Export window, and "Updated to
-/// X · What's new" on the project list.)
+/// X · What's new" on the start page.)
 final List<Suggestion> kSuggestions = [
   Suggestion(
     id: 'voice-as-music',

@@ -795,6 +795,9 @@ extension _PhotoTools on ClipForgeTools {
         if (hdr && raw && result.failed.isNotEmpty && allHave(photos, PhotoKind.jpeg)) {
           result = await save([hdrOf(photos, hdrStart(), raw: false)]);
         }
+        if (loaded != null && _s(a, 'to_folder') == null) {
+          await notePhotoSources(to, result);
+        }
         final text = [
           'Saved ${_count(result.saved.length)} in $to:',
           for (final f in result.saved) '- ${p.basename(f)}',

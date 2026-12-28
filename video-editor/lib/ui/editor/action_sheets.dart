@@ -109,6 +109,17 @@ const List<Act> kAddActs = [
 
 /// Phones: "Add" - ONE sheet listing everything that can be added, with
 /// icons and a line of explanation each.
+/// What an Act is called in a list that is headed "Add".
+String addLabel(Act a) => switch (a) {
+      Act.addMedia => 'Videos or photos',
+      Act.addMusic => 'Music or sound',
+      Act.addVoice => 'Voice recording',
+      Act.addCaption => 'Caption',
+      Act.importSubtitles => 'Subtitle file (.srt)',
+      Act.addOverlay => 'Overlay (picture-in-picture)',
+      _ => actName(a),
+    };
+
 Future<void> showAddSheet(BuildContext context, EditorSession s) {
   s.playback.pause();
   final actions = EditorActions(s);
@@ -124,15 +135,7 @@ Future<void> showAddSheet(BuildContext context, EditorSession s) {
           ActionTile(
             actions.entry(context, a),
             key: ValueKey('add-${a.name}'),
-            label: switch (a) {
-              Act.addMedia => 'Videos or photos',
-              Act.addMusic => 'Music or sound',
-              Act.addVoice => 'Voice recording',
-              Act.addCaption => 'Caption',
-              Act.importSubtitles => 'Subtitle file (.srt)',
-              Act.addOverlay => 'Overlay (picture-in-picture)',
-              _ => null,
-            },
+            label: addLabel(a),
             onDone: () => Navigator.of(sheet).pop(),
           ),
         if (s.project.clips.isNotEmpty)
@@ -508,6 +511,7 @@ class TimelineTarget {
 List<Act?> contextActs(TimelineTarget target, EditorSession s) {
   switch (target.kind) {
     case ItemKind.clip:
+      final photo = s.selectedClip?.type == ClipType.photo;
       return [
         Act.split,
         Act.startAtPlayhead,
@@ -517,12 +521,16 @@ List<Act?> contextActs(TimelineTarget target, EditorSession s) {
         Act.copySettings,
         Act.pasteSettings,
         null,
-        Act.freezeFrame,
-        Act.removeSilences,
+        // A photo shows only what works on a photo.
+        if (photo) ...[
+          if (s.photosWhyNot == null) Act.editInPhotos,
+        ] else ...[
+          Act.freezeFrame,
+          Act.removeSilences,
+        ],
         Act.crop,
         Act.rotateRight,
-        Act.separateSound,
-        Act.putSoundBack,
+        if (!photo) ...[Act.separateSound, Act.putSoundBack],
         null,
         Act.moveEarlier,
         Act.moveLater,
@@ -559,6 +567,9 @@ List<Act?> contextActs(TimelineTarget target, EditorSession s) {
         Act.editItem,
         Act.crop,
         Act.rotateRight,
+        if (s.photosWhyNot == null &&
+            s.selectedOverlay?.clip.type == ClipType.photo)
+          Act.editInPhotos,
         Act.partOfItem,
         null,
         Act.delete,
@@ -638,8 +649,10 @@ Future<void> showTimelineContextMenu(
         s.selectClipAndShow(target.id!);
       case ItemKind.overlay:
         s.selectOverlayAndShow(target.id!);
-      case ItemKind.audio || ItemKind.title:
-        s.select(kind, target.id!);
+      case ItemKind.audio:
+        s.selectAudioAndShow(target.id!);
+      case ItemKind.title:
+        s.selectTitleAndShow(target.id!);
     }
   } else if (!target.part) {
     s.clearSelection();

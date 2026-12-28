@@ -172,6 +172,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // One click selects the clip; a second right after selects its time.
+      await tester.ensureVisible(block('clip-d'));
+      await tester.pumpAndSettle();
       await tester.tap(block('clip-d'));
       await tester.pump(const Duration(milliseconds: 60));
       expect(s.part.value, isNull);
@@ -527,7 +529,9 @@ void main() {
         await tester.tap(key('add-path-item-$i'));
         await tester.pump();
       }
-      expect(find.text('Add'), findsOneWidget);
+      expect(
+          find.descendant(of: key('add-path-go'), matching: find.text('Add')),
+          findsOneWidget);
       await tester.tap(key('add-path-go'));
       await tester.pumpAndSettle();
       expect(key('add-path-dialog'), findsNothing);

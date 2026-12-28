@@ -6,7 +6,7 @@ import { REPO_URL } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Privacy",
   description:
-    "In plain words: ClipForge works offline, your videos stay on your device, and this site uses no cookies and no analytics.",
+    "In plain words: ClipForge works offline, your videos and photos stay on your device, and this site uses no cookies and no analytics.",
 };
 
 const turnstile = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
@@ -16,7 +16,7 @@ export default function Privacy() {
     <>
       <PageHead eyebrow="Privacy" title="Privacy, in plain words">
         <p className="lede">
-          Your videos stay on your device. The app works offline. This site has no cookies and no analytics.
+          Your videos and photos stay on your device. The app works offline. This site has no cookies and no analytics.
         </p>
       </PageHead>
       <div className="wrap">
@@ -29,7 +29,7 @@ export default function Privacy() {
           <p>
             <b>The only thing the app does by itself over the internet is the update check.</b> At most once a day it
             reads one small file from the project&rsquo;s release page on GitHub to see whether a newer version is out.
-            Nothing about you or your videos is sent with it. You can switch it off in Settings.
+            Nothing about you, your videos or your photos is sent with it. You can switch it off in Settings.
           </p>
           <p>The app goes online in these other cases, and only when you ask it to:</p>
           <ul>
@@ -45,6 +45,11 @@ export default function Privacy() {
               transcribing itself happens on your computer.
             </li>
             <li>
+              <b>Finding faces</b> (photos, computer): the app shows an address, and your browser gets one file of
+              37 MB from GitHub, where its makers publish it. ClipForge does not download it itself, and no photo is
+              sent for it.
+            </li>
+            <li>
               <b>Send feedback:</b> when you press Send in the app&rsquo;s own feedback page, your message goes to this
               site (see Feedback below). The page shows exactly what is sent before you press it.
             </li>
@@ -56,9 +61,39 @@ export default function Privacy() {
           <p>
             <b>Claude</b> is separate. If you choose to connect it, Claude changes project files on your computer
             through a small helper. What you write to Claude, and what Claude reads from a project (times, pauses and,
-            with voice to text, the words that are said), is handled by Anthropic under Claude&rsquo;s own terms.
-            Nothing of this happens unless you set it up. <Link href="/claude">More about Claude</Link>
+            with voice to text, the words that are said), is handled by Anthropic under Claude&rsquo;s own terms. When
+            you ask Claude about photos, small copies of the photos it looks at go to Anthropic too. Nothing of this
+            happens unless you set it up. <Link href="/claude">More about Claude</Link>
           </p>
+        </section>
+
+        <section className="band prose" aria-labelledby="photos">
+          <h2 id="photos">Photos and faces</h2>
+          <ul>
+            <li>
+              <b>Your photos stay in their folder.</b> ClipForge opens them only to read them. It does not change them,
+              does not copy them into a library and puts nothing next to them.
+            </li>
+            <li>
+              <b>Stars, labels, albums, names and edits</b> are kept in ClipForge&rsquo;s own folder on your computer.
+              So are small copies for the screen, which you can delete in Settings.
+            </li>
+            <li>
+              <b>Faces are looked for only when you press Find faces.</b> It happens on your computer. What a face looks
+              like is kept there as numbers, without names and without pictures, and is never sent. The names are with your
+              other marks in the Documents folder: if iCloud or OneDrive copies that folder, it copies the names too.{" "}
+              <b>Forget all faces and names…</b> removes everything.
+            </li>
+            <li>
+              <b>Copies for Claude:</b> only if you connected Claude and ask it about photos. It then gets a small copy
+              (at most 1600 pixels) of each photo it looks at, never the original file, and never the names you gave.
+              If a photo shows people, that copy shows them too. It can use only folders you opened in ClipForge.
+            </li>
+            <li>
+              <b>Rejected photos</b> are only marked. They go to the Recycle Bin when you press the button and answer
+              the question, and nothing is ever deleted for good by ClipForge.
+            </li>
+          </ul>
         </section>
 
         <section className="band prose" aria-labelledby="feedback">

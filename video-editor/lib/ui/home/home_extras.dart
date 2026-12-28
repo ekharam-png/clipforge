@@ -1,14 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/storage/project_store.dart';
+import '../format.dart';
 import '../help/whats_new.dart';
+import '../services.dart' show ThumbnailCache;
 import '../theme.dart';
+import '../widgets.dart';
 
-// What the project list shows besides the projects (1.18): the "Start"
-// row, the "What's new in <version>" card after an update, and one tip.
+// What the start page shows besides the Recent list: the cards of the
+// areas "Photos" and "Videos", the "What's new in <version>" card after an update, and one tip.
 // Everything is compiled in or read from the bundled CHANGELOG.md:
 // nothing comes from the internet, and nothing moves by itself.
 
-/// The tips, one of which is shown on the project list. Short, each about
+/// The tips, one of which is shown on the start page. Short, each about
 /// something that is easy to miss. The app's own labels as they are
 /// written in the app.
 const List<String> kTips = [
@@ -23,8 +27,10 @@ const List<String> kTips = [
   'Press M while the video plays to mark a good moment. '
       'Make shorts from markers turns each one into a short.',
   'Double-click a clip to select exactly its time.',
+  'A photo in a video can be edited in Photos: select it and press '
+      'Edit in Photos.',
   'Drop a video file on this page to start a new video with it.',
-  'Export > Several at once makes the YouTube, Shorts and WhatsApp '
+  'Export several (in the File menu) makes the YouTube, Shorts and WhatsApp '
       'versions in one go, with the text to paste.',
   'The Text window shows every caption as a page of text. '
       'Select a sentence there to cut it out of the video.',
@@ -78,7 +84,7 @@ List<String> changelogHighlights(String changelog, String version,
   return out;
 }
 
-/// One of the big buttons of the "Start" row.
+/// One card of an area of the start page.
 class StartChoice {
   const StartChoice({
     required this.id,
@@ -94,13 +100,13 @@ class StartChoice {
   final VoidCallback? onTap;
 }
 
-/// "Start": New video, Podcast, Make a short, side by side: with a line
-/// of explanation each on a wide window, compact on a phone.
+/// The cards of one area of the start page ("Photos", "Videos"), side by
+/// side; on a phone one below the other. Each says what it does.
 class StartRow extends StatelessWidget {
   const StartRow({super.key, required this.choices, this.wrapFirst});
   final List<StartChoice> choices;
 
-  /// Wraps the first button (the tour points at "New video").
+  /// Wraps the first card (the tour points at it).
   final Widget Function(Widget child)? wrapFirst;
 
   @override
@@ -108,18 +114,29 @@ class StartRow extends StatelessWidget {
     return LayoutBuilder(builder: (context, box) {
       final narrow = box.maxWidth < 560;
       final tiles = <Widget>[
-        for (var i = 0; i < choices.length; i++)
+        for (final (i, c) in choices.indexed)
           i == 0 && wrapFirst != null
-              ? wrapFirst!(_tile(context, choices[i], narrow))
-              : _tile(context, choices[i], narrow),
+              ? wrapFirst!(_tile(context, c, narrow))
+              : _tile(context, c, narrow),
       ];
+      if (narrow) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, t) in tiles.indexed) ...[
+              if (i > 0) const SizedBox(height: 8),
+              t,
+            ],
+          ],
+        );
+      }
       return IntrinsicHeight(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (var i = 0; i < tiles.length; i++) ...[
-              if (i > 0) SizedBox(width: narrow ? 8 : 12),
-              Expanded(child: tiles[i]),
+            for (final (i, t) in tiles.indexed) ...[
+              if (i > 0) const SizedBox(width: 12),
+              Expanded(child: t),
             ],
           ],
         ),
@@ -129,58 +146,98 @@ class StartRow extends StatelessWidget {
 
   Widget _tile(BuildContext context, StartChoice c, bool narrow) {
     final text = Theme.of(context).textTheme;
-    final icon = Icon(c.icon,
-        size: narrow ? 26 : 32,
-        color: c.onTap == null ? AppColors.textDim : AppColors.accent);
     return Material(
       color: AppColors.panel,
       borderRadius: BorderRadius.circular(12),
       clipBehavior: Clip.antiAlias,
-      child: Tooltip(
-        // A phone has no room for the second line: it is the tooltip.
-        message: narrow ? c.detail : '',
-        child: InkWell(
-          key: ValueKey('start-${c.id}'),
-          onTap: c.onTap,
-          child: Padding(
-            padding: EdgeInsets.all(narrow ? 10 : 16),
-            child: narrow
-                ? Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      icon,
-                      const SizedBox(height: 6),
-                      Text(c.title,
-                          textAlign: TextAlign.center,
-                          maxLines: 2,
-                          style: text.labelLarge),
-                    ],
-                  )
-                : Row(
-                    children: [
-                      icon,
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(c.title, style: text.titleMedium),
-                            const SizedBox(height: 2),
-                            Text(c.detail,
-                                style: text.bodySmall
-                                    ?.copyWith(color: AppColors.textDim)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+      child: InkWell(
+        key: ValueKey('start-${c.id}'),
+        onTap: c.onTap,
+        child: Padding(
+          padding: narrow
+              ? const EdgeInsets.symmetric(horizontal: 14, vertical: 12)
+              : const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Icon(c.icon,
+                  size: 30,
+                  color: c.onTap == null ? AppColors.textDim : AppColors.accent),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(c.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.titleMedium),
+                    const SizedBox(height: 2),
+                    Text(c.detail,
+                        style: text.bodySmall
+                            ?.copyWith(color: AppColors.textDim)),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 }
+
+/// "Make a short": which of [projects] is it from? Each with its picture.
+Future<ProjectInfo?> chooseVideoForShort(BuildContext context,
+        List<ProjectInfo> projects, ThumbnailCache thumbnails) =>
+    showDialog<ProjectInfo>(
+      context: context,
+      builder: (context) => AlertDialog(
+        key: const ValueKey('short-choose-project'),
+        title: const Text('Make a short from which video?'),
+        contentPadding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+        content: SizedBox(
+          width: 440,
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              for (final p in projects)
+                ListTile(
+                  key: ValueKey('short-from-${p.id}'),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  leading: ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: SizedBox(
+                      width: 96,
+                      height: 54,
+                      child: ColoredBox(
+                        color: AppColors.panelHigh,
+                        child: p.thumbnailSourcePath == null
+                            ? const Icon(Icons.movie_outlined,
+                                color: AppColors.textDim)
+                            : MediaThumb(
+                                path: p.thumbnailSourcePath!,
+                                thumbnails: thumbnails),
+                      ),
+                    ),
+                  ),
+                  title: Text(p.name,
+                      maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: Text(formatDuration(p.durationMs)),
+                  onTap: () => Navigator.of(context).pop(p),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
 
 /// "What's new in 1.18.0": two or three lines and a link to the release
 /// notes. Shown once per new version, until it is closed.

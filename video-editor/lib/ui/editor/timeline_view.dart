@@ -1203,7 +1203,7 @@ class _TimelineViewState extends State<TimelineView> {
                 ? math.max(0.0, (project.durationMs - a.startMs) * _pxPerMs)
                 : null,
             selected: selected,
-            onTap: () => _s.select(ItemKind.audio, a.id),
+            onTap: () => _s.selectAudioAndShow(a.id),
             // Double-click: on a voice, this speaker's turn; else the
             // sound's own time.
             onTapAt: (dx) {
@@ -1289,7 +1289,7 @@ class _TimelineViewState extends State<TimelineView> {
           label: t.text.replaceAll('\n', ' '),
           width: w,
           selected: selected,
-          onTap: () => _s.select(ItemKind.title, t.id),
+          onTap: () => _s.selectTitleAndShow(t.id),
           onTapAt: (_) {
             if (_secondTap('title-${t.id}')) _s.setPart(t.startMs, t.endMs);
           },
@@ -2004,6 +2004,8 @@ class _ClipBlock extends StatelessWidget {
                   child: Text(
                     missing ? 'Missing · $name' : name,
                     maxLines: 1,
+                    textDirection: textDirectionOf(name),
+                    textAlign: TextAlign.left,
                     softWrap: false,
                     overflow: TextOverflow.fade,
                     style: const TextStyle(fontSize: 11, color: Colors.white),
@@ -2270,6 +2272,8 @@ class _LaneBlock extends StatelessWidget {
                                   child: Text(
                                     label,
                                     maxLines: 1,
+                                    textDirection: textDirectionOf(label),
+                                    textAlign: TextAlign.left,
                                     softWrap: false,
                                     overflow: TextOverflow.fade,
                                     style: const TextStyle(
@@ -2299,6 +2303,8 @@ class _LaneBlock extends StatelessWidget {
                         child: Text(
                           label,
                           maxLines: 1,
+                          textDirection: textDirectionOf(label),
+                          textAlign: TextAlign.left,
                           softWrap: false,
                           overflow: TextOverflow.fade,
                           style: const TextStyle(

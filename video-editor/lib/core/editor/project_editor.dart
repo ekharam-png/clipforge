@@ -14,6 +14,19 @@ export 'part.dart';
 
 part 'part_edits.dart';
 
+/// Whether [c] is a photo put in from the Photos page: a copy with its edits
+/// in it, in `<project>/photos/` (lib/ui/photos/photo_to_video.dart and
+/// Claude's save_photos).
+bool isEditedPhoto(Clip c) =>
+    c.type == ClipType.photo && _editedPhoto.hasMatch(c.path);
+final _editedPhoto = RegExp(
+    r'[/\\][0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}[/\\]photos[/\\][^/\\]+$',
+    caseSensitive: false);
+
+/// "Apply to all clips" with the look of [from] leaves [c] as it is.
+bool keepsOwnLook(Clip from, Clip c) =>
+    from.type == ClipType.video && isEditedPhoto(c);
+
 /// Holds a project and applies every edit, with undo/redo. Pure Dart (no
 /// Flutter), so that it can run in the app (wrapped by `EditorController`)
 /// and in command-line tools such as the MCP server.
@@ -534,7 +547,9 @@ class ProjectEditor {
   ///    source clip is a video). Each clip keeps its own limit: the speed is
   ///    capped so that the clip still lasts [minDurationMs].
   ///  * [look]: brightness, contrast, saturation, filter, warmth, zoom and
-  ///    fit, to every clip (videos and photos).
+  ///    fit, to every clip (videos and photos). A photo with edits of the
+  ///    Photos page ([isEditedPhoto]) already has its light and color in the
+  ///    file: the look of a video leaves it as it is.
   ///  * [sound]: volume, muted, denoise, voice focus and the sound source
   ///    (track and side), to VIDEO clips only (and only when the source
   ///    clip is a video). Track and side are kept to what each clip's file
@@ -550,7 +565,7 @@ class ProjectEditor {
     for (final c in p.clips) {
       var n = c;
       if (c.id != from.id) {
-        if (look) {
+        if (look && !keepsOwnLook(from, c)) {
           n = n.copyWith(
             brightness: from.brightness,
             contrast: from.contrast,
@@ -1238,6 +1253,7 @@ class ProjectEditor {
         sourceClipId: c.id,
         linked: true,
         quiet: c.quiet,
+        cameraMuted: c.muted,
       );
       final prev = i > 0 ? clips[i - 1].id : null;
       final placed = mirrorClip(p, i, base,
@@ -1260,7 +1276,9 @@ class ProjectEditor {
 
   /// Puts a separated sound back on its video clip: the sound clip is
   /// deleted and the clip plays its own sound again, with the sound clip's
-  /// volume, clean-up, voice focus, track and side. Returns false (changing
+  /// volume, clean-up, voice focus, track and side. A clip that was muted
+  /// before stays muted ([AudioClip.cameraMuted]): its voices play from
+  /// their own files. Returns false (changing
   /// nothing) when [audioId] is not a separated sound or its clip is gone.
   bool reattachSound(String audioId) {
     final p = _project;
@@ -1273,7 +1291,7 @@ class ProjectEditor {
         (p) => p.copyWith(
               tracks: p.soundTracks,
               clips: [...p.clips]..[i] = _normalizeAudioSource(c.copyWith(
-                  muted: false,
+                  muted: a.cameraMuted && c.muted,
                   volume: a.volume,
                   denoise: a.denoise,
                   voiceFocus: a.voiceFocus,
@@ -1912,6 +1930,24 @@ class ProjectEditor {
           ],
         );
       });
+
+  /// Shows the photo [newPath] ([width] x [height]) wherever the photo
+  /// [oldPath] is: the same photo with other edits in it. One undo step.
+  void replacePhoto(String oldPath, String newPath,
+          {required int width, required int height}) =>
+      transaction(() {
+        Clip swap(Clip c) => c.type == ClipType.photo && c.path == oldPath
+            ? c.copyWith(path: newPath, width: width, height: height)
+            : c;
+        _edit((p) => oldPath == newPath
+            ? null
+            : p.copyWith(
+                clips: [for (final c in p.clips) swap(c)],
+                overlays: [
+                  for (final o in p.overlays) o.copyWith(clip: swap(o.clip)),
+                ],
+              ));
+      }, label: 'Edited a photo in Photos');
 
   /// Groups the edits made inside [body] into one undo step (used while
   /// dragging a trim handle or a slider).

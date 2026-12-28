@@ -7,6 +7,9 @@ import '../../core/photos/photo_library.dart';
 import '../../core/photos/photo_scan.dart';
 import '../../media/photos/photo_engine.dart';
 import '../app_menu.dart' show shortcutText;
+import '../editor/panel_sections.dart';
+import '../help/tour.dart';
+import '../middle_slider.dart';
 import '../theme.dart';
 import 'photo_bars.dart';
 import 'photo_cropper.dart';
@@ -41,20 +44,6 @@ class PhotoEditPanel extends StatelessWidget {
 
   /// Tells the user something in passing.
   final ValueChanged<String> onSay;
-
-  static const _groups = [
-    ('Used most', [
-      PhotoAdjust.shadows, PhotoAdjust.saturation, PhotoAdjust.clarity, //
-    ]),
-    ('Light', [
-      PhotoAdjust.exposure, PhotoAdjust.contrast, PhotoAdjust.highlights, //
-      PhotoAdjust.whites, PhotoAdjust.blacks,
-    ]),
-    ('Color', [
-      PhotoAdjust.temperature, PhotoAdjust.tint, PhotoAdjust.vibrance, //
-    ]),
-    ('Detail', [PhotoAdjust.texture, PhotoAdjust.dehaze]),
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -136,7 +125,9 @@ class PhotoEditPanel extends StatelessWidget {
             Expanded(
               child: Tooltip(
                 message: page == LocalPage.areas
-                    ? 'Edit only a part: the sky, a person, what you paint'
+                    ? 'Edit only a part: sky, grass, snow, a person or what '
+                        'you paint. Also softer skin, whiter teeth, brighter '
+                        'eyes and a blurred background.'
                     : 'Remove spots and small things',
                 child: OutlinedButton.icon(
                   key: ValueKey('edit-${page.name}'),
@@ -155,36 +146,38 @@ class PhotoEditPanel extends StatelessWidget {
         ]),
       ),
       Expanded(
-        // Not a lazy list: a number that is typed must stay when it scrolls.
-        child: SingleChildScrollView(
+        child: PanelScroll(
           key: const ValueKey('edit-sliders'),
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (final (name, group) in _groups) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
-                child: Text(name,
-                    style: Theme.of(context).textTheme.titleSmall),
+          children: [
+            _ready(context, edit),
+            for (final (name, group) in kAdjustGroups)
+              PanelSection(
+                id: 'photo.$name',
+                title: name,
+                side: 14,
+                changed: group.any((a) => edit.value(a) != 0),
+                child: Column(children: [
+                  for (final a in group)
+                    AdjustSlider(
+                      key: ValueKey('adjust-${a.name}'),
+                      label: a.label,
+                      value: edit.value(a),
+                      max: a.max,
+                      show: a.show,
+                      colors: adjustColors(a),
+                      onDrag: (v) => s.draft.value = (s.draft.value ?? done)
+                          .withValue(a, v)
+                          .withLook(PhotoEngine.look),
+                      onDone: () => s.commitDraft(photo,
+                          '${a.label} ${a.show(s.draft.value?.value(a) ?? 0)}'),
+                      onSet: (v) => s.edit(
+                          [photo],
+                          '${a.label} ${a.show(a.tidy(v))}',
+                          (e) => e.withValue(a, v)),
+                    ),
+                ]),
               ),
-              for (final a in group)
-                AdjustSlider(
-                  key: ValueKey('adjust-${a.name}'),
-                  label: a.label,
-                  value: edit.value(a),
-                  max: a.max,
-                  show: a.show,
-                  colors: adjustColors(a),
-                  onDrag: (v) => s.draft.value = (s.draft.value ?? done)
-                      .withValue(a, v)
-                      .withLook(PhotoEngine.look),
-                  onDone: () => s.commitDraft(photo,
-                      '${a.label} ${a.show(s.draft.value?.value(a) ?? 0)}'),
-                  onSet: (v) => s.edit([photo], '${a.label} ${a.show(a.tidy(v))}',
-                      (e) => e.withValue(a, v)),
-                ),
-            ],
-          ]),
+          ],
         ),
       ),
       const Divider(),
@@ -212,17 +205,73 @@ class PhotoEditPanel extends StatelessWidget {
                   ),
                 ),
             ]),
-            FilledButton.icon(
-              key: const ValueKey('edit-save'),
-              onPressed: onSave,
-              icon: const Icon(Icons.save_alt, size: 18),
-              label: const Text('Save as a new JPEG…'),
+            TourAnchor(
+              id: TourIds.photosSave,
+              child: FilledButton.icon(
+                key: const ValueKey('edit-save'),
+                onPressed: onSave,
+                icon: const Icon(Icons.save_alt, size: 18),
+                label: const Text('Save as a new JPEG…'),
+              ),
             ),
           ],
         ),
       ),
     ]);
   }
+
+  /// Skin, teeth, eyes and background: one click each.
+  Widget _ready(BuildContext context, PhotoEdit edit) => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 6, 8),
+        child: RecipeButtons(
+          keys: 'edit-recipe',
+          has: (r) => edit.areas.any((a) => a.name == r.label),
+          onTap: (r) {
+            onLocal(LocalPage.areas);
+            if (local.tool.page == LocalPage.areas) local.startOrChoose(r);
+          },
+        ),
+      );
+}
+
+/// What is higher than the panel can be scrolled, and the scroll bar is
+/// always there to say so.
+class PanelScroll extends StatefulWidget {
+  const PanelScroll({super.key, required this.children, this.top = 0});
+  final List<Widget> children;
+  final double top;
+  @override
+  State<PanelScroll> createState() => _PanelScrollState();
+}
+
+class _PanelScrollState extends State<PanelScroll> {
+  final _at = ScrollController();
+
+  @override
+  void dispose() {
+    _at.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scrollbar(
+        controller: _at,
+        thumbVisibility: true,
+        thickness: 6,
+        child: ScrollConfiguration(
+          // (this one is drawn above)
+          behavior:
+              ScrollConfiguration.of(context).copyWith(scrollbars: false),
+          // Not a lazy list: a number that is typed must stay when it scrolls.
+          child: SingleChildScrollView(
+            controller: _at,
+            padding: EdgeInsets.only(top: widget.top, right: 6, bottom: 8),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: widget.children),
+          ),
+        ),
+      );
 }
 
 /// Which file of a pair is edited.
@@ -326,6 +375,7 @@ class AdjustSlider extends StatelessWidget {
     required this.onSet,
     this.colors,
     this.from,
+    this.side = 14,
   });
   final String label;
   final double value, max;
@@ -340,9 +390,12 @@ class AdjustSlider extends StatelessWidget {
   final ValueChanged<double> onSet;
   final List<Color>? colors;
 
+  /// Room at the left, where the panel leaves none.
+  final double side;
+
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(14, 2, 8, 0),
+        padding: EdgeInsets.fromLTRB(side, 2, side == 0 ? 0 : 8, 0),
         child: Column(children: [
           SizedBox(
             height: 24,
@@ -365,7 +418,7 @@ class AdjustSlider extends StatelessWidget {
             child: SliderTheme(
               data: SliderTheme.of(context).copyWith(
                 trackHeight: 3,
-                trackShape: from == null ? _FromMiddle(colors) : null,
+                trackShape: from == null ? FromMiddle(colors) : null,
                 thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
                 overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
               ),
@@ -389,42 +442,6 @@ class AdjustSlider extends StatelessWidget {
           ),
         ]),
       );
-}
-
-/// The track is filled from 0 in the middle, not from the left.
-class _FromMiddle extends SliderTrackShape with BaseSliderTrackShape {
-  const _FromMiddle(this.colors);
-  final List<Color>? colors;
-
-  @override
-  void paint(PaintingContext context, Offset offset,
-      {required RenderBox parentBox,
-      required SliderThemeData sliderTheme,
-      required Animation<double> enableAnimation,
-      required TextDirection textDirection,
-      required Offset thumbCenter,
-      Offset? secondaryOffset,
-      bool isDiscrete = false,
-      bool isEnabled = false,
-      double additionalActiveTrackHeight = 0}) {
-    final track = getPreferredRect(
-        parentBox: parentBox, offset: offset, sliderTheme: sliderTheme);
-    final canvas = context.canvas;
-    final line = Paint()..color = AppColors.outline;
-    if (colors != null) {
-      line.shader = LinearGradient(colors: colors!).createShader(track);
-    }
-    canvas.drawRRect(
-        RRect.fromRectAndRadius(track, const Radius.circular(2)), line);
-    final middle = track.center;
-    if (colors == null) {
-      canvas.drawRect(
-          Rect.fromLTRB(middle.dx, track.top, thumbCenter.dx, track.bottom),
-          Paint()..color = AppColors.accent);
-    }
-    canvas.drawRect(Rect.fromCenter(center: middle, width: 2, height: 9),
-        Paint()..color = AppColors.textDim);
-  }
 }
 
 /// The number of a slider; it can be typed over.

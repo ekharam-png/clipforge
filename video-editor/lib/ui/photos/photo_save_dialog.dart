@@ -1,17 +1,31 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/photos/photo_scan.dart';
 import '../../media/photos/photo_engine.dart';
 import '../../media/photos/photo_save.dart';
+import '../app_settings.dart';
 import '../publish_service.dart';
 import '../theme.dart';
 import 'photo_bars.dart';
+import 'photo_mark.dart';
 import 'photo_session.dart';
 
-/// The size chosen last time (while the app is open).
-PhotoSize _lastSize = PhotoSize.social;
+/// The sizes that are offered when copies are saved, and what each is for.
+const kSaveSizes = [
+  (PhotoSize.social,
+      'At most 2048 pixels on the long side: for Facebook and Instagram, '
+          'quick to send'),
+  (PhotoSize.full, 'Every pixel, best quality: for printing and keeping'),
+];
+
+/// The size that was chosen last ([AppSettings.photoSize]).
+PhotoSize savedPhotoSize(AppSettings settings) =>
+    settings.photoSize == PhotoSize.full.name
+        ? PhotoSize.full
+        : PhotoSize.social;
 
 /// Asks for a size and a folder and saves the selected photos, with their
 /// edits, as new JPEG files.
@@ -44,10 +58,16 @@ Future<bool> saveNew(BuildContext context, List<PhotoToSave> photos,
     {required String title,
     required List<PhotoFile> originals,
     required List<PhotoEngine> idle}) async {
+  final settings =
+      ProviderScope.containerOf(context).read(appSettingsProvider);
   final size = await showDialog<PhotoSize>(
-      context: context, builder: (_) => _Question(title: title));
+      context: context,
+      builder: (_) => _Question(title: title, settings: settings));
   if (size == null || !context.mounted) return false;
-  _lastSize = size;
+  unawaited(settings.setPhotoSize(size.name));
+  final mark =
+      settings.photoMarkOn ? await drawPhotoMark(settings.photoMark) : null;
+  if (!context.mounted) return false;
 
   String? dir;
   while (dir == null) {
@@ -64,7 +84,8 @@ Future<bool> saveNew(BuildContext context, List<PhotoToSave> photos,
   final result = await showDialog<SavedPhotos>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => SavingPhotos(photos: photos, dir: dir!, size: size, idle: idle));
+      builder: (_) => SavingPhotos(
+          photos: photos, dir: dir!, size: size, mark: mark, idle: idle));
   if (result == null || !context.mounted) return false;
   await showDialog<void>(
       context: context,
@@ -89,14 +110,15 @@ Future<void> _tell(BuildContext context, String title, String text) =>
     );
 
 class _Question extends StatefulWidget {
-  const _Question({required this.title});
+  const _Question({required this.title, required this.settings});
   final String title;
+  final AppSettings settings;
   @override
   State<_Question> createState() => _QuestionState();
 }
 
 class _QuestionState extends State<_Question> {
-  PhotoSize _size = _lastSize;
+  late PhotoSize _size = savedPhotoSize(widget.settings);
 
   @override
   Widget build(BuildContext context) => AlertDialog(
@@ -112,13 +134,7 @@ class _QuestionState extends State<_Question> {
                 groupValue: _size,
                 onChanged: (v) => setState(() => _size = v!),
                 child: Column(children: [
-                  for (final (size, detail) in [
-                    (PhotoSize.social,
-                        'At most ${PhotoSize.social.side} pixels on the long '
-                            'side: for Facebook and Instagram, quick to send'),
-                    (PhotoSize.full,
-                        'Every pixel, best quality: for printing and keeping'),
-                  ])
+                  for (final (size, detail) in kSaveSizes)
                     RadioListTile<PhotoSize>(
                       key: ValueKey('save-${size.name}'),
                       contentPadding: EdgeInsets.zero,
@@ -128,6 +144,17 @@ class _QuestionState extends State<_Question> {
                     ),
                 ]),
               ),
+              if (widget.settings.photoMark.trim().isNotEmpty)
+                CheckboxListTile(
+                  key: const ValueKey('save-mark'),
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  value: widget.settings.photoMarkOn,
+                  onChanged: (v) => setState(
+                      () => widget.settings.setPhotoMarkOn(v ?? false)),
+                  title: Text('Write "${widget.settings.photoMark.trim()}" '
+                      'in the corner'),
+                ),
               const SizedBox(height: 8),
               Text(
                   'Your originals stay as they are. The new files also keep '
@@ -184,6 +211,7 @@ class SavingPhotos extends StatefulWidget {
       required this.photos,
       required this.dir,
       required this.size,
+      this.mark,
       required this.idle});
   final List<PhotoToSave> photos;
 
@@ -192,6 +220,7 @@ class SavingPhotos extends StatefulWidget {
   final List<PhotoEngine> idle;
   final String dir;
   final PhotoSize size;
+  final PhotoMark? mark;
   @override
   State<SavingPhotos> createState() => SavingPhotosState();
 }
@@ -281,6 +310,7 @@ class SavingPhotosState extends State<SavingPhotos> {
       widget.photos,
       widget.dir,
       widget.size,
+      mark: widget.mark,
       stop: () => _stop || !mounted,
       onProgress: (done, name) {
         if (mounted) {

@@ -660,6 +660,8 @@ class TextPanelState extends State<TextPanel> {
     ScaffoldMessenger.maybeOf(host)
       ?..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
+        // With a button it would stay for good.
+        persist: false,
         content: Text(message),
         action: undo
             ? SnackBarAction(label: 'Undo', onPressed: _s.editor.undo)

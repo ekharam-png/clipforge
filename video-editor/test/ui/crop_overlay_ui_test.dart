@@ -161,7 +161,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Overlay (picture-in-picture)'));
       } else {
-        await tester.tap(find.text('Overlay'));
+        await tapAdd(tester, 'Overlay');
       }
       await tester.pumpAndSettle();
       final o = now(tester).overlays.single;

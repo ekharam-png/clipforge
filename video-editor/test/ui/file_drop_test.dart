@@ -93,7 +93,7 @@ void main() {
       final created = fakes.store.projects.values
           .firstWhere((p) => p.id != 'p1');
       // The editor saves after the files went in.
-      await tester.tap(find.byTooltip('Back to projects'));
+      await tester.tap(find.byTooltip('Back to the start page'));
       await tester.pumpAndSettle();
       final saved = fakes.store.projects[created.id]!;
       expect([for (final c in saved.clips) c.path],
@@ -163,7 +163,7 @@ void main() {
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Back to projects'));
+      await tester.tap(find.byTooltip('Back to the start page'));
       await tester.pumpAndSettle();
       final p = saved(fakes);
       expect(p.clips.last.path, '/in/new.mp4');
@@ -186,7 +186,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(clipBlocks(), findsNWidgets(5));
 
-      await tester.tap(find.byTooltip('Back to projects'));
+      await tester.tap(find.byTooltip('Back to the start page'));
       await tester.pumpAndSettle();
       expect([for (final c in saved(fakes).clips) c.path], [
         '/media/beach.mp4',
@@ -219,6 +219,7 @@ void main() {
       expect(fakes.drops.activeTargets, 1);
       await tester.tap(find.widgetWithText(FilledButton, 'Export'));
       await tester.pumpAndSettle();
+      await exportAsCustom(tester);
       expect(find.text('Export video'), findsOneWidget);
       expect(fakes.drops.activeTargets, 0);
     });
@@ -240,6 +241,7 @@ void main() {
       fakes.engine.hardwareEncoder = true;
       await tester.tap(find.widgetWithText(FilledButton, 'Export'));
       await tester.pumpAndSettle();
+      await exportAsCustom(tester);
       expect(find.text('Use graphics card (faster)'), findsOneWidget);
       // Before starting: which encoder will be used.
       expect(find.text('Will use: Graphics card — Media Foundation (Windows)'),
@@ -268,6 +270,7 @@ void main() {
         ..graphicsCardKind = VideoEncoder.videotoolbox;
       await tester.tap(find.widgetWithText(FilledButton, 'Export'));
       await tester.pumpAndSettle();
+      await exportAsCustom(tester);
       expect(find.text('Will use: Graphics card — VideoToolbox (Mac)'),
           findsOneWidget);
       await tester.tap(find.widgetWithText(FilledButton, 'Export').last);
@@ -286,6 +289,7 @@ void main() {
       final fakes = await openEditor(tester, desktop, missingFiles: const {});
       await tester.tap(find.widgetWithText(FilledButton, 'Export'));
       await tester.pumpAndSettle();
+      await exportAsCustom(tester);
       await tester.tap(find.widgetWithText(FilledButton, 'Export').last);
       await tester.pump();
       await tester.pump();
@@ -304,6 +308,7 @@ void main() {
       fakes.engine.hardwareEncoder = true;
       await tester.tap(find.widgetWithText(FilledButton, 'Export'));
       await tester.pumpAndSettle();
+      await exportAsCustom(tester);
       await tester.ensureVisible(find.text('Use graphics card (faster)'));
       await tester.tap(find.text('Use graphics card (faster)'));
       await tester.pumpAndSettle();
@@ -321,6 +326,7 @@ void main() {
       await openEditor(tester, desktop, missingFiles: const {});
       await tester.tap(find.widgetWithText(FilledButton, 'Export'));
       await tester.pumpAndSettle();
+      await exportAsCustom(tester);
       expect(find.text('Use graphics card (faster)'), findsNothing);
       expect(
           find.text('Will use: Processor (no graphics card encoder works on '

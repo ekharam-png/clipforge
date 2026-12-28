@@ -51,13 +51,16 @@ helper the next time Claude is started.
 ## "FFmpeg could not be found"
 
 `get_status` gives the one-line fix. Windows: `winget install ffmpeg` in
-Terminal; Mac: `brew install ffmpeg`. Then they must quit and reopen Claude.
+Terminal; where Windows does not know winget: download FFmpeg from
+https://ffmpeg.org/download.html and unpack it so that ffmpeg.exe and
+ffprobe.exe are in `C:\ffmpeg\bin`. Mac: `brew install ffmpeg`. Then they must
+quit and reopen Claude.
 Until then you can still rearrange, trim, title and change settings; adding
 files, finding silences, freeze frames and exporting need FFmpeg.
 
 ## "… is open in the ClipForge app"
 
-Ask them to go back to ClipForge's home screen (the project list) or close
+Ask them to go back to ClipForge's start page or close
 the app, wait for their answer, then repeat the same edit. If they say it is
 closed and it still refuses, the app may have crashed earlier: the mark
 clears itself about 3 minutes after the app stopped; try again then.
@@ -66,6 +69,28 @@ clears itself about 3 minutes after the app stopped; try again then.
 
 Something else (the app) saved the project in between. `get_project` again,
 then redo the edit. Never force it.
+
+## Photos
+
+- **"Nobody has used the Photos page…"** or **"… is not in a folder that was
+  opened on the Photos page"**: the owner opens that folder once: start
+  page > Open photo folder, then back to the start page. (No Photos there:
+  Settings > Show Photos on the start page. It is on Windows and Mac only.)
+- **"The Photos page is open in ClipForge"**: they go back to the start
+  page; then repeat the same call.
+- **"This helper cannot show or edit photos"**: start ClipForge once on this
+  computer, then close and open Claude again.
+- **A folder "cannot be opened"**: it was moved, or its drive is not
+  connected. In the app, a click on "Not there. Where is it now?" shows the
+  new place.
+- **A RAW photo "was left out"**: this kind of Nikon RAW (High Efficiency)
+  cannot be edited. Use the JPEG (`edit_file` "jpeg"), when there is one.
+- **"It was edited as RAW; that file is gone"**: the edits are kept and come
+  back with the file. Do not redo them on the JPEG without asking.
+- **`undo_photo_change` says the last step has another name**: the owner did
+  something after you. Ask before you take that back.
+- **`save_photos` refuses a folder "with original photos"**: name another
+  folder; new files never go among the originals.
 
 ## No projects found, or the wrong ones
 
@@ -139,7 +164,8 @@ either; say so.
 itself (`get_status` lists what it found):
 
 - **FFmpeg 8 or newer with the whisper filter.** On Windows:
-  `winget install ffmpeg` in PowerShell, then restart Claude. This is the
+  `winget install ffmpeg` in PowerShell (no winget: see "FFmpeg could not be
+  found" above), then restart Claude. This is the
   simplest route and needs a language pack (below).
 - **whisper.cpp** (`whisper-cli`; on a Mac `brew install whisper-cpp`):
   times every word and keeps more "um"s. Uses the same language packs.

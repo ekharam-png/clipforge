@@ -352,16 +352,25 @@ class PhotoTag {
 
 /// A folder that was opened on the Photos page.
 class PhotoFolder {
-  const PhotoFolder(this.path, {this.subfolders = false});
+  const PhotoFolder(this.path, {this.subfolders = false, this.openedMs = 0});
   final String path;
+
+  /// When it was opened last; 0: before ClipForge noted it.
+  final int openedMs;
 
   /// Photos in folders inside this one are shown too.
   final bool subfolders;
 
   Map<String, Object?> toJson() =>
-      {'path': path, if (subfolders) 'subfolders': true};
+      {
+        'path': path,
+        if (subfolders) 'subfolders': true,
+        if (openedMs > 0) 'opened': openedMs,
+      };
   static PhotoFolder fromJson(Map<String, Object?> j) =>
-      PhotoFolder(j['path'] as String, subfolders: j['subfolders'] == true);
+      PhotoFolder(j['path'] as String,
+          subfolders: j['subfolders'] == true,
+          openedMs: (j['opened'] as num?)?.toInt() ?? 0);
 }
 
 /// One undo step: what the marks (and the lists of labels and albums) were

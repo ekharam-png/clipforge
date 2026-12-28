@@ -216,6 +216,7 @@ void main() {
         fakes.engine.hardwareEncoder = true;
         await tester.tap(find.text('Export'));
         await tester.pumpAndSettle();
+        await exportAsCustom(tester);
         await tapHint(tester, 'graphics-card');
         expect(article('graphics-card'), findsOneWidget);
         await tester.tap(find.text('Close').last);

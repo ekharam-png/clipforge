@@ -9,8 +9,9 @@ import '../../core/photos/photo_area.dart';
 import '../../core/photos/photo_edit.dart';
 import '../../core/photos/photo_scan.dart';
 import '../../media/photos/photo_engine.dart';
+import '../editor/panel_sections.dart';
 import '../theme.dart';
-import 'photo_edit_panel.dart' show AdjustSlider, adjustColors;
+import 'photo_edit_panel.dart' show AdjustSlider, PanelScroll, adjustColors;
 import 'photo_session.dart';
 
 /// What is worked on beside the whole photo.
@@ -37,6 +38,55 @@ enum AreaRecipe {
   final AreaKind kind;
   final Map<PhotoAdjust, double> set;
   final String how;
+
+  /// The one [a] was made with.
+  static AreaRecipe? of(PhotoArea a) =>
+      values.where((r) => r.label == a.name).firstOrNull;
+}
+
+/// The four ready-made ones, two in a row.
+class RecipeButtons extends StatelessWidget {
+  const RecipeButtons(
+      {super.key, required this.keys, required this.onTap, this.has});
+  final String keys;
+  final ValueChanged<AreaRecipe>? onTap;
+
+  /// The photo has it already.
+  final bool Function(AreaRecipe)? has;
+
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        for (final row in const [
+          [(AreaRecipe.skin, 1), (AreaRecipe.teeth, 1)],
+          [(AreaRecipe.eyes, 5), (AreaRecipe.background, 7)],
+        ])
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Row(children: [
+              for (final (i, (r, wide)) in row.indexed) ...[
+                if (i > 0) const SizedBox(width: 6),
+                Expanded(
+                  flex: wide,
+                  child: OutlinedButton(
+                    key: ValueKey('$keys-${r.name}'),
+                    style: OutlinedButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      side: has?.call(r) ?? false
+                          ? const BorderSide(color: AppColors.accent)
+                          : null,
+                    ),
+                    onPressed: onTap == null ? null : () => onTap!(r),
+                    child: Text(r.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 13)),
+                  ),
+                ),
+              ],
+            ]),
+          ),
+      ]);
 }
 
 /// What the tools for parts and spots are set to.
@@ -62,6 +112,9 @@ class LocalTool extends ChangeNotifier {
 
   int? spot;
 
+  /// The choice of a new part is open beside a chosen one.
+  bool adding = false;
+
   /// On the page for spots: things are put in once more, not removed.
   bool copying = false;
   double _coverSize = .01, _copySize = .04;
@@ -85,7 +138,7 @@ class LocalTool extends ChangeNotifier {
   /// Nothing is chosen any more (another photo, another tool).
   void forget() {
     area = spot = making = recipe = red = null;
-    painting = erase = sliding = false;
+    painting = erase = sliding = adding = false;
   }
 
   void choose(PhotoArea? a) => set(() {
@@ -160,6 +213,12 @@ class LocalWork {
           tool.recipe = recipe;
         });
     }
+  }
+
+  /// The one the photo has, or a new one.
+  void startOrChoose(AreaRecipe r) {
+    final there = edit.areas.where((a) => a.name == r.label).lastOrNull;
+    there == null ? start(r.kind, r) : tool.choose(there);
   }
 
   Future<void> _add(PhotoArea a, [AreaRecipe? recipe]) async {
@@ -833,14 +892,12 @@ class LocalPanel extends StatelessWidget {
         builder: (context, _) =>
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Expanded(
-            child: SingleChildScrollView(
+            child: PanelScroll(
               key: ValueKey('local-${tool.page?.name}'),
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: tool.page == LocalPage.spots
-                      ? _spots(context)
-                      : _areas(context)),
+              top: 6,
+              children: tool.page == LocalPage.spots
+                  ? _spots(context)
+                  : _areas(context),
             ),
           ),
           const Divider(),
@@ -875,7 +932,7 @@ class LocalPanel extends StatelessWidget {
 
   List<Widget> _areas(BuildContext context) {
     final a = edit.area(tool.area);
-    return [
+    final choice = [
       _title(context, 'Choose a part'),
       Padding(
         padding: _side,
@@ -901,17 +958,28 @@ class LocalPanel extends StatelessWidget {
       _title(context, 'Ready-made'),
       Padding(
         padding: _side,
-        child: Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final r in AreaRecipe.values)
-            ActionChip(
-              key: ValueKey('recipe-${r.name}'),
-              visualDensity: VisualDensity.compact,
-              label: Text(r.label),
-              onPressed: tool.busy ? null : () => work.start(r.kind, r),
-            ),
-        ]),
+        child: RecipeButtons(
+            keys: 'recipe',
+            onTap: tool.busy ? null : (r) => work.start(r.kind, r)),
       ),
-      _hint(context),
+    ];
+    return [
+      // With a part chosen its sliders matter, not the choice of another.
+      if (a == null)
+        ...choice
+      else
+        PanelSection(
+          id: 'photo.part.add',
+          title: 'Add another part',
+          side: 14,
+          remember: false,
+          forceOpen: tool.adding,
+          onToggle: (open) => tool.set(() => tool.adding = open),
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: choice),
+        ),
+      if (tool.hint != null) _hint(context),
       for (final b in edit.areas) _row(b),
       if (a != null) ..._chosen(context, a),
     ];
@@ -980,7 +1048,38 @@ class LocalPanel extends StatelessWidget {
         );
 
     final s = work.session;
+    final recipe = AreaRecipe.of(a);
+    final first = [...?recipe?.set.keys];
+    Widget slider(PhotoAdjust v) => AdjustSlider(
+          key: ValueKey('area-adjust-${v.name}'),
+          label: v.label,
+          value: a.value(v),
+          // To the left it would blur the rest: that is "All but this".
+          from: v == PhotoAdjust.blur ? 0 : null,
+          max: v == PhotoAdjust.exposure ? 4 : v.max,
+          show: v.show,
+          colors: adjustColors(v),
+          onDrag: (to) {
+            if (!tool.sliding) tool.set(() => tool.sliding = true);
+            s.draft.value =
+                edit.withArea(a.withValue(v, to)).withLook(PhotoEngine.look);
+          },
+          onDone: () {
+            tool.set(() => tool.sliding = false);
+            unawaited(s.commitDraft(
+                work.photo, '${a.label}: ${v.label} ${v.show(a.value(v))}'));
+          },
+          onSet: (to) => work.change(
+              '${a.label}: ${v.label} ${v.show(v.tidy(to))}',
+              (e) => e.withArea((e.area(a.id) ?? a).withValue(v, to))),
+        );
     return [
+      // What this part is for comes first, and on the screen.
+      if (recipe != null)
+        _InSight(
+          key: ValueKey('area-first-${a.id}'),
+          child: Column(children: [for (final v in first) slider(v)]),
+        ),
       Padding(
         padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
         child: Wrap(spacing: 6, children: [
@@ -1020,33 +1119,32 @@ class LocalPanel extends StatelessWidget {
               edit.withArea(a.withSoft(v * 100)).withLook(PhotoEngine.look),
           onDone: () => s.commitDraft(work.photo, 'Soft edge'),
         ),
-      for (final (name, group) in kAreaGroups) ...[
-        _title(context, name),
-        for (final v in group)
-          AdjustSlider(
-            key: ValueKey('area-adjust-${v.name}'),
-            label: v.label,
-            value: a.value(v),
-            // To the left it would blur the rest: that is "All but this".
-            from: v == PhotoAdjust.blur ? 0 : null,
-            max: v == PhotoAdjust.exposure ? 4 : v.max,
-            show: v.show,
-            colors: adjustColors(v),
-            onDrag: (to) {
-              if (!tool.sliding) tool.set(() => tool.sliding = true);
-              s.draft.value = edit
-                  .withArea(a.withValue(v, to))
-                  .withLook(PhotoEngine.look);
-            },
-            onDone: () {
-              tool.set(() => tool.sliding = false);
-              unawaited(s.commitDraft(
-                  work.photo, '${a.label}: ${v.label} ${v.show(a.value(v))}'));
-            },
-            onSet: (to) => work.change('${a.label}: ${v.label} ${v.show(v.tidy(to))}',
-                (e) => e.withArea((e.area(a.id) ?? a).withValue(v, to))),
+      if (recipe != null)
+        PanelSection(
+          id: 'photo.part.more',
+          title: 'More',
+          side: 14,
+          changed: a.values.keys.any((v) => !first.contains(v)),
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (name, group) in kAreaGroups)
+                  if (group.any((v) => !first.contains(v))) ...[
+                    _title(context, name),
+                    for (final v in group) if (!first.contains(v)) slider(v),
+                  ],
+              ]),
+        )
+      else
+        for (final (name, group) in kAreaGroups)
+          PanelSection(
+            // Open or closed like the same group for the whole photo.
+            id: 'photo.$name',
+            title: name,
+            side: 14,
+            changed: group.any((v) => a.value(v) != 0),
+            child: Column(children: [for (final v in group) slider(v)]),
           ),
-      ],
     ];
   }
 
@@ -1188,6 +1286,33 @@ class LocalPanel extends StatelessWidget {
       button('copy-remove', 'Take this copy away', work.remove),
     ];
   }
+}
+
+/// Scrolls so that [child] is seen when it comes.
+class _InSight extends StatefulWidget {
+  const _InSight({super.key, required this.child});
+  final Widget child;
+  @override
+  State<_InSight> createState() => _InSightState();
+}
+
+class _InSightState extends State<_InSight> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      for (final p in [
+        ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      ]) {
+        Scrollable.ensureVisible(context, alignmentPolicy: p);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// A slider from 0 to 1 for a tool, not for the photo.

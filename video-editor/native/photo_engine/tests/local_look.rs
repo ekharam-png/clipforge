@@ -1,6 +1,6 @@
 //! For looking at found parts, removed and copied things by eye.
 //!   LOOK_IN=file LOOK_OUT=file.ppm LOOK_WHAT=grass LOOK_JSON='{…}' cargo test --release --test local_look
-//! LOOK_WHAT (sky, grass, snow) is found and shown in red; without it the edit
+//! LOOK_WHAT (sky, grass, snow; subject in LOOK_BOX=left,top,right,bottom) is found and shown in red; without it the edit
 //! LOOK_JSON is drawn. LOOK_COVER: its first spot is covered from the best place. LOOK_SHOW: the id of a part shown in red.
 use std::ffi::c_void;
 use std::{env, fs, ptr, slice};
@@ -28,12 +28,15 @@ fn look() {
         let p = pe_open(bytes.as_ptr(), bytes.len(), 1600, size.as_mut_ptr(), &mut out);
         assert!(!p.is_null());
         if let Ok(what) = env::var("LOOK_WHAT") {
-            let n = ["sky", "", "grass", "snow"].iter().position(|w| *w == what).unwrap() as u32;
-            assert_eq!(pe_select(p, n, ptr::null(), &mut out), 1);
+            let n = ["sky", "subject", "grass", "snow"].iter().position(|w| *w == what).unwrap() as u32;
+            let around: Vec<f64> = env::var("LOOK_BOX").unwrap_or_default().split(',').filter_map(|v| v.parse().ok()).collect();
+            assert_eq!(pe_select(p, n, if around.len() == 4 { around.as_ptr() } else { ptr::null() }, &mut out), 1);
             let found = String::from_utf8_lossy(slice::from_raw_parts(out.data, out.len)).into_owned();
             if found.is_empty() { return println!("no {what}"); }
-            json = format!(r#"{{"areas":[{{"id":1,"kind":"{what}","found":"{found}"}}]}}"#);
-            show = 1;
+            // LOOK_SET: what is done to it, as in "exposure":-2; without it the part is shown.
+            let set = env::var("LOOK_SET").map(|v| format!(",{v}")).unwrap_or_default();
+            show = u32::from(set.is_empty());
+            json = format!(r#"{{"areas":[{{"id":1,"kind":"{what}","found":"{found}"{set}}}]}}"#);
         }
         if env::var("LOOK_COVER").is_ok() {
             let mut way = [0f64; 2];

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/editor/editor_controller.dart';
 import '../../core/editor/sound_tracks.dart';
 import '../../core/model/project.dart';
+import '../../core/photos/photo_scan.dart' show isJpegOrRaw;
 import '../app_prefs.dart';
 import '../app_settings.dart';
 import '../help/help_screen.dart';
@@ -68,6 +69,13 @@ class EditorActions {
   /// "Rotate right" work on.
   String? get pictureId => s.selectedClip?.id ?? s.selectedOverlay?.id;
 
+  /// The photo "Edit in Photos" opens: the selected one, else the one under
+  /// the playhead.
+  Clip? get photoToEdit {
+    final c = s.selectedOverlay?.clip ?? _settingsClip;
+    return c?.type == ClipType.photo ? c : null;
+  }
+
   static const _needVideo = 'add a video first';
 
   /// Why [a] cannot be done now; null when it can.
@@ -93,6 +101,13 @@ class EditorActions {
       case Act.shortcuts:
       case Act.shapeAndSize:
         return null;
+      case Act.openPhotoFolder:
+        return s.photosWhyNot;
+      case Act.editInPhotos:
+        final photo = photoToEdit;
+        if (photo == null) return 'select a photo';
+        return s.photosWhyNot ??
+            (isJpegOrRaw(photo.path) ? null : 'only for JPEG and NEF photos');
       case Act.export:
       case Act.exportSeveral:
       case Act.addMusic:
@@ -246,7 +261,7 @@ class EditorActions {
         Act.textWindow => s.showText.value,
         Act.snapping => s.snapping.value,
         Act.soundWaves => s.showWaves.value,
-        Act.sidePanel => s.showSidePanel.value,
+        Act.sidePanel => s.sidePanelVisible,
         Act.history => null,
         Act.onlyWhenSpeaking => _p.soundTracks.any((t) => t.gate) ? true : null,
         _ => null,
@@ -300,6 +315,10 @@ class EditorActions {
         openPublishingNotes(context, s);
       case Act.backToProjects:
         hooks?.backToProjects();
+      case Act.openPhotoFolder:
+        hooks?.openPhotoFolder?.call();
+      case Act.editInPhotos:
+        hooks?.editInPhotos?.call(photoToEdit!);
       case Act.export:
         hooks?.export();
       case Act.exportSeveral:
@@ -411,7 +430,8 @@ class EditorActions {
           hooks.setSoundWaves(on);
         }
       case Act.sidePanel:
-        final on = !s.showSidePanel.value;
+        final on = !s.sidePanelVisible;
+        if (on && s.textTakesPanel) s.showText.value = false;
         final set = hooks?.setSidePanel;
         set == null ? s.showSidePanel.value = on : set(on);
       case Act.playPause:
@@ -570,6 +590,7 @@ void openCrop(BuildContext context, EditorSession s) {
   final id = s.selectedClip?.id ?? s.selectedOverlay?.id;
   if (id == null) return;
   if (!isNarrow(context)) {
+    if (s.textTakesPanel) s.showText.value = false;
     s.openTool.value = ClipTool.crop;
   } else {
     final scaffold = s.hooks?.scaffold?.call();

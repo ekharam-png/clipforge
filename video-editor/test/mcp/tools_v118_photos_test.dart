@@ -262,6 +262,20 @@ void main() {
       'project_id': 'film', 'clip_id': 'a', 'look_from_photo': photo(1),
     });
     expect((await b.store.load('film')).clips.single.saturation, lessThan(-.9));
+
+    // Given to all: a photo that has its edits already stays as it is.
+    const copy = '/d/1b4e28ba-2fa1-41d2-883f-0016d3cca427/photos/beach.jpg';
+    await b.seed('mix', name: 'Mix', clips: [
+      b.video('a'),
+      b.photo('e').copyWith(path: copy),
+    ]);
+    final r = await c.ok('set_clip_properties', {
+      'project_id': 'mix', 'clip_id': 'all', 'look_from_photo': photo(1),
+    });
+    expect(r.text, contains('keep their own look'));
+    final mix = (await b.store.load('mix')).clips;
+    expect(mix.first.saturation, lessThan(-.9));
+    expect(mix.last.saturation, 0);
   });
 
   test('without the Photos page used before: said', () async {

@@ -15,6 +15,8 @@ export const metadata: Metadata = {
 // rows themselves come from video-editor/docs/FEATURES.md at build time; a
 // group that is new there shows up by itself, after these.
 const ORDER: [RegExp, string][] = [
+  [/^photos and videos in one/i, "video"],
+  [/^photos/i, "photo"],
   [/^projects/i, "video"],
   [/^timeline/i, "video"],
   [/^picture/i, "photo"],

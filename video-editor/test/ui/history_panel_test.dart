@@ -37,7 +37,7 @@ void main() {
     final s = sessionOf(tester);
     await edit(tester, s);
     expect(find.byKey(const ValueKey('history-panel')), findsNothing);
-    await tester.tap(find.byTooltip('History'));
+    await tester.tap(find.byKey(const ValueKey('history-button')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('history-panel')), findsOneWidget);
     expect(find.text("Added title 'Summer'"), findsOneWidget);

@@ -4,11 +4,15 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/editor/editor_controller.dart';
+import '../../core/editor/project_editor.dart' show keepsOwnLook;
 import '../../core/model/look_filter.dart';
 import '../../core/model/project.dart';
+import '../../core/photos/photo_edit.dart' show PhotoAdjust;
 import '../format.dart';
 import '../help/help_screen.dart';
+import '../middle_slider.dart';
 import '../photos/copied_look.dart';
+import '../photos/photo_edit_panel.dart' show AdjustSlider, adjustColors;
 import '../theme.dart';
 import 'clip_actions.dart';
 import 'part_actions.dart';
@@ -171,6 +175,7 @@ class LiveSlider extends StatefulWidget {
     required this.onChanged,
     this.enabled = true,
     this.helpArticle,
+    this.colors,
   });
   final EditorController editor;
   final String label;
@@ -183,6 +188,12 @@ class LiveSlider extends StatefulWidget {
 
   /// A help article explaining this setting ("?" after the label).
   final String? helpArticle;
+
+  /// Colors on the track of a slider that goes both ways.
+  final List<Color>? colors;
+
+  /// 0 is in the middle: the track is filled from there.
+  bool get bothWays => min < 0 && max == -min;
 
   @override
   State<LiveSlider> createState() => _LiveSliderState();
@@ -221,6 +232,7 @@ class _LiveSliderState extends State<LiveSlider> {
         SliderTheme(
           data: SliderTheme.of(context).copyWith(
             overlayShape: const RoundSliderOverlayShape(overlayRadius: 18),
+            trackShape: widget.bothWays ? FromMiddle(widget.colors) : null,
           ),
           // One node with the name, the value and the adjust actions: a
           // plain Semantics wrapper made a separate, unadjustable node
@@ -287,12 +299,19 @@ class _ApplyToAllButtonState extends State<ApplyToAllButton> {
       look: tool == ClipTool.look,
       sound: tool == ClipTool.sound,
     );
+    final kept = tool == ClipTool.look
+        ? editor.project.clips.where((c) => keepsOwnLook(widget.clip, c)).length
+        : 0;
     setState(() {
       _result = switch (changed) {
         0 => 'The other clips already match.',
         1 => 'Changed 1 clip. Undo puts it back.',
         _ => 'Changed $changed clips. Undo puts them back.',
       };
+      if (kept > 0) {
+        _result = '$_result '
+            '${kept == 1 ? 'An edited photo keeps its look.' : '$kept edited photos keep their look.'}';
+      }
       _resultFor = editor.project;
     });
   }
@@ -413,9 +432,12 @@ class ChoicePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = onTap == null
-        ? AppColors.textDim.withValues(alpha: 0.5)
-        : (selected ? Colors.black : Colors.white);
+    // The chosen one is readable also while it cannot be changed.
+    final color = selected
+        ? Colors.black
+        : onTap == null
+            ? AppColors.textDim.withValues(alpha: 0.5)
+            : Colors.white;
     return Semantics(
       button: true,
       selected: selected,
@@ -508,17 +530,118 @@ class SpeedPanel extends StatelessWidget {
   }
 }
 
+// Photo ---------------------------------------------------------------------
+
+/// How long a photo of the main track, or an overlay photo, stays on the
+/// screen: the first setting of a photo.
+class PhotoSecondsPanel extends StatelessWidget {
+  const PhotoSecondsPanel({
+    super.key,
+    required this.session,
+    required this.durationMs,
+    required this.onChanged,
+  });
+  final EditorSession session;
+  final int durationMs;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final seconds = durationMs / 1000;
+    // The slider covers what is usual; a longer photo stretches it.
+    final max = math.max(15.0, seconds);
+    return Column(
+      key: const ValueKey('photo-seconds'),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        LiveSlider(
+          editor: session.editor,
+          label: 'Seconds on the screen',
+          value: seconds,
+          min: math.min(0.5, seconds),
+          max: max,
+          display: (v) => formatLength((v * 1000).round()),
+          onChanged: (v) => onChanged((v * 10).round() * 100),
+        ),
+        ChoiceRow<int>(
+          values: const [2, 3, 5, 8, 10],
+          label: (v) => '$v s',
+          selected: durationMs % 1000 == 0 ? durationMs ~/ 1000 : null,
+          onSelected: (v) => onChanged(v * 1000),
+        ),
+      ],
+    );
+  }
+}
+
 // Look ----------------------------------------------------------------------
+
+/// A slider of Light or Color: on computers the very one of the Photos page
+/// (its number can be typed, a double-click on the name goes back to 0), on
+/// phones one that a finger can hold.
+class _LookSlider extends StatefulWidget {
+  const _LookSlider({
+    super.key,
+    required this.editor,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    this.colors,
+  });
+  final EditorController editor;
+  final String label;
+
+  /// -1 to 1; shown as -100 to 100.
+  final double value;
+  final ValueChanged<double> onChanged;
+  final List<Color>? colors;
+
+  @override
+  State<_LookSlider> createState() => _LookSliderState();
+}
+
+class _LookSliderState extends State<_LookSlider> {
+  LiveEdit? _edit;
+
+  static String _show(double v) {
+    final n = v.round();
+    return n > 0 ? '+$n' : '$n';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.sizeOf(context).width < kWideLayoutWidth) {
+      return LiveSlider(
+        editor: widget.editor,
+        label: widget.label,
+        value: widget.value,
+        min: -1,
+        max: 1,
+        colors: widget.colors,
+        display: (v) => _show(v * 100),
+        onChanged: widget.onChanged,
+      );
+    }
+    return AdjustSlider(
+      label: widget.label,
+      value: (widget.value * 100).roundToDouble(),
+      max: 100,
+      side: 0,
+      show: _show,
+      colors: widget.colors,
+      onDrag: (v) => (_edit ??= LiveEdit(widget.editor))
+          .apply(() => widget.onChanged(v.round() / 100)),
+      onDone: () => _edit = null,
+      onSet: (v) => widget.onChanged(v.clamp(-100, 100).round() / 100),
+    );
+  }
+}
 
 class LookPanel extends StatelessWidget {
   const LookPanel({super.key, required this.session, required this.clip});
   final EditorSession session;
   final Clip clip;
-
-  static String _signed(double v) {
-    final n = (v * 100).round();
-    return n > 0 ? '+$n' : '$n';
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -575,47 +698,44 @@ class LookPanel extends StatelessWidget {
                   ),
                 ),
         ),
-        const SizedBox(height: 10),
-        LiveSlider(
-          key: const ValueKey('warmth'),
+        // The names and the order of the Photos page.
+        const SizedBox(height: 14),
+        const PanelLabel('Light'),
+        _LookSlider(
+          key: const ValueKey('look-exposure'),
           editor: editor,
-          label: 'Warmth',
-          value: clip.warmth,
-          min: -1,
-          max: 1,
-          display: (v) => v.abs() < 0.005
-              ? '0'
-              : '${_signed(v)} ${v < 0 ? 'cooler' : 'warmer'}',
-          onChanged: (v) =>
-              editor.setClipWarmth(clip.id, (v * 20).round() / 20),
-        ),
-        LiveSlider(
-          editor: editor,
-          label: 'Brightness',
+          label: PhotoAdjust.exposure.label,
           value: clip.brightness,
-          min: -1,
-          max: 1,
-          display: _signed,
           onChanged: (v) => editor.setClipAdjustments(clip.id, brightness: v),
         ),
-        LiveSlider(
+        _LookSlider(
+          key: const ValueKey('look-contrast'),
           editor: editor,
-          label: 'Contrast',
+          label: PhotoAdjust.contrast.label,
           value: clip.contrast,
-          min: -1,
-          max: 1,
-          display: _signed,
           onChanged: (v) => editor.setClipAdjustments(clip.id, contrast: v),
         ),
-        LiveSlider(
+        const SizedBox(height: 8),
+        const PanelLabel('Color'),
+        _LookSlider(
+          key: const ValueKey('warmth'),
           editor: editor,
-          label: 'Saturation',
+          label: PhotoAdjust.temperature.label,
+          colors: adjustColors(PhotoAdjust.temperature),
+          value: clip.warmth,
+          onChanged: (v) =>
+              editor.setClipWarmth(clip.id, (v * 100).round() / 100),
+        ),
+        _LookSlider(
+          key: const ValueKey('look-saturation'),
+          editor: editor,
+          label: PhotoAdjust.saturation.label,
           value: clip.saturation,
-          min: -1,
-          max: 1,
-          display: _signed,
           onChanged: (v) => editor.setClipAdjustments(clip.id, saturation: v),
         ),
+        const SizedBox(height: 8),
+        const PanelLabel('Picture in the frame'),
+        const SizedBox(height: 6),
         LiveSlider(
           editor: editor,
           label: 'Zoom in',
@@ -949,26 +1069,24 @@ class TransitionPanel extends StatelessWidget {
           style: _dim,
         ),
         const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final t in TransitionType.values)
-              ChoicePill(
-                label: transitionLabel(t),
-                icon: t == TransitionType.none ? null : transitionIcon(t),
-                selected: t == type,
-                onTap: first
-                    ? null
-                    : () => editor.setClipTransition(clip.id, t),
-              ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        LiveSlider(
+        if (!first)
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final t in TransitionType.values)
+                ChoicePill(
+                  label: transitionLabel(t),
+                  icon: t == TransitionType.none ? null : transitionIcon(t),
+                  selected: t == type,
+                  onTap: () => editor.setClipTransition(clip.id, t),
+                ),
+            ],
+          ),
+        if (active) const SizedBox(height: 14),
+        if (active) LiveSlider(
           editor: editor,
           label: 'Length',
-          enabled: active,
           value: clip.transitionMs.toDouble(),
           min: 100,
           max: 2000,
@@ -991,7 +1109,7 @@ class TransitionPanel extends StatelessWidget {
             'little shorter.',
             style: _dim,
           ),
-        const Divider(height: 24),
+        if (!first) const Divider(height: 24),
         ClipFadesPanel(session: session, clip: clip, first: first),
       ],
     );

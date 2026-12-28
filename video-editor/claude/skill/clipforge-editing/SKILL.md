@@ -1,6 +1,6 @@
 ---
 name: clipforge-editing
-description: Edit videos in ClipForge (the owner's own video editor) through the clipforge MCP tools. Use whenever the user mentions ClipForge or asks to edit, cut, trim, shorten, clean up, caption, title, add music to, resize, make vertical, make shorts from, or export a video, podcast, family video or sport clip on their computer, even with typos ("clipforge", "clip forge", "edit my vidoe", "remove silnces", "make a short").
+description: Edit videos and photos in ClipForge (the owner's own editor) through the clipforge MCP tools. Use whenever the user mentions ClipForge or asks to edit, cut, trim, shorten, clean up, caption, title, add music to, resize, make vertical, make shorts from, or export a video, podcast, family video or sport clip on their computer, or to choose, mark, edit or save photos (JPEG, Nikon RAW) from ClipForge's Photos page, even with typos ("clipforge", "clip forge", "edit my vidoe", "remove silnces", "make a short").
 ---
 
 # Editing videos with ClipForge
@@ -33,8 +33,9 @@ browser.
 Three rules that hold even before the guide is read:
 
 - The project must be closed in the ClipForge app (back on its home screen)
-  while you change it.
+  while you change it. The same holds for its Photos page.
 - Never delete, move or overwrite the owner's videos, photos, music or
   exports.
-- You cannot see the picture; say what you changed and ask them to watch it
-  in ClipForge.
+- You cannot see the picture of a video (photos you can: `look_at_photos`,
+  only the ones the owner asks about); say what you changed and ask them to
+  watch it in ClipForge.

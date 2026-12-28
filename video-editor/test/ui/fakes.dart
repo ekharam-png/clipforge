@@ -25,7 +25,7 @@ import 'package:clipforge/media/processed_sound_cache.dart';
 import 'package:clipforge/ui/editor/editor_screen.dart';
 import 'package:clipforge/ui/editor/preview_view.dart';
 import 'package:clipforge/ui/editor/timeline_view.dart';
-import 'package:clipforge/ui/editor/tools.dart' show InspectorPanel, ToolBar;
+import 'package:clipforge/ui/editor/tools.dart' show ToolBar;
 import 'package:clipforge/ui/app_prefs.dart';
 import 'package:clipforge/ui/app_settings.dart';
 import 'package:clipforge/ui/help/tour.dart';
@@ -33,6 +33,7 @@ import 'package:clipforge/ui/help/tour_sample.dart';
 import 'package:clipforge/core/music/openverse.dart';
 import 'package:clipforge/ui/gallery_search.dart';
 import 'package:clipforge/ui/music_search.dart';
+import 'package:clipforge/ui/photos/photo_session.dart' show photosSupportedProvider;
 import 'package:clipforge/ui/services.dart';
 import 'package:clipforge/ui/speech/speech_service.dart';
 import 'package:clipforge/ui/theme.dart';
@@ -70,13 +71,7 @@ class FakeProjectStore implements ProjectStore {
       ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
     return [
       for (final p in sorted)
-        ProjectInfo(
-          id: p.id,
-          name: p.name,
-          updatedAt: p.updatedAt,
-          durationMs: p.durationMs,
-          thumbnailSourcePath: p.clips.isEmpty ? null : p.clips.first.path,
-        ),
+        ProjectInfo.of(p),
     ];
   }
 
@@ -594,6 +589,10 @@ class Fakes {
     return project;
   }
 
+  /// The Photos page is part of the app (Windows and Mac). The same on
+  /// every machine that runs the tests.
+  bool photos = false;
+
   /// [home] inside the app theme with every service replaced by a fake.
   /// [menuBar]: with the app's menu bar around it, as in the real app
   /// (shown on macOS, Windows and Linux only).
@@ -613,6 +612,7 @@ class Fakes {
       ProviderScope(
         overrides: [
           projectStoreProvider.overrideWith((ref) => store),
+          photosSupportedProvider.overrideWithValue(photos),
           mediaEngineProvider.overrideWithValue(engine),
           playerBackendProvider.overrideWithValue(backend),
           fileServiceProvider.overrideWithValue(files),
@@ -807,8 +807,9 @@ void useScreen(WidgetTester tester, Size size) {
 const phone = Size(390, 844);
 const desktop = Size(1280, 800);
 
-/// Loads the real Roboto and Material icon fonts so screenshots have text.
-Future<void> loadFonts() async {
+/// Loads the real Roboto and Material icon fonts so screenshots have text;
+/// with [windows] also in place of the font a page has on Windows.
+Future<void> loadFonts({bool windows = false}) async {
   final root = Platform.environment['FLUTTER_ROOT'];
   final dir = Directory('$root/bin/cache/artifacts/material_fonts');
   Future<void> load(String family, List<String> names) async {
@@ -829,8 +830,10 @@ Future<void> loadFonts() async {
   var announced = 0;
   void onFonts() => announced++;
   PaintingBinding.instance.systemFonts.addListener(onFonts);
-  await load('Roboto',
-      ['Roboto-Regular.ttf', 'Roboto-Medium.ttf', 'Roboto-Bold.ttf']);
+  for (final family in ['Roboto', if (windows) 'Segoe UI']) {
+    await load(family,
+        ['Roboto-Regular.ttf', 'Roboto-Medium.ttf', 'Roboto-Bold.ttf']);
+  }
   await load('MaterialIcons', ['MaterialIcons-Regular.otf']);
   // The preview registers the title fonts the first time an editor opens;
   // do that here so it does not happen inside the first test.
@@ -1022,25 +1025,40 @@ Future<void> closeSheet(WidgetTester tester, Size size) async {
 
 List<String> clipIds(Project p) => [for (final c in p.clips) c.id];
 
-/// Starts adding something: [label] is the side panel's button ('Add
-/// media', 'Music', 'Overlay', 'Title', 'Caption'). On a phone the same
+/// Starts adding something: [label]: 'Add media', 'Music', 'Overlay', 'Title', 'Caption'. On a phone the same
 /// thing is in the Add sheet (the Add button of the tool bar, or the +
 /// next to Play while something is selected).
+/// The first export asks only where the video goes: Custom shows every
+/// setting.
+Future<void> exportAsCustom(WidgetTester tester) async {
+  final custom = find.byKey(const ValueKey('export-dest-custom'));
+  await tester.ensureVisible(custom);
+  await tester.pumpAndSettle();
+  await tester.tap(custom);
+  await tester.pumpAndSettle();
+}
+
+/// Brings a block of the timeline into view, then clicks it.
+Future<void> tapBlock(WidgetTester tester, String key) async {
+  await tester.ensureVisible(block(key));
+  await tester.pumpAndSettle();
+  await tester.tap(block(key));
+  await tester.pumpAndSettle();
+}
+
 Future<void> tapAdd(WidgetTester tester, String label) async {
   final onPhone = find.byType(ToolBar).evaluate().isNotEmpty;
+  final what = switch (label) {
+    'Add media' => 'Videos or photos',
+    'Music' => 'Music or sound',
+    'Overlay' => 'Overlay (picture-in-picture)',
+    _ => label,
+  };
   if (!onPhone) {
-    // By its icon: "Music" and "Title" are also headings of the panel.
-    final icon = switch (label) {
-      'Add media' => Icons.add_photo_alternate_outlined,
-      'Music' => Icons.library_music_outlined,
-      'Overlay' => Icons.picture_in_picture_alt,
-      'Title' => Icons.title,
-      _ => Icons.closed_caption_outlined,
-    };
-    final button = find.descendant(
-        of: find.byType(InspectorPanel), matching: find.byIcon(icon));
-    await tester.ensureVisible(button.first);
-    await tester.tap(button.first);
+    // The one Add button above the timeline.
+    await tester.tap(find.byKey(const ValueKey('transport-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(MenuItemButton, what).last);
     await tester.pumpAndSettle();
     return;
   }
@@ -1051,12 +1069,7 @@ Future<void> tapAdd(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
   await tester.tap(find.descendant(
       of: find.byKey(const ValueKey('add-sheet')),
-      matching: find.text(switch (label) {
-        'Add media' => 'Videos or photos',
-        'Music' => 'Music or sound',
-        'Overlay' => 'Overlay (picture-in-picture)',
-        _ => label,
-      })));
+      matching: find.text(what)));
   await tester.pumpAndSettle();
 }
 

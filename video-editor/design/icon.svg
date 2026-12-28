@@ -1,0 +1,18 @@
+<!-- ClipForge's own icon: a photo and a video in one. tool/make_icons.py turns it into every size. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7C9BFF"/><stop offset="1" stop-color="#4A35C8"/>
+    </linearGradient>
+    <linearGradient id="spark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFD166"/><stop offset="1" stop-color="#FF7A3D"/>
+    </linearGradient>
+  </defs>
+  <rect id="ground" width="1024" height="1024" rx="228" fill="url(#bg)"/>
+  <!-- C, open at the upper right -->
+  <path d="M 745 672 A 284 284 0 1 1 640 259" fill="none" stroke="#fff" stroke-width="104" stroke-linecap="round"/>
+  <!-- play -->
+  <path d="M 440 388 L 440 636 Q 440 668 468 652 L 672 532 Q 698 512 672 492 L 468 372 Q 440 356 440 388 Z" fill="#fff"/>
+  <!-- the spark of the forge -->
+  <path d="M 800 190 Q 812 318 928 330 Q 812 342 800 470 Q 788 342 672 330 Q 788 318 800 190 Z" fill="url(#spark)"/>
+</svg>

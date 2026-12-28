@@ -49,6 +49,21 @@ enum PhotoAdjust {
       '${v > 0 ? '+' : ''}${v.toStringAsFixed(v == 0 ? 0 : decimals)}';
 }
 
+/// The sliders in groups, in the order they are shown everywhere.
+const List<(String, List<PhotoAdjust>)> kAdjustGroups = [
+  ('Used most', [
+    PhotoAdjust.shadows, PhotoAdjust.saturation, PhotoAdjust.clarity, //
+  ]),
+  ('Light', [
+    PhotoAdjust.exposure, PhotoAdjust.contrast, PhotoAdjust.highlights, //
+    PhotoAdjust.whites, PhotoAdjust.blacks,
+  ]),
+  ('Color', [
+    PhotoAdjust.temperature, PhotoAdjust.tint, PhotoAdjust.vibrance, //
+  ]),
+  ('Detail', [PhotoAdjust.texture, PhotoAdjust.dehaze]),
+];
+
 /// The part of the photo that stays: fractions, 0 to 1 from the left and
 /// the top of the turned photo.
 class CropBox {

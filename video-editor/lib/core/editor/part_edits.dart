@@ -754,3 +754,14 @@ extension PartEdits on ProjectEditor {
             : 'Only when speaking ${turnsOn ? 'on' : 'off'} for ${t.name}');
   }
 }
+
+/// How long [part] of [p] takes once "Speed" set it to [speed]
+/// ([PartEdits.speedPart], tried on a copy: a clip may play at another
+/// speed already, and photos in the part keep their time).
+int partLengthAtSpeed(Project p, TimelinePart part, double speed,
+    {Set<String>? rows}) {
+  final e = ProjectEditor(p);
+  final now = part.clampTo(p.durationMs).lengthMs;
+  if (!e.speedPart(part, speed, rows: rows).ok) return now;
+  return now + e.project.durationMs - p.durationMs;
+}

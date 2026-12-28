@@ -67,7 +67,7 @@ PathLook lookAtPath(String raw) {
       if (kind == DropKind.unsupported || kind == DropKind.project) {
         return PathLook(const [],
             problem: kind == DropKind.project
-                ? 'That is a project file: open it from the project list.'
+                ? 'That is a project file: open it from the start page.'
                 : '${p.basename(path)} is not a video, photo, sound or '
                     'subtitle (.srt) file.');
       }

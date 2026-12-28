@@ -65,7 +65,18 @@ const _imageExtensions = {
 bool isImagePath(String path) =>
     _imageExtensions.contains(p.extension(path).toLowerCase());
 
-String fileName(String path) => p.basename(path);
+String fileName(String path) {
+  final name = p.basename(path);
+  return isFreezeFrame(name) ? 'Freeze frame' : name;
+}
+
+/// "1 chapter", "4 chapters".
+String countChapters(int n) => n == 1 ? '1 chapter' : '$n chapters';
+
+/// Whether [name] is the still "Freeze frame" makes: its file is named for
+/// the app, not for people.
+bool isFreezeFrame(String name) =>
+    RegExp(r'^freeze_[0-9a-zA-Z-]{8,}\.png$').hasMatch(name);
 
 /// A project name turned into something safe to use as a file name.
 String safeFileName(String name) {
